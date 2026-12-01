@@ -6,13 +6,13 @@ import { noise } from './noise'
 
 const HALF_MAP = MAP_SIZE / 2
 /** sRGB ground colors. */
-const LOWLAND = [70, 104, 52]
-const HIGHLAND = [128, 132, 78]
-const DIRT = [116, 98, 72]
+const LOWLAND = [72, 132, 48]
+const HIGHLAND = [146, 160, 70]
+const DIRT = [160, 118, 78]
 /** Slope (rise over run) where grass starts giving way to dirt, and where it is all dirt. */
 const DIRT_SLOPE = [0.3, 0.65]
 const PATCH_SIZE = 14
-const PATCH_STRENGTH = 0.08
+const PATCH_STRENGTH = 0.14
 
 /** One vertex per heightmap sample, UVs spanning the whole map once. */
 export function terrainGeometry(map: Heightmap): Geometry {

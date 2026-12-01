@@ -10,7 +10,7 @@
 
 ## Obstacles
 
-- Boulders, rocks and pines are scattered by the entries in `PROP_TYPES`. Pines grow mostly in forests, patches shaped by `FOREST`; rocks lie mostly in open ground.
+- Boulders, rocks, oaks and pines are scattered by the entries in `PROP_TYPES`. Trees grow mostly in forests, patches shaped by `FOREST`, with the odd lone oak in open ground; rocks lie mostly in open ground. How props look is described in [art style](art-style.md).
 - Each obstacle is a solid circle the size of its trunk or rock: soldiers cannot pass through it.
 - Obstacles stay at least `OBSTACLE_GAP` apart, wider than a soldier, so there is always a way between them and no dead ends.
 - Nothing spawns within `DEPLOY_CLEAR_RADIUS` of either army's deployment center, so both start on open ground.

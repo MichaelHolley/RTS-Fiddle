@@ -147,7 +147,7 @@ export const OBSTACLE_GAP = SOLDIER_RADIUS * 2 + 0.4
 /** No obstacles within this many metres of either army's deployment center. */
 export const DEPLOY_CLEAR_RADIUS = 60
 
-export const PropShape = { Rock: 0, Pine: 1 } as const
+export const PropShape = { Rock: 0, Pine: 1, Broadleaf: 2 } as const
 export type PropShape = (typeof PropShape)[keyof typeof PropShape]
 
 export interface PropType {
@@ -167,7 +167,8 @@ export interface PropType {
 export const PROP_TYPES: readonly PropType[] = [
   { name: 'Boulder', shape: PropShape.Rock, radius: [1.8, 3.5], spacing: 30, density: 0.3, forestDensity: 0.15 },
   { name: 'Rock', shape: PropShape.Rock, radius: [0.5, 1.2], spacing: 12, density: 0.12, forestDensity: 0.2 },
-  { name: 'Pine', shape: PropShape.Pine, radius: [0.25, 0.4], spacing: 4.5, density: 0.01, forestDensity: 0.6 },
+  { name: 'Oak', shape: PropShape.Broadleaf, radius: [0.3, 0.45], spacing: 8, density: 0.03, forestDensity: 0.4 },
+  { name: 'Pine', shape: PropShape.Pine, radius: [0.25, 0.4], spacing: 4.5, density: 0.01, forestDensity: 0.45 },
 ]
 
 export const CAMERA = {
@@ -178,6 +179,30 @@ export const CAMERA = {
   panSpeed: 1.2,
   rotateSpeed: 2,
   edgePanPx: 12,
+}
+/** Sun, sky light and post-processing behind the miniature look (see docs/design/art-style.md). */
+export const LIGHTING = {
+  /** sRGB hex. */
+  sunColor: 0xffdcae,
+  /** Lux. */
+  sunIlluminance: 6500,
+  /** Direction the sunlight travels; a fairly low sun casts long, readable shadows. */
+  sunDirection: [-1, -1, -0.6] as const,
+  /** sRGB hex; a blue sky light keeps shadows cool instead of grey. */
+  ambientColor: 0xa9c2ff,
+  ambientBrightness: 420,
+  /** Metres from the camera that receive shadows, enough to cover the view at `CAMERA.maxDistance`. */
+  shadowDistance: 350,
+  /** Metres covered by the sharpest shadow cascade. */
+  firstShadowCascade: 30,
+  /** Metres around a point that ambient occlusion searches for nearby geometry. */
+  occlusionRadius: 1.5,
+}
+/** Final-image grading; section vectors are [shadows, midtones, highlights]. */
+export const COLOR_GRADING = {
+  saturation: [1.1, 1.2, 1.05] as [number, number, number],
+  contrast: [1.05, 1.08, 1] as [number, number, number],
+  gain: [1, 1, 1.04] as [number, number, number],
 }
 /** Game speeds the speed keys step through, slowest first; at most 4 since Shallot runs at most 4 fixed steps a frame. */
 export const GAME_SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4]
