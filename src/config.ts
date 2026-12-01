@@ -137,8 +137,8 @@ export const TERRAIN = {
   /** Metres across the largest hills. */
   wavelength: 320,
   octaves: 5,
-  /** Pixels per side of the ground color texture. */
-  textureSize: 512,
+  /** Pixels per side of the ground color texture; each pixel shows as a crisp square on the ground. */
+  textureSize: 1024,
 }
 /** Forests grow where a noise field of this wavelength rises above `threshold` (-1 to 1). */
 export const FOREST = { wavelength: 220, threshold: 0.2 }
@@ -203,6 +203,24 @@ export const COLOR_GRADING = {
   saturation: [1.1, 1.2, 1.05] as [number, number, number],
   contrast: [1.05, 1.08, 1] as [number, number, number],
   gain: [1, 1, 1.04] as [number, number, number],
+}
+/** Lighting snaps to this many brightness bands on the ground, props and soldiers. */
+export const CEL_SHADING = { steps: 4 }
+/** Dark band around each soldier's silhouette so units read against the ground. */
+export const SOLDIER_OUTLINE = {
+  /** sRGB hex. */
+  color: 0x1a2016,
+  /** Device pixels. */
+  width: 2,
+}
+/** Miniature look: the top and bottom of the screen blur, strongest when zoomed in. */
+export const TILT_SHIFT = {
+  /** Fraction of the screen height, centered, that stays sharp. */
+  focusBand: 0.35,
+  /** Blur radius in CSS pixels at the top and bottom edges at `CAMERA.minDistance`. */
+  maxBlurPx: 6,
+  /** Camera distance in metres beyond which there is no blur. */
+  fadeDistance: 120,
 }
 /** Game speeds the speed keys step through, slowest first; at most 4 since Shallot runs at most 4 fixed steps a frame. */
 export const GAME_SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4]

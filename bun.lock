@@ -6,6 +6,7 @@
       "name": "rts-mvp",
       "dependencies": {
         "@dylanebert/shallot": "^0.10.5",
+        "typegpu": "~0.12.8",
       },
       "devDependencies": {
         "@types/bun": "^1.4.5",

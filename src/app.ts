@@ -5,6 +5,7 @@ import { CombatPlugin } from './combat/combat'
 import { CommandPlugin } from './input/commands'
 import { GameSpeedPlugin } from './input/gameSpeed'
 import { SelectionPlugin } from './input/selection'
+import { TiltShiftPlugin } from './scene/tiltShift'
 import { WorldPlugin } from './scene/world'
 import { TerrainPlugin } from './terrain/terrain'
 import { MarkersPlugin } from './ui/markers'
@@ -14,6 +15,7 @@ export const RtsPlugin: Plugin = {
   name: 'Rts',
   dependencies: [
     WorldPlugin,
+    TiltShiftPlugin,
     TerrainPlugin,
     RtsCameraPlugin,
     UnitsPlugin,

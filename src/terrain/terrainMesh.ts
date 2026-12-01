@@ -13,6 +13,12 @@ const DIRT = [160, 118, 78]
 const DIRT_SLOPE = [0.3, 0.65]
 const PATCH_SIZE = 14
 const PATCH_STRENGTH = 0.14
+/** Color steps from lowland to highland, grass to dirt, and dark to light patch; neighbouring steps are dithered. */
+const ALTITUDE_STEPS = 5
+const DIRT_STEPS = 3
+const PATCH_STEPS = 4
+/** 4×4 ordered-dither (Bayer) thresholds, centered on zero. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5)
 
 /** One vertex per heightmap sample, UVs spanning the whole map once. */
 export function terrainGeometry(map: Heightmap): Geometry {
@@ -50,7 +56,10 @@ const smoothstep = (edge0: number, edge1: number, x: number): number => {
   return t * t * (3 - 2 * t)
 }
 
-/** Grass shading from lush lowland to dry highland, dirt on steep slopes, with noise patches. */
+const dithered = (value: number, steps: number, threshold: number): number =>
+  Math.min(Math.max(Math.round(value * steps + threshold), 0), steps) / steps
+
+/** Grass shading from lush lowland to dry highland, dirt on steep slopes, with noise patches, in dithered pixel-art steps. */
 export function groundColors(map: Heightmap): ImageData {
   const size = TERRAIN.textureSize
   const texel = MAP_SIZE / size
@@ -65,9 +74,11 @@ export function groundColors(map: Heightmap): ImageData {
         terrainHeight(map, x + texel, z) - terrainHeight(map, x - texel, z),
         terrainHeight(map, x, z + texel) - terrainHeight(map, x, z - texel),
       ) / (2 * texel)
-      const altitude = (height - map.min) / range
-      const dirt = smoothstep(DIRT_SLOPE[0], DIRT_SLOPE[1], slope)
-      const shade = 1 + noise(x / PATCH_SIZE, z / PATCH_SIZE, map.seed + 31) * PATCH_STRENGTH
+      const threshold = BAYER[(py % 4) * 4 + (px % 4)]
+      const altitude = dithered((height - map.min) / range, ALTITUDE_STEPS, threshold)
+      const dirt = dithered(smoothstep(DIRT_SLOPE[0], DIRT_SLOPE[1], slope), DIRT_STEPS, threshold)
+      const patch = dithered((noise(x / PATCH_SIZE, z / PATCH_SIZE, map.seed + 31) + 1) / 2, PATCH_STEPS, threshold)
+      const shade = 1 + (patch * 2 - 1) * PATCH_STRENGTH
       const i = (py * size + px) * 4
       for (let channel = 0; channel < 3; channel++) {
         const grass = LOWLAND[channel] + (HIGHLAND[channel] - LOWLAND[channel]) * altitude

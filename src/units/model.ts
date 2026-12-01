@@ -3,6 +3,7 @@ import type { MeshHandle, Resource, World } from '@dylanebert/shallot'
 import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
 import { FACTIONS, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
 import type { UnitType } from '../config'
+import { celMaterial } from '../scene/celMaterial'
 import { loadGlb } from '../scene/gltf'
 import { RtsView } from '../scene/world'
 
@@ -37,9 +38,7 @@ export function soldierMaterial(
   palette: number,
   baseColor?: readonly [number, number, number, number],
 ): MaterialHandle {
-  return world
-    .resource(Materials)
-    .add(StandardMaterial({ baseColor, baseColorTexture: palette, perceptualRoughness: 0.6 }))
+  return celMaterial(world, { baseColor, baseColorTexture: palette, perceptualRoughness: 0.6 })
 }
 
 // Additive and unlit so the glow brightens whatever is behind it and stays bright in shadow.

@@ -1,7 +1,19 @@
 import { MeshInstance, MeshMaterial, Transform } from '@dylanebert/shallot'
 import type { Plugin, World } from '@dylanebert/shallot'
-import { ATTACK_JITTER, FACTIONS, FactionId, FORMATION_SPACING, RUN_CYCLE_JITTER, RUN_CYCLE_LENGTH, UNIT_GAP, UNIT_TYPES } from '../config'
+import { Outline, OutlinePlugin } from '@dylanebert/shallot/extras'
+import {
+  ATTACK_JITTER,
+  FACTIONS,
+  FactionId,
+  FORMATION_SPACING,
+  RUN_CYCLE_JITTER,
+  RUN_CYCLE_LENGTH,
+  SOLDIER_OUTLINE,
+  UNIT_GAP,
+  UNIT_TYPES,
+} from '../config'
 import type { UnitTypeId } from '../config'
+import { CelMaterialPlugin } from '../scene/celMaterial'
 import { WorldPlugin } from '../scene/world'
 import { Terrain, terrainHeight } from '../terrain/heightmap'
 import { AnimationSystem } from './animation'
@@ -38,6 +50,8 @@ function spawnSoldier(
   world.add(soldier, SoldierAnimation, { phase: Math.random(), cycleLength, lastX: x, lastZ: z, frame: -1 })
   world.add(soldier, MeshInstance, { mesh: model.detail.idle })
   world.add(soldier, MeshMaterial, model.materials[faction])
+  // Occlusion-aware, so the band doesn't draw through trees and hills.
+  world.add(soldier, Outline, { ...SOLDIER_OUTLINE, occlude: 1 })
   const interval = (stats.ranged ?? stats.melee).interval
   world.add(soldier, Combatant, { health: stats.health, cooldown: Math.random() * interval * (1 + ATTACK_JITTER) })
   if (model.glow) world.add(soldier, SoldierGlow, { entity: spawnGlow(world, soldier, model.glow) })
@@ -76,7 +90,7 @@ function spawnArmy(world: World, faction: FactionId): void {
 
 export const UnitsPlugin: Plugin = {
   name: 'RtsUnits',
-  dependencies: [WorldPlugin],
+  dependencies: [WorldPlugin, CelMaterialPlugin, OutlinePlugin],
   recovery: 'stateless',
   components: [Unit, Selected, AttackOrder, MarchSpeed, Soldier, MoveTarget, SoldierAnimation, SoldierGlow, Combatant],
   systems: [UnitSystem, MoveSystem, SeparationSystem, TerrainContactSystem, AnimationSystem, GlowSystem, LodDebugSystem],

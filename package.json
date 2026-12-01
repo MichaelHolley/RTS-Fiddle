@@ -14,7 +14,8 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
-    "@dylanebert/shallot": "^0.10.5"
+    "@dylanebert/shallot": "^0.10.5",
+    "typegpu": "~0.12.8"
   },
   "engines": {
     "bun": ">=1.4.3"
