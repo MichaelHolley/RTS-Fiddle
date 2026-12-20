@@ -23,6 +23,7 @@ Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sid
 - A soldier within `MELEE_REACH` of an enemy strikes it once per its type's `melee.interval` for `melee.damage`. Every unit type fights in melee, ranged units included, but troopers are weak at it.
 - A marching unit halts the moment its soldiers first touch the enemy, as a charge stops on impact in Total War. Ordering it away again disengages it: it marches off while soldiers in reach keep trading blows.
 - Soldiers of a halted melee unit leave their slot to close with any enemy within `MELEE_SEEK_RADIUS` of it, so two blocks that meet break into a brawl. The radius is measured from the slot, so they never chase a fleeing enemy far from their unit. Once no enemy is near, they walk back to their slots.
+- A halted melee unit with no attack order and no fight around it attacks the unit of the nearest enemy soldier within `MELEE_ENGAGE_RANGE` of its center, as if ordered to (see [controls](controls.md#attack)). So once it destroys the unit it faced, it moves straight on to the next enemy close by instead of standing idle. Any order the player gives takes over.
 - Halted ranged units hold their slots and keep firing; only soldiers already in contact fight back.
 
 There are no attack, defence or charge stats yet; every blow lands.

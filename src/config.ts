@@ -113,6 +113,8 @@ export const FORMATION_SPACING = 1.5
 export const MELEE_REACH = 0.6
 /** Metres from its slot a halted melee soldier looks for an enemy to close with. */
 export const MELEE_SEEK_RADIUS = 5
+/** Metres from its center a halted melee unit with no orders looks for an enemy soldier to attack. */
+export const MELEE_ENGAGE_RANGE = 20
 /** Fraction of its `range` a ranged unit closes to on an attack order, so a target edging back stays in range. */
 export const ATTACK_APPROACH = 0.9
 /** Each blow or shot waits its interval times a random factor within ±this, so soldiers don't act in lockstep. */
