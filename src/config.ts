@@ -252,7 +252,7 @@ export const KEYS = {
   split: ['KeyX'],
   join: ['KeyC'],
   lodDebug: ['KeyL'],
-  pause: ['KeyP', 'Pause'],
+  pause: ['Space', 'KeyP', 'Pause'],
   speedUp: ['Equal', 'NumpadAdd'],
   speedDown: ['Minus', 'NumpadSubtract'],
   ctrl: ['ControlLeft', 'ControlRight'],

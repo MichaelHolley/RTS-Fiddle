@@ -8,7 +8,7 @@ WASD/arrows or screen-edge pan, Q/E or middle-drag rotate, wheel zoom. Pan speed
 
 ## Pause and game speed
 
-P (or Pause) pauses and resumes the battle. +/- step the game speed through `GAME_SPEEDS`, from slow motion to fast-forward; the speed is kept across a pause. The HUD's speed buttons do the same by mouse and show the current speed and when the game is paused (see [HUD](hud.md#game-speed)). Both are ignored while Ctrl is held.
+Space (or P, or Pause) pauses and resumes the battle. +/- step the game speed through `GAME_SPEEDS`, from slow motion to fast-forward; the speed is kept across a pause. The HUD's speed buttons do the same by mouse and show the current speed and when the game is paused (see [HUD](hud.md#game-speed)). Both are ignored while Ctrl is held.
 
 While paused, the camera, selection and every order still work: units take their orders and start on resume. The camera always moves at its normal rate, whatever the game speed. Speeds stop at 4× because the engine runs at most four simulation steps per frame; beyond that the game would lag behind its own clock.
 

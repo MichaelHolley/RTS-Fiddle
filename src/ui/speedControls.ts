@@ -12,11 +12,13 @@ export function mountSpeedControls(container: HTMLElement, world: World): () => 
     element.tabIndex = -1
     element.textContent = label
     element.title = title
+    // A focused button would also be clicked by Space, undoing the pause key.
+    element.addEventListener('mousedown', (event) => event.preventDefault())
     element.addEventListener('click', onClick)
     panel.append(element)
     return element
   }
-  const pause = button('❚❚', 'Pause (P)', () => (world.time.paused ? world.resume() : world.pause()))
+  const pause = button('❚❚', 'Pause (Space)', () => (world.time.paused ? world.resume() : world.pause()))
   const speeds = GAME_SPEEDS.map((speed) =>
     button(`${speed}×`, 'Game speed (+/-)', () => {
       world.setTimeScale(speed)
