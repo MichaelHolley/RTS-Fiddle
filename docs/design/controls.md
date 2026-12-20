@@ -45,7 +45,7 @@ A unit fighting in melee holds where it is, whoever it fights. The order ends wh
 
 ## Frontage
 
-Right-drag past `DRAG_THRESHOLD_PX`: the drag line becomes the combined front rank. Units are placed in their current left-to-right order along the line, each getting width in proportion to its soldier count, with `UNIT_GAP` between units and at least `UNIT_MIN_FILES` files. The drag direction is the units' right, so dragging left-to-right on screen faces away from the camera. Footprint outlines with a facing arrow preview the result while dragging.
+Right-drag past `DRAG_THRESHOLD_PX`: the drag line becomes the front rank. As in Total War, a mixed selection forms two lines: melee units on the drag line and ranged units in a second line `UNIT_LINE_GAP` behind them, so the melee screens the ranged. A selection of one role forms a single line. In each line, units are placed in their current left-to-right order along the drag, each getting width in proportion to its soldier count, with `UNIT_GAP` between units and at least `UNIT_MIN_FILES` files. The drag direction is the units' right, so dragging left-to-right on screen faces away from the camera. Footprint outlines with a facing arrow preview the result while dragging.
 
 ## Split
 

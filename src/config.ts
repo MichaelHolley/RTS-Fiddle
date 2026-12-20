@@ -90,6 +90,8 @@ export const SOLDIER_COUNT = Object.values(FACTIONS).reduce(
 export const UNIT_MIN_FILES = 4
 export const UNIT_SPLIT_MIN_SOLDIERS = 9
 export const UNIT_GAP = 3
+/** Metres between the melee line's and the ranged line's footprints on a frontage order. */
+export const UNIT_LINE_GAP = 4
 export const UNIT_REFORM_DISTANCE = 2
 /** Fraction of a unit's soldiers that may straggle beyond `UNIT_REFORM_DISTANCE` without halting the unit. */
 export const UNIT_STRAGGLER_SHARE = 0.15

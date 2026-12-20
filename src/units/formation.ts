@@ -1,4 +1,4 @@
-import { FORMATION_SPACING, UNIT_GAP, UNIT_MIN_FILES } from '../config'
+import { FORMATION_SPACING, UNIT_GAP, UNIT_LINE_GAP, UNIT_MIN_FILES } from '../config'
 
 export interface Point {
   x: number
@@ -26,12 +26,13 @@ export interface UnitPlan extends FormationPlan {
   unit: number
 }
 
-/** A unit as order planning sees it: its current center and facing, soldier count and front-rank width. */
+/** A unit as order planning sees it: its current center and facing, soldier count, front-rank width and role. */
 export interface UnitPose extends Point {
   unit: number
   facing: number
   count: number
   files: number
+  ranged: boolean
 }
 
 export interface Placed extends Point {
@@ -77,9 +78,10 @@ export function planMove(destination: Point, units: readonly UnitPose[]): UnitPl
 }
 
 /**
- * Total War right-drag: the line from `start` to `end` is the front rank, shared between units by soldier count and
- * filled in their current left-to-right order. The drag direction becomes the units' right, so a left-to-right drag
- * on screen faces away from the camera and a right-to-left drag faces toward it.
+ * Total War right-drag: the line from `start` to `end` is the front rank. Melee units form the front line and ranged
+ * units a second line `UNIT_LINE_GAP` behind it, each line sharing the drag length by soldier count in the units'
+ * current left-to-right order. The drag direction becomes the units' right, so a left-to-right drag on screen faces
+ * away from the camera and a right-to-left drag faces toward it.
  */
 export function planFrontage(start: Point, end: Point, units: readonly UnitPose[]): UnitPlan[] {
   const dx = end.x - start.x
@@ -90,32 +92,41 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
   const facing = Math.atan2(uz, -ux)
   const forwardX = Math.sin(facing)
   const forwardZ = Math.cos(facing)
-
   const along = (unit: UnitPose): number => (unit.x - start.x) * ux + (unit.z - start.z) * uz
-  const ordered = [...units].sort((a, b) => along(a) - along(b))
-  const soldiers = ordered.reduce((sum, unit) => sum + unit.count, 0)
-  const available = Math.max(length - UNIT_GAP * (ordered.length - 1), 0)
 
-  const shaped = ordered.map((unit) => {
-    const share = (available * unit.count) / soldiers
-    const minFiles = Math.min(UNIT_MIN_FILES, unit.count)
-    const files = Math.min(Math.max(Math.round(share / FORMATION_SPACING) + 1, minFiles), unit.count)
-    return { unit, layout: gridLayout(unit.count, files), width: Math.max(share, (files - 1) * FORMATION_SPACING) }
-  })
+  const lines = [units.filter((unit) => !unit.ranged), units.filter((unit) => unit.ranged)].filter((line) => line.length > 0)
+  const plans: UnitPlan[] = []
+  let depth = 0
+  for (const line of lines) {
+    const ordered = [...line].sort((a, b) => along(a) - along(b))
+    const soldiers = ordered.reduce((sum, unit) => sum + unit.count, 0)
+    const available = Math.max(length - UNIT_GAP * (ordered.length - 1), 0)
 
-  const used = shaped.reduce((sum, { width }) => sum + width, 0) + UNIT_GAP * (shaped.length - 1)
-  let cursor = (length - used) / 2
-  return shaped.map(({ unit, layout, width }) => {
-    const middle = cursor + width / 2
-    cursor += width + UNIT_GAP
-    const back = ((layout.rows.length - 1) * FORMATION_SPACING) / 2
-    return {
-      unit: unit.unit,
-      layout,
-      center: { x: start.x + ux * middle - forwardX * back, z: start.z + uz * middle - forwardZ * back },
-      facing,
+    const shaped = ordered.map((unit) => {
+      const share = (available * unit.count) / soldiers
+      const minFiles = Math.min(UNIT_MIN_FILES, unit.count)
+      const files = Math.min(Math.max(Math.round(share / FORMATION_SPACING) + 1, minFiles), unit.count)
+      return { unit, layout: gridLayout(unit.count, files), width: Math.max(share, (files - 1) * FORMATION_SPACING) }
+    })
+
+    const used = shaped.reduce((sum, { width }) => sum + width, 0) + UNIT_GAP * (shaped.length - 1)
+    let cursor = (length - used) / 2
+    let lineDepth = 0
+    for (const { unit, layout, width } of shaped) {
+      const middle = cursor + width / 2
+      cursor += width + UNIT_GAP
+      const back = depth + ((layout.rows.length - 1) * FORMATION_SPACING) / 2
+      lineDepth = Math.max(lineDepth, layout.rows.length * FORMATION_SPACING)
+      plans.push({
+        unit: unit.unit,
+        layout,
+        center: { x: start.x + ux * middle - forwardX * back, z: start.z + uz * middle - forwardZ * back },
+        facing,
+      })
     }
-  })
+    depth += lineDepth + UNIT_LINE_GAP
+  }
+  return plans
 }
 
 /** World position of a formation slot: forward is `(sin, cos)` of `facing`, right is `forward x up`. */

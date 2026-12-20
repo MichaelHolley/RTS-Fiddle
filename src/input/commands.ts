@@ -35,8 +35,9 @@ function soldiersByUnit(world: World, units: readonly number[]): Map<number, Pla
 }
 
 function unitPose(world: World, unit: number, count: number): UnitPose {
-  const { center, facing, files } = world.storage(Unit)
-  return { unit, x: center.x.get(unit), z: center.z.get(unit), facing: facing.get(unit), count, files: files.get(unit) }
+  const { center, facing, files, type } = world.storage(Unit)
+  const ranged = UNIT_TYPES[type.get(unit) as UnitTypeId].ranged !== undefined
+  return { unit, x: center.x.get(unit), z: center.z.get(unit), facing: facing.get(unit), count, files: files.get(unit), ranged }
 }
 
 function selectedPoses(world: World): UnitPose[] {
