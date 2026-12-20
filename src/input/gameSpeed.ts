@@ -10,11 +10,6 @@ function speedIndex(world: World): number {
   return index === -1 ? NORMAL_SPEED : index
 }
 
-export function gameSpeedLabel(world: World): string {
-  const { paused, scale } = world.time
-  return paused ? `PAUSED | Speed: ${scale}×` : `Speed: ${scale}×`
-}
-
 function updateGameSpeed(world: World): void {
   const { keys } = world.resource(Devices)
   if (anyKey(keys.held, KEYS.ctrl)) return

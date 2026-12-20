@@ -30,6 +30,9 @@ const LastClick: Resource<{ unit: number; at: number }> = { create: () => ({ uni
 
 export const ControlGroups: Resource<Map<string, number[]>> = { create: () => new Map() }
 
+/** A selection made outside the frame loop (HUD unit cards), applied on the next setup tick. */
+export const SelectionRequest: Resource<{ units: number[] | null }> = { create: () => ({ units: null }) }
+
 const point: [number, number, number] = [0, 0, 0]
 
 const SelectionRing: Resource<number> = {
@@ -128,7 +131,8 @@ function selectClick(world: World, drag: DragState, additive: boolean): void {
   else if (!additive) setSelection(world, [], false)
 }
 
-function unitsLike(world: World, model: number): number[] {
+/** Every unit of `model`'s type and faction. */
+export function unitsLike(world: World, model: number): number[] {
   const { type, faction } = world.storage(Unit)
   return Array.from(world.query(UNITS)).filter(
     (unit) => type.get(unit) === type.get(model) && faction.get(unit) === faction.get(model),
@@ -203,10 +207,18 @@ function updateGroups(world: World): void {
   }
 }
 
+function applyRequest(world: World): void {
+  const request = world.resource(SelectionRequest)
+  if (!request.units) return
+  setSelection(world, request.units.filter((unit) => world.has(unit, Unit)), false)
+  request.units = null
+}
+
 const SelectionSystem: System = {
   name: 'selection',
   group: 'setup',
   update(world) {
+    applyRequest(world)
     updateDrag(world)
     updateGroups(world)
   },

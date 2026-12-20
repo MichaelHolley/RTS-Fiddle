@@ -8,7 +8,7 @@ WASD/arrows or screen-edge pan, Q/E or middle-drag rotate, wheel zoom. Pan speed
 
 ## Pause and game speed
 
-P (or Pause) pauses and resumes the battle. +/- step the game speed through `GAME_SPEEDS`, from slow motion to fast-forward; the speed is kept across a pause. The HUD shows the current speed and when the game is paused. Both are ignored while Ctrl is held.
+P (or Pause) pauses and resumes the battle. +/- step the game speed through `GAME_SPEEDS`, from slow motion to fast-forward; the speed is kept across a pause. The HUD's speed buttons do the same by mouse and show the current speed and when the game is paused (see [HUD](hud.md#game-speed)). Both are ignored while Ctrl is held.
 
 While paused, the camera, selection and every order still work: units take their orders and start on resume. The camera always moves at its normal rate, whatever the game speed. Speeds stop at 4× because the engine runs at most four simulation steps per frame; beyond that the game would lag behind its own clock.
 
@@ -22,13 +22,14 @@ Every key's browser default is cancelled except reload (F5, Ctrl+R), fullscreen 
 - Left-drag box-selects every unit with any soldier inside the box.
 - Double-clicking a unit (within `DOUBLE_CLICK_MS`) selects every unit of its type and faction.
 - Both factions are selectable and can be selected together in the demo.
+- The HUD's unit cards select by mouse too (see [HUD](hud.md#unit-cards)).
 - Shift adds to the selection. Ctrl+A selects all.
 - Selected units show a ring under each soldier and their destination footprint until they arrive, or a red outline around the unit they are attacking.
 - Selected ranged units show a faint circle on the ground at their `range` around the unit's center. It is a full circle because units fire in every direction; Total War draws a forward arc. Deviation, see [total-war.md](total-war.md).
 
 ## Control groups
 
-Ctrl+digit stores the selection (an empty selection clears the group). The digit recalls it, Shift+digit adds it. The HUD shows each group's key and unit count. Destroyed units drop out of their groups.
+Ctrl+digit stores the selection (an empty selection clears the group). The digit recalls it, Shift+digit adds it. Each unit's card shows the keys of the groups it is in. Destroyed units drop out of their groups.
 
 ## Move
 
