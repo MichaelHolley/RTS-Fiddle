@@ -35,7 +35,6 @@ function createCard(world: World, unit: number, type: UnitTypeId): Card {
   root.className = 'unit-card'
   const groups = part(root, 'card-groups')
   part(root, 'card-icon').innerHTML = stats.ranged ? RANGED_ICON : MELEE_ICON
-  setText(part(root, 'card-name'), stats.name)
   const count = part(root, 'card-count')
   const state = part(root, 'card-state')
   const health = part(part(root, 'card-health'), 'card-health-fill')

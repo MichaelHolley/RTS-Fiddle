@@ -1,6 +1,6 @@
 # Combat
 
-Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sides of the map center, front lines facing each other. Blue starts in front of the camera. In the demo the player commands both sides. Soldiers are tinted in their faction's color so the sides read apart.
+Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sides of the map center, front lines facing each other. Each army deploys melee units in front and ranged units behind, as in Total War; a role with more than `DEPLOY_LINE_UNITS` units deploys in several even lines, so a large army stands as a deep block rather than one line across the map. Blue starts in front of the camera. In the demo the player commands both sides. Soldiers are tinted in their faction's color so the sides read apart.
 
 ## Health and casualties
 

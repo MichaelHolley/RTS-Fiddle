@@ -57,11 +57,13 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
   },
 }
 
-/** The starting army both factions field. */
+/** The starting army both factions field: 2000 soldiers. */
 export const ARMY: readonly UnitTypeId[] = [
-  ...Array<UnitTypeId>(5).fill(UnitTypeId.Vanguard),
-  ...Array<UnitTypeId>(5).fill(UnitTypeId.Trooper),
+  ...Array<UnitTypeId>(25).fill(UnitTypeId.Vanguard),
+  ...Array<UnitTypeId>(20).fill(UnitTypeId.Trooper),
 ]
+/** Most units side by side in one deployment line; a longer run of melee or ranged units deploys in several lines. */
+export const DEPLOY_LINE_UNITS = 10
 
 export interface Faction {
   name: string
@@ -149,7 +151,7 @@ export const FOREST = { wavelength: 220, threshold: 0.2 }
 /** Minimum clear gap between obstacles, wider than a soldier so no two obstacles form a dead end. */
 export const OBSTACLE_GAP = SOLDIER_RADIUS * 2 + 0.4
 /** No obstacles within this many metres of either army's deployment center. */
-export const DEPLOY_CLEAR_RADIUS = 60
+export const DEPLOY_CLEAR_RADIUS = 100
 
 export const PropShape = { Rock: 0, Pine: 1, Broadleaf: 2 } as const
 export type PropShape = (typeof PropShape)[keyof typeof PropShape]

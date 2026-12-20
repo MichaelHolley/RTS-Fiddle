@@ -15,7 +15,7 @@ The top-right buttons pause and pick a speed from `GAME_SPEEDS`, the same as the
 Along the bottom, one card per unit in a panel per faction, in deployment order; units made by a split are added at the end. Each card shows:
 
 - the role: a sword for melee units, a crosshair for ranged units;
-- the unit type's name and its soldiers left;
+- its soldiers left (the type's name is in the tooltip, to keep cards small enough for an army of `ARMY`'s size);
 - a health bar: the unit's summed soldier health against a full-strength unit's, so wounded soldiers count;
 - the unit's control group keys, top right;
 - a state dot, top left: green while moving, orange on an attack order, pulsing red in melee (the card tints red too).

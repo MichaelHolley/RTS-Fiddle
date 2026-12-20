@@ -40,7 +40,11 @@ function autoEngage(world: World): void {
     for (let i = 0; i < idle.length; i++) {
       const unit = idle[i]
       if (units.faction.get(unit) === faction) continue
-      const distance = Math.hypot(x - units.center.x.get(unit), z - units.center.z.get(unit))
+      const dx = x - units.center.x.get(unit)
+      const dz = z - units.center.z.get(unit)
+      // Cheap reject first: this runs for every idle unit against every soldier each tick.
+      if (Math.abs(dx) >= distances[i] || Math.abs(dz) >= distances[i]) continue
+      const distance = Math.hypot(dx, dz)
       if (distance >= distances[i]) continue
       distances[i] = distance
       targets[i] = enemy

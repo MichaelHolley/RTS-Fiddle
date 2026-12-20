@@ -3,6 +3,7 @@ import type { Plugin, World } from '@dylanebert/shallot'
 import { Outline, OutlinePlugin } from '@dylanebert/shallot/extras'
 import {
   ATTACK_JITTER,
+  DEPLOY_LINE_UNITS,
   FACTIONS,
   FactionId,
   FORMATION_SPACING,
@@ -27,8 +28,6 @@ import { loadSoldierModels, SoldierModels } from './model'
 import { MoveSystem, setHeading, UnitSystem } from './movement'
 import { SeparationSystem } from './separation'
 import { TerrainContactSystem } from './terrainContact'
-
-const DEPLOY_LINES = 2
 
 function spawnSoldier(
   world: World,
@@ -57,6 +56,23 @@ function spawnSoldier(
   if (model.glow) world.add(soldier, SoldierGlow, { entity: spawnGlow(world, soldier, model.glow) })
 }
 
+/** Army indices per deployment line, front first: each run of melee or ranged units split into even lines. */
+function deployLines(army: readonly UnitTypeId[]): number[][] {
+  const runs: number[][] = []
+  const ranged = (i: number): boolean => UNIT_TYPES[army[i]].ranged !== undefined
+  army.forEach((_, i) => {
+    const run = runs.at(-1)
+    if (run && ranged(run[0]) === ranged(i)) run.push(i)
+    else runs.push([i])
+  })
+  return runs.flatMap((run) => {
+    const perLine = Math.ceil(run.length / Math.ceil(run.length / DEPLOY_LINE_UNITS))
+    return Array.from({ length: Math.ceil(run.length / perLine) }, (_, line) =>
+      run.slice(line * perLine, (line + 1) * perLine),
+    )
+  })
+}
+
 // An army deploys in lines of units around its deployment origin, spaced for the largest unit.
 function spawnArmy(world: World, faction: FactionId): void {
   const army = FACTIONS[faction].army
@@ -66,13 +82,17 @@ function spawnArmy(world: World, faction: FactionId): void {
   const maxRanks = Math.max(...layouts.map((layout) => layout.rows.length))
   const pitchX = (maxFiles - 1) * FORMATION_SPACING + UNIT_GAP
   const pitchZ = (maxRanks - 1) * FORMATION_SPACING + UNIT_GAP
-  const perLine = Math.ceil(army.length / DEPLOY_LINES)
+  const lines = deployLines(army)
+  const placement = new Map<number, Point>()
+  lines.forEach((members, line) => {
+    members.forEach((i, k) => {
+      placement.set(i, { x: (k - (members.length - 1) / 2) * pitchX, z: ((lines.length - 1) / 2 - line) * pitchZ })
+    })
+  })
   const position: Point = { x: 0, z: 0 }
 
   layouts.forEach((layout, i) => {
-    const line = Math.floor(i / perLine)
-    const inLine = Math.min(perLine, army.length - line * perLine)
-    const offset = { x: ((i % perLine) - (inLine - 1) / 2) * pitchX, z: ((DEPLOY_LINES - 1) / 2 - line) * pitchZ }
+    const offset = placement.get(i)!
     const center = slotToWorld(origin, facing, offset, { x: 0, z: 0 })
     const unit = world.create()
     const at: [number, number, number] = [center.x, 0, center.z]

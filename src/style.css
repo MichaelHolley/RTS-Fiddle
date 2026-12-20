@@ -184,8 +184,9 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 4px;
-  padding: 6px;
+  gap: 3px;
+  max-width: calc(50vw - 30px);
+  padding: 5px;
   background: var(--panel);
   border: 1px solid var(--panel-edge);
   border-top: 2px solid var(--faction);
@@ -201,9 +202,9 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 56px;
-  height: 78px;
-  padding: 4px 3px 0;
+  width: 42px;
+  height: 54px;
+  padding: 9px 2px 0;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 5px;
@@ -219,15 +220,15 @@ body {
 }
 
 .unit-card.selected {
-  transform: translateY(-5px);
+  transform: translateY(-3px);
   border-color: var(--gold);
   box-shadow: 0 0 0 1px var(--gold), 0 4px 12px rgba(240, 201, 106, 0.3);
 }
 
 .card-icon svg {
   display: block;
-  width: 26px;
-  height: 26px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: var(--faction);
   stroke-width: 2;
@@ -235,13 +236,8 @@ body {
   stroke-linejoin: round;
 }
 
-.card-name {
-  font-size: 10px;
-  color: var(--muted);
-}
-
 .card-count {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
 }
 
