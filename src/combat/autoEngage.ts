@@ -1,5 +1,5 @@
 import { Transform } from '@dylanebert/shallot'
-import type { System, World } from '@dylanebert/shallot'
+import type { Resource, System, World } from '@dylanebert/shallot'
 import { MELEE_ENGAGE_RANGE, UNIT_TYPES } from '../config'
 import type { UnitTypeId } from '../config'
 import { AttackOrder, MarchSpeed, Soldier, Unit } from '../units/components'
@@ -8,6 +8,43 @@ import { Melee } from './engagement'
 
 const UNITS = [Unit]
 const SOLDIERS = [Soldier]
+
+/** Axis-aligned box around a unit's soldiers, wherever they stand, and the soldiers in it. */
+interface UnitBounds {
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+  soldiers: number[]
+}
+
+const AutoEngageScratch: Resource<Map<number, UnitBounds>> = { create: () => new Map() }
+
+function measureUnits(world: World, bounds: Map<number, UnitBounds>): void {
+  const soldiers = world.storage(Soldier)
+  const { translation } = world.storage(Transform)
+  for (const box of bounds.values()) box.soldiers.length = 0
+  for (const eid of world.query(SOLDIERS)) {
+    const unit = soldiers.unit.get(eid)
+    const x = translation.x.get(eid)
+    const z = translation.z.get(eid)
+    let box = bounds.get(unit)
+    if (!box) {
+      box = { minX: x, maxX: x, minZ: z, maxZ: z, soldiers: [] }
+      bounds.set(unit, box)
+    }
+    if (box.soldiers.length === 0) {
+      box.minX = box.maxX = x
+      box.minZ = box.maxZ = z
+    }
+    box.soldiers.push(eid)
+    box.minX = Math.min(box.minX, x)
+    box.maxX = Math.max(box.maxX, x)
+    box.minZ = Math.min(box.minZ, z)
+    box.maxZ = Math.max(box.maxZ, z)
+  }
+  for (const [unit, box] of bounds) if (box.soldiers.length === 0) bounds.delete(unit)
+}
 
 /**
  * Total War with guard mode off: a halted melee unit with no attack order and no fight attacks the unit of the
@@ -28,34 +65,31 @@ function autoEngage(world: World): void {
   }
   if (idle.length === 0) return
 
-  const soldiers = world.storage(Soldier)
+  const bounds = world.resource(AutoEngageScratch)
+  measureUnits(world, bounds)
   const { translation } = world.storage(Transform)
-  const targets = idle.map(() => -1)
-  const distances = idle.map(() => MELEE_ENGAGE_RANGE)
-  for (const eid of world.query(SOLDIERS)) {
-    const enemy = soldiers.unit.get(eid)
-    const faction = units.faction.get(enemy)
-    const x = translation.x.get(eid)
-    const z = translation.z.get(eid)
-    for (let i = 0; i < idle.length; i++) {
-      const unit = idle[i]
-      if (units.faction.get(unit) === faction) continue
-      const dx = x - units.center.x.get(unit)
-      const dz = z - units.center.z.get(unit)
-      // Cheap reject first: this runs for every idle unit against every soldier each tick.
-      if (Math.abs(dx) >= distances[i] || Math.abs(dz) >= distances[i]) continue
-      const distance = Math.hypot(dx, dz)
-      if (distance >= distances[i]) continue
-      distances[i] = distance
-      targets[i] = enemy
+  for (const unit of idle) {
+    const cx = units.center.x.get(unit)
+    const cz = units.center.z.get(unit)
+    const faction = units.faction.get(unit)
+    let nearest = MELEE_ENGAGE_RANGE
+    let target = -1
+    for (const [enemy, box] of bounds) {
+      if (units.faction.get(enemy) === faction) continue
+      // Only units whose box comes within range are worth checking soldier by soldier.
+      const gapX = Math.max(box.minX - cx, cx - box.maxX, 0)
+      const gapZ = Math.max(box.minZ - cz, cz - box.maxZ, 0)
+      if (Math.hypot(gapX, gapZ) >= nearest) continue
+      for (const eid of box.soldiers) {
+        const distance = Math.hypot(translation.x.get(eid) - cx, translation.z.get(eid) - cz)
+        if (distance >= nearest) continue
+        nearest = distance
+        target = enemy
+      }
     }
-  }
-
-  for (let i = 0; i < idle.length; i++) {
-    if (targets[i] === -1) continue
-    const unit = idle[i]
+    if (target === -1) continue
     if (world.has(unit, MarchSpeed)) world.remove(unit, MarchSpeed)
-    world.add(unit, AttackOrder, { target: targets[i] })
+    world.add(unit, AttackOrder, { target })
   }
 }
 

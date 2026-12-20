@@ -2,7 +2,7 @@ import { MeshInstance, Transform } from '@dylanebert/shallot'
 import type { System, World } from '@dylanebert/shallot'
 import { RUN_MIN_SPEED } from '../config'
 import { Soldier, SoldierAnimation, Unit } from './components'
-import { cameraPosition, SoldierModels, usesLod } from './model'
+import { cameraPosition, soldierDetail, SoldierModels } from './model'
 import { TerrainContactSystem } from './terrainContact'
 
 const ANIMATED = [Soldier, SoldierAnimation]
@@ -26,7 +26,7 @@ function animateSoldiers(world: World): void {
     animation.lastX.set(eid, x)
     animation.lastZ.set(eid, z)
     const model = models[unitType.get(soldiers.unit.get(eid))]
-    const { idle, run } = usesLod(camera, x, y, z) ? model.lod : model.detail
+    const { idle, run } = model[soldierDetail(camera, x, y, z)]
     let frame = -1
     if (step > minStep) {
       const phase = (animation.phase.get(eid) + step / animation.cycleLength.get(eid)) % 1

@@ -1,6 +1,6 @@
 import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
-import { ATTACK_JITTER, MELEE_REACH, MELEE_SEEK_RADIUS, SOLDIER_COUNT, SOLDIER_RADIUS, UNIT_TYPES } from '../config'
+import { ATTACK_JITTER, FactionId, MELEE_REACH, MELEE_SEEK_RADIUS, SOLDIER_COUNT, SOLDIER_RADIUS, UNIT_TYPES } from '../config'
 import type { UnitTypeId } from '../config'
 import { cellBucket, createCellGrid, fillCellGrid } from '../units/cellGrid'
 import type { CellGrid } from '../units/cellGrid'
@@ -14,6 +14,15 @@ const CONTACT_DISTANCE = BODY_DISTANCE + MELEE_REACH
 
 const SOLDIERS = [Soldier, Combatant]
 
+/** One faction's soldiers, bucketed so a soldier's enemy search walks only enemy soldiers. */
+interface FactionGrid {
+  cells: CellGrid
+  eids: Uint32Array
+  xs: Float32Array
+  zs: Float32Array
+  count: number
+}
+
 interface MeleeState {
   /** Soldiers within blow reach of an enemy this tick; they fight instead of firing. */
   fighting: Set<number>
@@ -22,11 +31,8 @@ interface MeleeState {
   wasEngaged: Set<number>
   /** Halted units with a soldier leaving its slot to close with an enemy this tick. */
   closing: Set<number>
-  cells: CellGrid
-  eids: Uint32Array
-  factions: Uint32Array
-  xs: Float32Array
-  zs: Float32Array
+  /** Indexed by `FactionId`. */
+  grids: FactionGrid[]
   slot: Point
   offset: Point
   center: Point
@@ -38,12 +44,14 @@ export const Melee: Resource<MeleeState> = {
     engaged: new Set(),
     wasEngaged: new Set(),
     closing: new Set(),
-    // Cells as wide as the seek radius, so the 3×3 neighbouring cells hold every enemy worth closing with.
-    cells: createCellGrid(MELEE_SEEK_RADIUS, SOLDIER_COUNT),
-    eids: new Uint32Array(SOLDIER_COUNT),
-    factions: new Uint32Array(SOLDIER_COUNT),
-    xs: new Float32Array(SOLDIER_COUNT),
-    zs: new Float32Array(SOLDIER_COUNT),
+    grids: Object.values(FactionId).map(() => ({
+      // Cells as wide as the seek radius, so the 3×3 neighbouring cells hold every enemy worth closing with.
+      cells: createCellGrid(MELEE_SEEK_RADIUS, SOLDIER_COUNT),
+      eids: new Uint32Array(SOLDIER_COUNT),
+      xs: new Float32Array(SOLDIER_COUNT),
+      zs: new Float32Array(SOLDIER_COUNT),
+      count: 0,
+    })),
     slot: { x: 0, z: 0 },
     offset: { x: 0, z: 0 },
     center: { x: 0, z: 0 },
@@ -76,24 +84,23 @@ function slotOf(world: World, state: MeleeState, eid: number, unit: number): Poi
   return slotToWorld(state.center, units.facing.get(unit), state.offset, state.slot)
 }
 
-function collect(world: World, state: MeleeState): number {
-  const { eids, factions, xs, zs } = state
+function collect(world: World, grids: FactionGrid[]): void {
   const { faction } = world.storage(Unit)
   const soldiers = world.storage(Soldier)
   const { cooldown } = world.storage(Combatant)
   const { translation } = world.storage(Transform)
   const dt = world.time.deltaTime
-  let count = 0
+  for (const grid of grids) grid.count = 0
   for (const eid of world.query(SOLDIERS)) {
-    eids[count] = eid
-    factions[count] = faction.get(soldiers.unit.get(eid))
-    xs[count] = translation.x.get(eid)
-    zs[count] = translation.z.get(eid)
+    const grid = grids[faction.get(soldiers.unit.get(eid))]
+    const i = grid.count++
+    grid.eids[i] = eid
+    grid.xs[i] = translation.x.get(eid)
+    grid.zs[i] = translation.z.get(eid)
     const left = cooldown.get(eid)
     if (left > 0) cooldown.set(eid, Math.max(left - dt, 0))
-    count++
   }
-  return count
+  for (const grid of grids) fillCellGrid(grid.cells, grid.xs, grid.zs, grid.count)
 }
 
 /**
@@ -104,8 +111,7 @@ function collect(world: World, state: MeleeState): number {
  */
 function engage(world: World): void {
   const state = world.resource(Melee)
-  const { cells, eids, factions, xs, zs, fighting } = state
-  const { bucketHead, nextInBucket, columns, rows } = cells
+  const { grids, fighting } = state
   const { marching } = world.resource(UnitScratch)
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
@@ -117,54 +123,70 @@ function engage(world: World): void {
   state.closing.clear()
   fighting.clear()
 
-  const count = collect(world, state)
-  fillCellGrid(cells, xs, zs, count)
+  collect(world, grids)
 
-  for (let i = 0; i < count; i++) {
-    const eid = eids[i]
-    const unit = soldiers.unit.get(eid)
-    const type = UNIT_TYPES[units.type.get(unit) as UnitTypeId]
-    const halted = !marching.has(unit)
-    const seeks = halted && !type.ranged
-    const slot = seeks ? slotOf(world, state, eid, unit) : undefined
-    let foe = -1
-    let foeDistance = Infinity
-    let quarry = -1
-    let quarryDistance = Infinity
-    for (let r = rows[i] - 1; r <= rows[i] + 1; r++) {
-      for (let c = columns[i] - 1; c <= columns[i] + 1; c++) {
-        for (let j = bucketHead[cellBucket(cells, c, r)]; j !== -1; j = nextInBucket[j]) {
-          if (columns[j] !== c || rows[j] !== r || factions[j] === factions[i]) continue
-          const distance = Math.hypot(xs[j] - xs[i], zs[j] - zs[i])
-          if (distance < foeDistance) {
-            foe = j
-            foeDistance = distance
+  for (const own of grids) {
+    for (let i = 0; i < own.count; i++) {
+      const eid = own.eids[i]
+      const x = own.xs[i]
+      const z = own.zs[i]
+      const column = own.cells.columns[i]
+      const row = own.cells.rows[i]
+      const unit = soldiers.unit.get(eid)
+      const type = UNIT_TYPES[units.type.get(unit) as UnitTypeId]
+      const halted = !marching.has(unit)
+      const seeks = halted && !type.ranged
+      let slot: Point | undefined
+      let foe: FactionGrid | undefined
+      let foeIndex = -1
+      let foeDistance = Infinity
+      let quarry: FactionGrid | undefined
+      let quarryIndex = -1
+      let quarryDistance = Infinity
+      for (const enemy of grids) {
+        if (enemy === own) continue
+        const { bucketHead, nextInBucket, columns, rows } = enemy.cells
+        for (let r = row - 1; r <= row + 1; r++) {
+          for (let c = column - 1; c <= column + 1; c++) {
+            for (let j = bucketHead[cellBucket(enemy.cells, c, r)]; j !== -1; j = nextInBucket[j]) {
+              if (columns[j] !== c || rows[j] !== r) continue
+              const distance = Math.hypot(enemy.xs[j] - x, enemy.zs[j] - z)
+              if (distance < foeDistance) {
+                foe = enemy
+                foeIndex = j
+                foeDistance = distance
+              }
+              if (!seeks || distance >= quarryDistance) continue
+              slot ??= slotOf(world, state, eid, unit)
+              if (Math.hypot(enemy.xs[j] - slot.x, enemy.zs[j] - slot.z) > MELEE_SEEK_RADIUS) continue
+              quarry = enemy
+              quarryIndex = j
+              quarryDistance = distance
+            }
           }
-          if (!slot || distance >= quarryDistance) continue
-          if (Math.hypot(xs[j] - slot.x, zs[j] - slot.z) > MELEE_SEEK_RADIUS) continue
-          quarry = j
-          quarryDistance = distance
         }
       }
-    }
 
-    if (foe !== -1 && foeDistance <= CONTACT_DISTANCE) {
-      fighting.add(eid)
-      state.engaged.add(unit)
-      if (combatants.cooldown.get(eid) <= 0) {
-        const target = eids[foe]
-        combatants.health.set(target, combatants.health.get(target) - type.melee.damage)
-        combatants.cooldown.set(eid, cooldownAfter(type.melee.interval))
+      if (foe && foeDistance <= CONTACT_DISTANCE) {
+        fighting.add(eid)
+        state.engaged.add(unit)
+        if (combatants.cooldown.get(eid) <= 0) {
+          const target = foe.eids[foeIndex]
+          combatants.health.set(target, combatants.health.get(target) - type.melee.damage)
+          combatants.cooldown.set(eid, cooldownAfter(type.melee.interval))
+        }
+        if (halted) setMoveTarget(world, eid, x, z, Math.atan2(foe.xs[foeIndex] - x, foe.zs[foeIndex] - z))
+        continue
       }
-      if (halted) setMoveTarget(world, eid, xs[i], zs[i], Math.atan2(xs[foe] - xs[i], zs[foe] - zs[i]))
-      continue
+      if (!quarry) continue
+      state.closing.add(unit)
+      const qx = quarry.xs[quarryIndex]
+      const qz = quarry.zs[quarryIndex]
+      const dx = qx - x
+      const dz = qz - z
+      const stop = BODY_DISTANCE / quarryDistance
+      setMoveTarget(world, eid, qx - dx * stop, qz - dz * stop, Math.atan2(dx, dz))
     }
-    if (quarry === -1) continue
-    state.closing.add(unit)
-    const dx = xs[quarry] - xs[i]
-    const dz = zs[quarry] - zs[i]
-    const stop = BODY_DISTANCE / quarryDistance
-    setMoveTarget(world, eid, xs[quarry] - dx * stop, zs[quarry] - dz * stop, Math.atan2(dx, dz))
   }
 
   for (const unit of state.engaged) {

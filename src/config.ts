@@ -107,6 +107,8 @@ export const SOLDIER_TURN_SPEED = Math.PI * 3
 export const SOLDIER_RADIUS = 0.5
 export const SOLDIER_CENTER_HEIGHT = 0.9
 export const SOLDIER_LOD_DISTANCE = 35
+/** Metres from the camera beyond which soldiers show the cheapest `far_` frames; a soldier there is ~30 px tall. */
+export const SOLDIER_FAR_DISTANCE = 80
 export const RUN_CYCLE_LENGTH = 3
 export const RUN_CYCLE_JITTER = 0.15
 export const RUN_MIN_SPEED = 1

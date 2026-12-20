@@ -1,13 +1,14 @@
 import { ImageFilterMode, Materials, Meshes, registerImage, StandardMaterial, Transform } from '@dylanebert/shallot'
 import type { MeshHandle, Resource, World } from '@dylanebert/shallot'
 import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
-import { FACTIONS, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
+import { FACTIONS, SOLDIER_FAR_DISTANCE, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
 import type { UnitType } from '../config'
 import { celMaterial } from '../scene/celMaterial'
 import { loadGlb } from '../scene/gltf'
 import { RtsView } from '../scene/world'
 
 const LOD_DISTANCE_SQ = SOLDIER_LOD_DISTANCE * SOLDIER_LOD_DISTANCE
+const FAR_DISTANCE_SQ = SOLDIER_FAR_DISTANCE * SOLDIER_FAR_DISTANCE
 
 export interface SoldierFrames {
   idle: MeshHandle
@@ -24,6 +25,7 @@ export interface GlowModel {
 export interface SoldierModel {
   detail: SoldierFrames
   lod: SoldierFrames
+  far: SoldierFrames
   glow: GlowModel | undefined
   palette: number
   /** Indexed by `FactionId`. */
@@ -60,8 +62,13 @@ export function cameraPosition(world: World): Point3 {
   return { x: translation.x.get(camera), y: translation.y.get(camera), z: translation.z.get(camera) }
 }
 
-export function usesLod(camera: Point3, x: number, y: number, z: number): boolean {
-  return (x - camera.x) ** 2 + (y - camera.y) ** 2 + (z - camera.z) ** 2 > LOD_DISTANCE_SQ
+export type SoldierDetail = 'detail' | 'lod' | 'far'
+
+/** Which of a `SoldierModel`'s frame sets a soldier at `(x, y, z)` shows. */
+export function soldierDetail(camera: Point3, x: number, y: number, z: number): SoldierDetail {
+  const distanceSq = (x - camera.x) ** 2 + (y - camera.y) ** 2 + (z - camera.z) ** 2
+  if (distanceSq > FAR_DISTANCE_SQ) return 'far'
+  return distanceSq > LOD_DISTANCE_SQ ? 'lod' : 'detail'
 }
 
 async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierModel> {
@@ -83,6 +90,7 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
   return {
     detail: frames(''),
     lod: frames('lod_'),
+    far: frames('far_'),
     glow: meshes.has('fx_idle') ? { frames: frames('fx_'), material: glowMaterial(world, palette) } : undefined,
     palette,
     materials: Object.values(FACTIONS).map((faction) => soldierMaterial(world, palette, faction.tint)),

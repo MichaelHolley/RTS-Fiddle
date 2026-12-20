@@ -20,6 +20,8 @@ interface Card {
   state: HTMLElement
   groups: HTMLElement
   health: HTMLElement
+  /** Last written `health` width; the style getter normalizes it, so it can't be compared directly. */
+  width: string
 }
 
 function part(parent: HTMLElement, className: string, tag = 'span'): HTMLElement {
@@ -50,7 +52,7 @@ function createCard(world: World, unit: number, type: UnitTypeId): Card {
   root.addEventListener('dblclick', () => {
     if (world.has(unit, Unit)) world.resource(SelectionRequest).units = unitsLike(world, unit)
   })
-  return { root, count, state, groups, health }
+  return { root, count, state, groups, health, width: '' }
 }
 
 function unitState(world: World, unit: number): string {
@@ -103,12 +105,17 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
       const fraction = health / (Math.max(stats.size, soldiers) * stats.health)
       const state = unitState(world, unit)
       card.root.classList.toggle('selected', world.has(unit, Selected))
-      card.root.dataset.state = state
-      card.root.title = `${stats.name}: ${soldiers} soldiers, ${Math.round(fraction * 100)}% health${state ? `, ${state.toLowerCase()}` : ''}`
+      if (card.root.dataset.state !== state) card.root.dataset.state = state
+      const title = `${stats.name}: ${soldiers} soldiers, ${Math.round(fraction * 100)}% health${state ? `, ${state.toLowerCase()}` : ''}`
+      if (card.root.title !== title) card.root.title = title
       setText(card.count, String(soldiers))
       setText(card.state, state)
       setText(card.groups, groups.get(unit) ?? '')
-      card.health.style.width = `${(fraction * 100).toFixed(1)}%`
+      const width = `${(fraction * 100).toFixed(1)}%`
+      if (card.width !== width) {
+        card.width = width
+        card.health.style.width = width
+      }
     }
     for (const [unit, card] of cards) {
       if (world.has(unit, Unit)) continue

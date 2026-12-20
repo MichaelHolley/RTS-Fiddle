@@ -42,7 +42,7 @@ export function mountUi(container: HTMLElement, world: World): () => void {
     if (now - lastDebug < DEBUG_REFRESH_MS) return
     lastDebug = now
     const lod = world.resource(SoldierLod)
-    const lodLabel = `${lod.count}${lod.highlight ? ' (highlighted)' : ' (L to highlight)'}`
+    const lodLabel = `${lod.lod} · far ${lod.far}${lod.highlight ? ' (highlighted)' : ' (L to highlight)'}`
     setText(debug, `LOD ${lodLabel} · Seed ${world.resource(Terrain).seed}`)
   }
 

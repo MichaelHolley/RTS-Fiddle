@@ -12,9 +12,14 @@ interface Placement {
   rotation: Vector4Field
 }
 
-function copyPlacement({ translation, rotation }: Placement, from: number, to: number): void {
-  translation.set(to, translation.x.get(from), translation.y.get(from), translation.z.get(from))
-  rotation.set(to, rotation.x.get(from), rotation.y.get(from), rotation.z.get(from), rotation.w.get(from))
+// Writes only on change: most soldiers stand still most ticks, and each write marks the transform for re-upload.
+function copyPlacement({ translation: t, rotation: r }: Placement, from: number, to: number): void {
+  if (t.x.get(to) !== t.x.get(from) || t.y.get(to) !== t.y.get(from) || t.z.get(to) !== t.z.get(from)) {
+    t.set(to, t.x.get(from), t.y.get(from), t.z.get(from))
+  }
+  if (r.y.get(to) !== r.y.get(from) || r.w.get(to) !== r.w.get(from) || r.x.get(to) !== r.x.get(from) || r.z.get(to) !== r.z.get(from)) {
+    r.set(to, r.x.get(from), r.y.get(from), r.z.get(from), r.w.get(from))
+  }
 }
 
 /** Creates the entity drawing a soldier's glowing parts. Shallot has no transform hierarchy, so `GlowSystem` moves it. */

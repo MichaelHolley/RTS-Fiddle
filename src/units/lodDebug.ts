@@ -4,20 +4,25 @@ import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
 import { KEYS } from '../config'
 import { anyKey } from '../input/keys'
 import { Soldier, Unit } from './components'
-import { cameraPosition, soldierMaterial, SoldierModels, usesLod } from './model'
+import { cameraPosition, soldierDetail, soldierMaterial, SoldierModels } from './model'
 
 const LOD_DEBUG_TINT = [1, 0.1, 1, 1] as const
+const FAR_DEBUG_TINT = [0.1, 1, 1, 1] as const
 
 const SOLDIERS = [Soldier]
 
 /** Indexed by `UnitTypeId`. */
-const LodDebugMaterials: Resource<MaterialHandle[]> = {
-  create: (world) => world.resource(SoldierModels).map((model) => soldierMaterial(world, model.palette, LOD_DEBUG_TINT)),
+const LodDebugMaterials: Resource<{ lod: MaterialHandle; far: MaterialHandle }[]> = {
+  create: (world) =>
+    world.resource(SoldierModels).map((model) => ({
+      lod: soldierMaterial(world, model.palette, LOD_DEBUG_TINT),
+      far: soldierMaterial(world, model.palette, FAR_DEBUG_TINT),
+    })),
 }
 
-/** Debug view: L tints soldiers drawn with the LOD mesh. */
-export const SoldierLod: Resource<{ highlight: boolean; count: number }> = {
-  create: () => ({ highlight: false, count: 0 }),
+/** Debug view: L tints soldiers drawn with the LOD mesh magenta and with the far mesh cyan. */
+export const SoldierLod: Resource<{ highlight: boolean; lod: number; far: number }> = {
+  create: () => ({ highlight: false, lod: 0, far: 0 }),
 }
 
 function updateLodDebug(world: World): void {
@@ -30,13 +35,15 @@ function updateLodDebug(world: World): void {
   const { translation } = world.storage(Transform)
   const { material } = world.storage(MeshMaterial)
   const camera = cameraPosition(world)
-  state.count = 0
+  state.lod = 0
+  state.far = 0
   for (const eid of world.query(SOLDIERS)) {
-    const far = usesLod(camera, translation.x.get(eid), translation.y.get(eid), translation.z.get(eid))
-    if (far) state.count++
+    const detail = soldierDetail(camera, translation.x.get(eid), translation.y.get(eid), translation.z.get(eid))
+    if (detail !== 'detail') state[detail]++
     const unit = soldiers.unit.get(eid)
     const type = units.type.get(unit)
-    const wanted = (state.highlight && far ? tints[type] : models[type].materials[units.faction.get(unit)]).material
+    const tinted = state.highlight && detail !== 'detail'
+    const wanted = (tinted ? tints[type][detail] : models[type].materials[units.faction.get(unit)]).material
     if (material.get(eid) !== wanted) material.set(eid, wanted)
   }
 }
