@@ -227,6 +227,8 @@ export const TILT_SHIFT = {
 /** Game speeds the speed keys step through, slowest first; at most 4 since Shallot runs at most 4 fixed steps a frame. */
 export const GAME_SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4]
 export const DRAG_THRESHOLD_PX = 4
+/** Pixels a right-drag must travel to become a frontage order; larger than `DRAG_THRESHOLD_PX` so click jitter can't turn units. */
+export const FRONTAGE_DRAG_THRESHOLD_PX = 16
 export const CLICK_SELECT_RADIUS_PX = 20
 export const DOUBLE_CLICK_MS = 300
 export const SELECTION_RING = {

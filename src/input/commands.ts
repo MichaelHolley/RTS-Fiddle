@@ -1,6 +1,6 @@
 import { Devices, InputPlugin, Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
-import { DRAG_THRESHOLD_PX, KEYS, UNIT_SPLIT_MIN_SOLDIERS, UNIT_TYPES } from '../config'
+import { FRONTAGE_DRAG_THRESHOLD_PX, KEYS, UNIT_SPLIT_MIN_SOLDIERS, UNIT_TYPES } from '../config'
 import type { UnitTypeId } from '../config'
 import { AttackOrder, MarchSpeed, MoveTarget, Soldier, Unit } from '../units/components'
 import { assignSlots, gridLayout, planFrontage, planJoin, planMove, planSplit, slotToWorld } from '../units/formation'
@@ -57,7 +57,11 @@ function movePoses(world: World): UnitPose[] {
 function updatePreview(world: World, state: CommandState, x: number, y: number): void {
   const { drag } = state
   if (!drag) return
-  if (!state.preview && Math.hypot(x - drag.startX, y - drag.startY) <= DRAG_THRESHOLD_PX) return
+  // A click whose pointer jitters a few pixels would otherwise become a tiny frontage facing a random direction.
+  if (Math.hypot(x - drag.startX, y - drag.startY) <= FRONTAGE_DRAG_THRESHOLD_PX) {
+    state.preview = null
+    return
+  }
   const end = pickGround(world, x, y)
   if (end) state.preview = planFrontage(drag.anchor, end, selectedPoses(world))
 }
