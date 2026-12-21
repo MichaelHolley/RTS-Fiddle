@@ -27,7 +27,9 @@ function fillGaps(world: World, survivors: readonly number[], layout: GridLayout
   const open: SlotOffset[] = []
   const taken = new Set<number>()
   const key = (x: number, z: number): string => `${Math.round(x / SLOT_EPSILON)}:${Math.round(z / SLOT_EPSILON)}`
-  const holders = new Map(survivors.map((eid) => [key(soldiers.slotX.get(eid), soldiers.slotZ.get(eid) - advance), eid]))
+  const holders = new Map(
+    survivors.map((eid) => [key(soldiers.slotX.get(eid), soldiers.slotZ.get(eid) - advance), eid]),
+  )
   for (const slot of layout.rows.flat()) {
     const holder = holders.get(key(slot.x, slot.z))
     if (holder === undefined) open.push(slot)

@@ -24,7 +24,14 @@ const LINE = { width: LASER_BOLT.width }
 const head: Vec3 = [0, 0, 0]
 const tail: Vec3 = [0, 0, 0]
 
-export function launchBolt(world: World, from: Vec3, to: Vec3, target: EntityRef | 0, damage: number, color: number): void {
+export function launchBolt(
+  world: World,
+  from: Vec3,
+  to: Vec3,
+  target: EntityRef | 0,
+  damage: number,
+  color: number,
+): void {
   const dx = to[0] - from[0]
   const dy = to[1] - from[1]
   const dz = to[2] - from[2]

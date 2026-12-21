@@ -70,10 +70,12 @@ export function groundColors(map: Heightmap): ImageData {
       const x = (px + 0.5) * texel - HALF_MAP
       const z = (py + 0.5) * texel - HALF_MAP
       const height = terrainHeight(map, x, z)
-      const slope = Math.hypot(
-        terrainHeight(map, x + texel, z) - terrainHeight(map, x - texel, z),
-        terrainHeight(map, x, z + texel) - terrainHeight(map, x, z - texel),
-      ) / (2 * texel)
+      const slope =
+        Math.hypot(
+          terrainHeight(map, x + texel, z) - terrainHeight(map, x - texel, z),
+          terrainHeight(map, x, z + texel) - terrainHeight(map, x, z - texel),
+        ) /
+        (2 * texel)
       const threshold = BAYER[(py % 4) * 4 + (px % 4)]
       const altitude = dithered((height - map.min) / range, ALTITUDE_STEPS, threshold)
       const dirt = dithered(smoothstep(DIRT_SLOPE[0], DIRT_SLOPE[1], slope), DIRT_STEPS, threshold)

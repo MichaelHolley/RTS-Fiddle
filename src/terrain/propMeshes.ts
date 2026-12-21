@@ -71,7 +71,11 @@ interface Part {
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+]
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 // Flat-shaded: every triangle gets its own vertices and face normal, for a low-poly look.
@@ -124,7 +128,11 @@ function fan(tip: Vec3, around: readonly Vec3[]): Triangle[] {
 /** A lumpy ball `radius` across horizontally, squashed vertically by `flatten`. */
 function lumpyBall(rand: () => number, center: Vec3, radius: number, flatten: number): Triangle[] {
   const jitter = (): number => 0.8 + rand() * 0.25
-  const at = ([x, y, z]: Vec3): Vec3 => [center[0] + x * radius, center[1] + y * radius * flatten, center[2] + z * radius]
+  const at = ([x, y, z]: Vec3): Vec3 => [
+    center[0] + x * radius,
+    center[1] + y * radius * flatten,
+    center[2] + z * radius,
+  ]
   const rings = Array.from({ length: BALL_RINGS - 1 }, (_, i) => {
     const theta = ((i + 1) / BALL_RINGS) * Math.PI
     return ring(BALL_SEGMENTS, Math.sin(theta), Math.cos(theta), jitter).map(([x, y, z]) => at([x, y * jitter(), z]))
@@ -140,7 +148,12 @@ function lumpyBall(rand: () => number, center: Vec3, radius: number, flatten: nu
 function rock(seed: number): Geometry {
   const center: Vec3 = [0, -ROCK_SINK, 0]
   return flatMesh([
-    { triangles: lumpyBall(random(seed), center, 1, ROCK_FLATTEN), inside: center, texel: Texel.Rock, topTexel: Texel.RockLight },
+    {
+      triangles: lumpyBall(random(seed), center, 1, ROCK_FLATTEN),
+      inside: center,
+      texel: Texel.Rock,
+      topTexel: Texel.RockLight,
+    },
   ])
 }
 

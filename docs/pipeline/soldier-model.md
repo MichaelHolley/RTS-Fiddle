@@ -6,10 +6,10 @@ Shallot has no skinning or glTF loader, so the rig is baked into static meshes. 
 
 Each unit type has a `.blend` in `assets/` holding the mesh, the rig, the `Run` action and text blocks (the Trooper also has an `Aim` action):
 
-| Unit type | Source                   | Scripts                                    | Output                        |
-| --------- | ------------------------ | ------------------------------------------ | ----------------------------- |
-| Trooper   | `assets/trooper.blend`   | `build_trooper.py`, `animate_trooper.py`, `export_trooper.py` | `public/models/trooper.glb`   |
-| Vanguard  | `assets/vanguard.blend`  | `build_vanguard.py`, `export_vanguard.py`  | `public/models/vanguard.glb`  |
+| Unit type | Source                  | Scripts                                                       | Output                       |
+| --------- | ----------------------- | ------------------------------------------------------------- | ---------------------------- |
+| Trooper   | `assets/trooper.blend`  | `build_trooper.py`, `animate_trooper.py`, `export_trooper.py` | `public/models/trooper.glb`  |
+| Vanguard  | `assets/vanguard.blend` | `build_vanguard.py`, `export_vanguard.py`                     | `public/models/vanguard.glb` |
 
 - `build_<type>.py` rebuilds the mesh, the rig and the palette.
 - `animate_trooper.py` generates the Trooper's `Run` and `Aim` actions: foot placement and the two-handed grip are solved with IK (inverse kinematics: joint angles worked out from where the feet and hands must be). Re-run it after `build_trooper.py`.
@@ -19,7 +19,7 @@ To change a model, edit it in Blender and run its export script. All rigs share 
 
 ## GLB layout
 
-- Static meshes `idle` (the Trooper's is its `Aim` pose, the Vanguard's the rest pose) and `run_00`…`run_NN`: Y up, facing +Z, feet at the origin.
+- Static meshes `idle` (the Trooper's is its `Aim` pose, the Vanguard's the rest pose) and `run_00`â€¦`run_NN`: Y up, facing +Z, feet at the origin.
 - The same set prefixed `lod_`, baked from the low-detail `<Type>_LOD` mesh.
 - The same set prefixed `far_`, baked from `<Type>_LOD` after the export script's decimation: a few hundred triangles.
 - Optionally the same set prefixed `fx_`, baked from `<Type>_FX`: glowing parts (the Vanguard's holo shield, blade aura and lightning arcs). The game draws these unlit and additively, so their palette colors set how much light they add.

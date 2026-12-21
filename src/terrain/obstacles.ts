@@ -90,7 +90,8 @@ function scatter(seed: number): ObstacleField {
         const yaw = rand() * Math.PI * 2
         const forest = fbm(x / FOREST.wavelength, z / FOREST.wavelength, forestSeed, FOREST_OCTAVES) > FOREST.threshold
         if (rand() >= (forest ? type.forestDensity : type.density)) continue
-        if (DEPLOY_ORIGINS.some((origin) => Math.hypot(x - origin.x, z - origin.z) < DEPLOY_CLEAR_RADIUS + radius)) continue
+        if (DEPLOY_ORIGINS.some((origin) => Math.hypot(x - origin.x, z - origin.z) < DEPLOY_CLEAR_RADIUS + radius))
+          continue
         if (findObstacles(field, x, z, radius + OBSTACLE_GAP) > 0) continue
         place(field, { x, z, type: index, radius, yaw })
       }

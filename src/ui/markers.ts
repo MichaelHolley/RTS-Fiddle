@@ -116,7 +116,14 @@ function drawAttackTargets(world: World): void {
     if (!world.has(target, Unit)) continue
     destination.x = units.center.x.get(target)
     destination.z = units.center.z.get(target)
-    drawFootprint(world, destination, units.facing.get(target), units.files.get(target), units.ranks.get(target), ATTACK_COLOR)
+    drawFootprint(
+      world,
+      destination,
+      units.facing.get(target),
+      units.files.get(target),
+      units.ranks.get(target),
+      ATTACK_COLOR,
+    )
   }
 }
 

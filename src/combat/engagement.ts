@@ -1,6 +1,14 @@
 import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
-import { ATTACK_JITTER, FactionId, MELEE_REACH, MELEE_SEEK_RADIUS, SOLDIER_COUNT, SOLDIER_RADIUS, UNIT_TYPES } from '../config'
+import {
+  ATTACK_JITTER,
+  FactionId,
+  MELEE_REACH,
+  MELEE_SEEK_RADIUS,
+  SOLDIER_COUNT,
+  SOLDIER_RADIUS,
+  UNIT_TYPES,
+} from '../config'
 import type { UnitTypeId } from '../config'
 import { cellBucket, createCellGrid, fillCellGrid } from '../units/cellGrid'
 import type { CellGrid } from '../units/cellGrid'
