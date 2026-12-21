@@ -4,7 +4,7 @@ Key bindings are listed in `KEYS`; this file describes what each control does.
 
 ## Camera
 
-WASD/arrows or screen-edge pan, Q/E or middle-drag rotate, wheel zoom. Pan speed scales with zoom distance. As in Total War, the camera tilts as it zooms: zoomed in it looks nearly level across the ground (`CAMERA.nearPitch`), as if standing among the soldiers, and zoomed out it looks steeply down over the whole battlefield (`CAMERA.farPitch`). Every wheel step tilts by the same angle. Over hills the camera tilts up just enough to stay `CAMERA.groundClearance` above the ground instead of sinking into it. The camera ignores every key while Ctrl is held, so A pans left and Ctrl+A selects all.
+WASD/arrows or screen-edge pan, Q/E or middle-drag rotate, wheel zoom. As in Total War, the wheel zooms toward the ground under the cursor and away from it when zooming out, so the spot being pointed at stays under the cursor; scrolling with the cursor on a fight dives straight onto it. Pan speed scales with zoom distance. As in Total War, the camera tilts as it zooms: zoomed in it looks nearly level across the ground (`CAMERA.nearPitch`), as if standing among the soldiers, and zoomed out it looks steeply down over the whole battlefield (`CAMERA.farPitch`). Every wheel step tilts by the same angle. Over hills the camera tilts up just enough to stay `CAMERA.groundClearance` above the ground instead of sinking into it. The camera ignores every key while Ctrl is held, so A pans left and Ctrl+A selects all.
 
 ## Pause and game speed
 

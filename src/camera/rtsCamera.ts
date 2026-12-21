@@ -1,7 +1,8 @@
 import { Devices, Viewports } from '@dylanebert/shallot'
-import type { Plugin, System, World } from '@dylanebert/shallot'
+import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { Orbit, OrbitPlugin } from '@dylanebert/shallot/extras'
 import { CAMERA, KEYS, MAP_SIZE } from '../config'
+import { pickGround } from '../input/ground'
 import { anyKey } from '../input/keys'
 import { RtsView, WorldPlugin } from '../scene/world'
 import { type Heightmap, Terrain, terrainHeight } from '../terrain/heightmap'
@@ -13,6 +14,12 @@ const DRAG_ROTATE_SPEED = 0.005
 const HEIGHT_FOLLOW_RATE = 4
 
 const NO_KEYS: ReadonlySet<string> = new Set()
+
+/**
+ * Pan still owed by zoom-to-cursor. Orbit eases distance but snaps pan, so the pan is eased here
+ * at Orbit's own rate, keeping the point under the cursor in place while the zoom plays out.
+ */
+const ZoomPan: Resource<{ x: number; z: number }> = { create: () => ({ x: 0, z: 0 }) }
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))
@@ -68,10 +75,31 @@ function updateCamera(world: World): void {
   yaw += (Number(anyKey(held, KEYS.rotateRight)) - Number(anyKey(held, KEYS.rotateLeft))) * CAMERA.rotateSpeed * dt
   if (pointer.middle) yaw -= pointer.deltaX * DRAG_ROTATE_SPEED
 
+  let panX = orbit.pan.x.get(eid)
+  let panZ = orbit.pan.z.get(eid)
+  const zoomPan = world.resource(ZoomPan)
+
   if (pointer.scroll !== 0) {
-    const distance = orbit.distance.get(eid) * (1 + Math.sign(pointer.scroll) * ZOOM_STEP)
-    orbit.distance.set(eid, clamp(distance, CAMERA.minDistance, CAMERA.maxDistance))
+    const before = orbit.distance.get(eid)
+    const after = clamp(before * (1 + Math.sign(pointer.scroll) * ZOOM_STEP), CAMERA.minDistance, CAMERA.maxDistance)
+    orbit.distance.set(eid, after)
+
+    // Zoom toward (or away from) the ground under the cursor, as in Total War: a camera at the
+    // same pitch that shrinks its distance by `after / before` keeps that point on screen if
+    // its target moves toward the point by the remaining fraction.
+    const focus = pointer.hover ? pickGround(world, pointer.x, pointer.y) : null
+    if (focus) {
+      const pull = 1 - after / before
+      zoomPan.x += (focus.x - panX - zoomPan.x) * pull
+      zoomPan.z += (focus.z - panZ - zoomPan.z) * pull
+    }
   }
+
+  const ease = 1 - (1 - orbit.smoothness.get(eid)) ** (dt * 60)
+  panX += zoomPan.x * ease
+  panZ += zoomPan.z * ease
+  zoomPan.x -= zoomPan.x * ease
+  zoomPan.z -= zoomPan.z * ease
 
   const view = pointer.hover && !pointer.middle ? world.resource(Viewports).get(0) : undefined
   const forwardAmount = axis(
@@ -89,8 +117,6 @@ function updateCamera(world: World): void {
     view !== undefined && pointer.x < CAMERA.edgePanPx,
   )
 
-  let panX = orbit.pan.x.get(eid)
-  let panZ = orbit.pan.z.get(eid)
   if (forwardAmount !== 0 || rightAmount !== 0) {
     const sin = Math.sin(yaw)
     const cos = Math.cos(yaw)
