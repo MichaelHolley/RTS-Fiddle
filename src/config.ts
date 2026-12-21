@@ -184,7 +184,12 @@ export const PROP_TYPES: readonly PropType[] = [
 export const CAMERA = {
   minDistance: 10,
   maxDistance: 250,
-  pitch: Math.PI / 2 - 0.9,
+  /** Radians above the horizon at `minDistance`: zoomed in, the view is nearly level, as from among the soldiers. */
+  nearPitch: 0.2,
+  /** Radians above the horizon at `maxDistance`: zoomed out, the view looks steeply down over the battlefield. */
+  farPitch: 1.0,
+  /** Metres the camera always keeps above the ground under it, lifting its pitch over hills. */
+  groundClearance: 1.5,
   yaw: Math.PI / 4,
   panSpeed: 1.2,
   rotateSpeed: 2,

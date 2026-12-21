@@ -44,7 +44,6 @@ function createCamera(world: World): void {
     mode: OrbitMode.Manual,
     pan: [origin.x, 0, origin.z],
     yaw: CAMERA.yaw,
-    pitch: CAMERA.pitch,
     distance: (CAMERA.minDistance + CAMERA.maxDistance) / 2,
     minDistance: CAMERA.minDistance,
     maxDistance: CAMERA.maxDistance,

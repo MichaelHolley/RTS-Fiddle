@@ -4,7 +4,7 @@ import { Orbit, OrbitPlugin } from '@dylanebert/shallot/extras'
 import { CAMERA, KEYS, MAP_SIZE } from '../config'
 import { anyKey } from '../input/keys'
 import { RtsView, WorldPlugin } from '../scene/world'
-import { Terrain, terrainHeight } from '../terrain/heightmap'
+import { type Heightmap, Terrain, terrainHeight } from '../terrain/heightmap'
 
 const HALF_MAP = MAP_SIZE / 2
 const ZOOM_STEP = 0.1
@@ -16,6 +16,32 @@ const NO_KEYS: ReadonlySet<string> = new Set()
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))
+
+/**
+ * Total War-style tilt: pitch eases from `CAMERA.nearPitch` to `CAMERA.farPitch` as the camera zooms out.
+ * Interpolated on log distance, since each wheel step scales distance by a constant factor,
+ * so every step tilts by the same angle.
+ */
+function zoomPitch(distance: number): number {
+  const t = Math.log(distance / CAMERA.minDistance) / Math.log(CAMERA.maxDistance / CAMERA.minDistance)
+  return CAMERA.nearPitch + (CAMERA.farPitch - CAMERA.nearPitch) * clamp(t, 0, 1)
+}
+
+/** Raises `pitch` so the camera stays `CAMERA.groundClearance` above the terrain under it, e.g. behind a hill. */
+function clearGround(
+  terrain: Heightmap,
+  pitch: number,
+  yaw: number,
+  distance: number,
+  panX: number,
+  panY: number,
+  panZ: number,
+): number {
+  const reach = distance * Math.cos(pitch)
+  const ground = terrainHeight(terrain, panX + reach * Math.sin(yaw), panZ + reach * Math.cos(yaw))
+  const lift = (ground + CAMERA.groundClearance - panY) / distance
+  return lift <= Math.sin(pitch) ? pitch : Math.asin(Math.min(lift, 1))
+}
 
 function axis(
   held: ReadonlySet<string>,
@@ -78,10 +104,15 @@ function updateCamera(world: World): void {
 
   panX = clamp(panX, -HALF_MAP, HALF_MAP)
   panZ = clamp(panZ, -HALF_MAP, HALF_MAP)
-  const ground = terrainHeight(world.resource(Terrain), panX, panZ)
+  const terrain = world.resource(Terrain)
+  const ground = terrainHeight(terrain, panX, panZ)
   const panY = orbit.pan.y.get(eid) + (ground - orbit.pan.y.get(eid)) * Math.min(HEIGHT_FOLLOW_RATE * dt, 1)
 
+  const distance = orbit.distance.get(eid)
+  const pitch = clearGround(terrain, zoomPitch(distance), yaw, distance, panX, panY, panZ)
+
   orbit.yaw.set(eid, yaw)
+  orbit.pitch.set(eid, pitch)
   orbit.pan.set(eid, panX, panY, panZ)
 }
 
