@@ -90,6 +90,8 @@ export const SOLDIER_COUNT = Object.values(FACTIONS).reduce(
   0,
 )
 export const UNIT_MIN_FILES = 4
+/** Fewest files a unit takes in a frontage line shared with other units; a shorter drag wraps units into more lines. */
+export const UNIT_WRAP_FILES = 8
 export const UNIT_SPLIT_MIN_SOLDIERS = 9
 export const UNIT_GAP = 3
 /** Metres between the melee line's and the ranged line's footprints on a frontage order. */

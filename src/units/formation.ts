@@ -1,4 +1,4 @@
-import { FORMATION_SPACING, UNIT_GAP, UNIT_LINE_GAP, UNIT_MIN_FILES } from '../config'
+import { FORMATION_SPACING, UNIT_GAP, UNIT_LINE_GAP, UNIT_MIN_FILES, UNIT_WRAP_FILES } from '../config'
 
 export interface Point {
   x: number
@@ -78,8 +78,10 @@ export function planMove(destination: Point, units: readonly UnitPose[]): UnitPl
 }
 
 /**
- * Total War right-drag: the line from `start` to `end` is the front rank. Melee units form the front line and ranged
- * units a second line `UNIT_LINE_GAP` behind it, each line sharing the drag length by soldier count in the units'
+ * Total War right-drag: the line from `start` to `end` is the front rank. Melee units form the front lines and ranged
+ * units the lines behind them, `UNIT_LINE_GAP` apart. A line holds as many units as fit the drag at `UNIT_WRAP_FILES`
+ * each; the rest wrap into further lines, balanced so line sizes differ by at most one unit. Units furthest forward
+ * along the new facing take the front lines, and each line shares the drag length by soldier count in the units'
  * current left-to-right order. The drag direction becomes the units' right, so a left-to-right drag on screen faces
  * away from the camera and a right-to-left drag faces toward it.
  */
@@ -93,12 +95,15 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
   const forwardX = Math.sin(facing)
   const forwardZ = Math.cos(facing)
   const along = (unit: UnitPose): number => (unit.x - start.x) * ux + (unit.z - start.z) * uz
+  const ahead = (unit: UnitPose): number => (unit.x - start.x) * forwardX + (unit.z - start.z) * forwardZ
 
-  const lines = [units.filter((unit) => !unit.ranged), units.filter((unit) => unit.ranged)].filter((line) => line.length > 0)
+  const roles = [units.filter((unit) => !unit.ranged), units.filter((unit) => unit.ranged)].filter((role) => role.length > 0)
+  const lines = roles.flatMap((role) => wrapLines([...role].sort((a, b) => ahead(b) - ahead(a)), length))
+
   const plans: UnitPlan[] = []
   let depth = 0
   for (const line of lines) {
-    const ordered = [...line].sort((a, b) => along(a) - along(b))
+    const ordered = line.sort((a, b) => along(a) - along(b))
     const soldiers = ordered.reduce((sum, unit) => sum + unit.count, 0)
     const available = Math.max(length - UNIT_GAP * (ordered.length - 1), 0)
 
@@ -127,6 +132,22 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
     depth += lineDepth + UNIT_LINE_GAP
   }
   return plans
+}
+
+/** Chunks `units`, front to back, into as few lines as fit `length` with each unit at least `UNIT_WRAP_FILES` wide. */
+function wrapLines(units: readonly UnitPose[], length: number): UnitPose[][] {
+  const widest = Math.max(...units.map((unit) => (Math.min(UNIT_WRAP_FILES, unit.count) - 1) * FORMATION_SPACING))
+  const perLine = Math.max(Math.floor((length + UNIT_GAP) / (widest + UNIT_GAP)), 1)
+  const lineCount = Math.ceil(units.length / perLine)
+
+  const lines: UnitPose[][] = []
+  let next = 0
+  for (let i = 0; i < lineCount; i++) {
+    const size = Math.floor(units.length / lineCount) + (i < units.length % lineCount ? 1 : 0)
+    lines.push(units.slice(next, next + size))
+    next += size
+  }
+  return lines
 }
 
 /** World position of a formation slot: forward is `(sin, cos)` of `facing`, right is `forward x up`. */
