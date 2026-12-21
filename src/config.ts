@@ -57,10 +57,10 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
   },
 }
 
-/** The starting army both factions field: 2000 soldiers. */
+/** The starting army both factions field: 1000 soldiers. */
 export const ARMY: readonly UnitTypeId[] = [
-  ...Array<UnitTypeId>(25).fill(UnitTypeId.Vanguard),
-  ...Array<UnitTypeId>(20).fill(UnitTypeId.Trooper),
+  ...Array<UnitTypeId>(10).fill(UnitTypeId.Vanguard),
+  ...Array<UnitTypeId>(12).fill(UnitTypeId.Trooper),
 ]
 /** Most units side by side in one deployment line; a longer run of melee or ranged units deploys in several lines. */
 export const DEPLOY_LINE_UNITS = 10
