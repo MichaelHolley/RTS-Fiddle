@@ -24,4 +24,4 @@ Selected units' cards are raised and outlined in gold. Click a card to select it
 
 ## Debug
 
-Engine diagnostics (FPS, frame timings) sit top left. Under the speed buttons a dim line shows how many soldiers use the LOD mesh (L tints them) and the map seed. As a temporary debug aid, G hides and shows the soldiers' glowing parts to compare frame rates.
+Engine diagnostics (FPS, frame timings) sit top left. Under the speed buttons a dim line shows how many soldiers use the LOD mesh (L tints them) and the map seed.

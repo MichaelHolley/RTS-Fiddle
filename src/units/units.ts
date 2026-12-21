@@ -23,7 +23,6 @@ import { deployment } from './deployment'
 import { gridLayout, slotToWorld } from './formation'
 import type { Point, SlotOffset } from './formation'
 import { GlowSystem, spawnGlow } from './glow'
-import { GlowDebugSystem } from './glowDebug'
 import { LodDebugSystem } from './lodDebug'
 import { loadSoldierModels, SoldierModels } from './model'
 import { MoveSystem, setHeading, UnitSystem } from './movement'
@@ -114,7 +113,7 @@ export const UnitsPlugin: Plugin = {
   dependencies: [WorldPlugin, CelMaterialPlugin, OutlinePlugin],
   recovery: 'stateless',
   components: [Unit, Selected, AttackOrder, MarchSpeed, Soldier, MoveTarget, SoldierAnimation, SoldierGlow, Combatant],
-  systems: [UnitSystem, MoveSystem, SeparationSystem, TerrainContactSystem, AnimationSystem, GlowSystem, LodDebugSystem, GlowDebugSystem],
+  systems: [UnitSystem, MoveSystem, SeparationSystem, TerrainContactSystem, AnimationSystem, GlowSystem, LodDebugSystem],
   async initialize(world) {
     await loadSoldierModels(world)
     for (const faction of Object.values(FactionId)) spawnArmy(world, faction)
