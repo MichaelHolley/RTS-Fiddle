@@ -48,6 +48,7 @@ function syncGlow(world: World): void {
     if (!glow) continue
     const target = glows.entity.get(eid)
     copyPlacement(transform, eid, target)
+    if (!world.has(target, MeshInstance)) continue // hidden by the glow debug key
     const shown = frame.get(eid)
     const wanted = shown < 0 ? glow.frames.idle : glow.frames.run[shown]
     if (mesh.get(target) !== wanted) mesh.set(target, wanted)
