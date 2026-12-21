@@ -17,7 +17,12 @@ function copyPlacement({ translation: t, rotation: r }: Placement, from: number,
   if (t.x.get(to) !== t.x.get(from) || t.y.get(to) !== t.y.get(from) || t.z.get(to) !== t.z.get(from)) {
     t.set(to, t.x.get(from), t.y.get(from), t.z.get(from))
   }
-  if (r.y.get(to) !== r.y.get(from) || r.w.get(to) !== r.w.get(from) || r.x.get(to) !== r.x.get(from) || r.z.get(to) !== r.z.get(from)) {
+  if (
+    r.y.get(to) !== r.y.get(from) ||
+    r.w.get(to) !== r.w.get(from) ||
+    r.x.get(to) !== r.x.get(from) ||
+    r.z.get(to) !== r.z.get(from)
+  ) {
     r.set(to, r.x.get(from), r.y.get(from), r.z.get(from), r.w.get(from))
   }
 }

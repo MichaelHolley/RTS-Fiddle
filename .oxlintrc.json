@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "rules": {
+    // A cycle breaks `after:` references at startup, see "File composition" in AGENTS.md.
+    "import/no-cycle": "error",
+
+    // Nested `Array.from({ length }, (_, i) => …)` reuses `_`.
+    "no-shadow": ["error", { "allow": ["_"] }],
+
+    // Clash with patterns this codebase uses on purpose.
+    "import/no-named-as-default": "off",
+    "import/no-unassigned-import": "off",
+    "oxc/no-map-spread": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-array-sort": "off"
+  }
+}

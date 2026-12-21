@@ -15,7 +15,8 @@ The user has very little game dev experience; assume none. Be proactive:
 This is a vibe-coded MVP:
 
 - No tests are required.
-- Validate with `bun run typecheck` (runs `bun check`) and `bun run build`.
+- Validate with `bun run typecheck` (runs `bun check`), `bun run lint` (oxlint) and `bun run build`.
+- Run `bun run format` (oxfmt) before committing. Style lives in `.oxfmtrc.json`, lint rules in `.oxlintrc.json`.
 - Commit directly to `main`; no feature branches or PRs needed. Use conventional commit messages.
 
 ## Docs

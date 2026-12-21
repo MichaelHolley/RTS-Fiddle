@@ -21,8 +21,7 @@ const NO_KEYS: ReadonlySet<string> = new Set()
  */
 const ZoomPan: Resource<{ x: number; z: number }> = { create: () => ({ x: 0, z: 0 }) }
 
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(max, Math.max(min, value))
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
 
 /**
  * Total War-style tilt: pitch eases from `CAMERA.nearPitch` to `CAMERA.farPitch` as the camera zooms out.

@@ -37,7 +37,15 @@ function soldiersByUnit(world: World, units: readonly number[]): Map<number, Pla
 function unitPose(world: World, unit: number, count: number): UnitPose {
   const { center, facing, files, type } = world.storage(Unit)
   const ranged = UNIT_TYPES[type.get(unit) as UnitTypeId].ranged !== undefined
-  return { unit, x: center.x.get(unit), z: center.z.get(unit), facing: facing.get(unit), count, files: files.get(unit), ranged }
+  return {
+    unit,
+    x: center.x.get(unit),
+    z: center.z.get(unit),
+    facing: facing.get(unit),
+    count,
+    files: files.get(unit),
+    ranged,
+  }
 }
 
 function selectedPoses(world: World): UnitPose[] {
@@ -50,7 +58,9 @@ function selectedPoses(world: World): UnitPose[] {
 function movePoses(world: World): UnitPose[] {
   const { destination } = world.storage(Unit)
   return selectedPoses(world).map((pose) =>
-    world.has(pose.unit, AttackOrder) ? pose : { ...pose, x: destination.x.get(pose.unit), z: destination.z.get(pose.unit) },
+    world.has(pose.unit, AttackOrder)
+      ? pose
+      : { ...pose, x: destination.x.get(pose.unit), z: destination.z.get(pose.unit) },
   )
 }
 
@@ -74,7 +84,10 @@ function cancelDrag(state: CommandState): void {
 function issueOrders(world: World, plans: readonly UnitPlan[]): void {
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
-  const byUnit = soldiersByUnit(world, plans.map((plan) => plan.unit))
+  const byUnit = soldiersByUnit(
+    world,
+    plans.map((plan) => plan.unit),
+  )
   for (const { unit, layout, center, facing } of plans) {
     if (world.has(unit, AttackOrder)) world.remove(unit, AttackOrder)
     if (world.has(unit, MarchSpeed)) world.remove(unit, MarchSpeed)
@@ -175,7 +188,10 @@ function joinSelected(world: World): void {
   const soldiers = world.storage(Soldier)
   const survivors = new Map<number, number>()
   const plans: UnitPlan[] = []
-  for (const poses of Map.groupBy(selectedPoses(world), (pose) => `${type.get(pose.unit)}:${faction.get(pose.unit)}`).values()) {
+  for (const poses of Map.groupBy(
+    selectedPoses(world),
+    (pose) => `${type.get(pose.unit)}:${faction.get(pose.unit)}`,
+  ).values()) {
     if (poses.length < 2) continue
     poses.sort((a, b) => b.count - a.count)
     const survivor = poses[0].unit

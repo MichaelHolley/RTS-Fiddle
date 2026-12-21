@@ -2,7 +2,14 @@ import { Devices, InputPlugin, Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { drawLine, Gizmo, GizmoAsset, LinesPlugin, registerGizmo } from '@dylanebert/shallot/extras'
 import { worldToViewport } from '@dylanebert/shallot/rendering'
-import { CLICK_SELECT_RADIUS_PX, DOUBLE_CLICK_MS, DRAG_THRESHOLD_PX, KEYS, SELECTION_RING, SOLDIER_CENTER_HEIGHT } from '../config'
+import {
+  CLICK_SELECT_RADIUS_PX,
+  DOUBLE_CLICK_MS,
+  DRAG_THRESHOLD_PX,
+  KEYS,
+  SELECTION_RING,
+  SOLDIER_CENTER_HEIGHT,
+} from '../config'
 import { RtsView, WorldPlugin } from '../scene/world'
 import { Selected, Soldier, Unit } from '../units/components'
 import { UnitsPlugin } from '../units/units'
@@ -210,7 +217,11 @@ function updateGroups(world: World): void {
 function applyRequest(world: World): void {
   const request = world.resource(SelectionRequest)
   if (!request.units) return
-  setSelection(world, request.units.filter((unit) => world.has(unit, Unit)), false)
+  setSelection(
+    world,
+    request.units.filter((unit) => world.has(unit, Unit)),
+    false,
+  )
   request.units = null
 }
 

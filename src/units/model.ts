@@ -81,7 +81,10 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
   }
   const frames = (prefix: string): SoldierFrames => ({
     idle: add(`${prefix}idle`),
-    run: [...meshes.keys()].filter((name) => name.startsWith(`${prefix}run_`)).sort().map(add),
+    run: [...meshes.keys()]
+      .filter((name) => name.startsWith(`${prefix}run_`))
+      .sort()
+      .map(add),
   })
   const nearest = ImageFilterMode.Nearest
   const palette = registerImage(world, images[0], {

@@ -1,11 +1,6 @@
 import type { Plugin, World } from '@dylanebert/shallot'
 import { Orbit } from '@dylanebert/shallot/extras'
-import {
-  CorePipelinePlugin,
-  EffectPasses,
-  fullscreenVertex,
-  TonemappingSystem,
-} from '@dylanebert/shallot/rendering'
+import { CorePipelinePlugin, EffectPasses, fullscreenVertex, TonemappingSystem } from '@dylanebert/shallot/rendering'
 import type { EffectPass } from '@dylanebert/shallot/rendering'
 import {
   beginRenderPass,
@@ -115,7 +110,9 @@ export const TiltShiftPlugin: Plugin = {
     const root = world.gpu.root
     state.buffer = root.unwrap(root.createBuffer(d.vec2f).$usage('uniform'))
     for (const format of new Set([INTERMEDIATE_FORMAT, navigator.gpu.getPreferredCanvasFormat()])) {
-      const pipeline = root.unwrap(root.createRenderPipeline({ vertex: fullscreenVertex, fragment, targets: { format } }))
+      const pipeline = root.unwrap(
+        root.createRenderPipeline({ vertex: fullscreenVertex, fragment, targets: { format } }),
+      )
       state.pipelines.set(format, pipeline)
       precompile(world, `tilt-shift-${format}`, () => [pipeline])
     }

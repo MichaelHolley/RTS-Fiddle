@@ -49,7 +49,7 @@ function parseGlb(buffer: ArrayBuffer): GlbAsset {
   if (view.getUint32(0, true) !== GLB_MAGIC) throw new Error('not a GLB file')
   let json: GltfJson | undefined
   let bin: Uint8Array<ArrayBuffer> | undefined
-  for (let offset = 12; offset < buffer.byteLength; ) {
+  for (let offset = 12; offset < buffer.byteLength;) {
     const length = view.getUint32(offset, true)
     const type = view.getUint32(offset + 4, true)
     const chunk = new Uint8Array(buffer, offset + 8, length)

@@ -97,8 +97,15 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
   const along = (unit: UnitPose): number => (unit.x - start.x) * ux + (unit.z - start.z) * uz
   const ahead = (unit: UnitPose): number => (unit.x - start.x) * forwardX + (unit.z - start.z) * forwardZ
 
-  const roles = [units.filter((unit) => !unit.ranged), units.filter((unit) => unit.ranged)].filter((role) => role.length > 0)
-  const lines = roles.flatMap((role) => wrapLines([...role].sort((a, b) => ahead(b) - ahead(a)), length))
+  const roles = [units.filter((unit) => !unit.ranged), units.filter((unit) => unit.ranged)].filter(
+    (role) => role.length > 0,
+  )
+  const lines = roles.flatMap((role) =>
+    wrapLines(
+      [...role].sort((a, b) => ahead(b) - ahead(a)),
+      length,
+    ),
+  )
 
   const plans: UnitPlan[] = []
   let depth = 0
@@ -199,7 +206,10 @@ export function planSplit(unit: UnitPose): [FormationPlan, FormationPlan] {
 /** Joins units into one block at their soldier-weighted center, as wide as their fronts combined, facing like the first. */
 export function planJoin(units: readonly UnitPose[]): FormationPlan {
   const count = units.reduce((sum, unit) => sum + unit.count, 0)
-  const files = Math.min(units.reduce((sum, unit) => sum + unit.files, 0), count)
+  const files = Math.min(
+    units.reduce((sum, unit) => sum + unit.files, 0),
+    count,
+  )
   const center = { x: 0, z: 0 }
   for (const unit of units) {
     center.x += (unit.x * unit.count) / count
