@@ -9,6 +9,7 @@ export interface Geometry {
 const GLB_MAGIC = 0x46546c67
 const CHUNK_JSON = 0x4e4f534a
 const CHUNK_BIN = 0x004e4942
+
 const FLOAT = 5126
 const INDEX_ARRAYS = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array } as const
 const COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3 } as const
@@ -50,6 +51,7 @@ export async function loadGlb(url: string): Promise<GlbAsset> {
 async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
   const view = new DataView(buffer)
   if (view.getUint32(0, true) !== GLB_MAGIC) throw new Error('not a GLB file')
+
   let json: GltfJson | undefined
   let bin: Uint8Array<ArrayBuffer> | undefined
   for (let offset = 12; offset < buffer.byteLength;) {
@@ -60,6 +62,7 @@ async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
     else if (type === CHUNK_BIN) bin = chunk
     offset += 8 + length
   }
+
   if (!json || !bin) throw new Error('GLB is missing its JSON or BIN chunk')
   const gltf = json
   const data = bin
@@ -69,6 +72,7 @@ async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
     if (bufferView.byteStride && bufferView.byteStride !== elementBytes) {
       throw new Error('interleaved GLB buffers are not supported')
     }
+
     return [data.byteOffset + (bufferView.byteOffset ?? 0) + (accessor.byteOffset ?? 0), accessor.count]
   }
 
@@ -77,6 +81,7 @@ async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
     if (accessor.componentType !== FLOAT || COMPONENTS[accessor.type] !== components) {
       throw new Error(`accessor ${index} is not a float ${components}-vector`)
     }
+
     const [offset, count] = bytes(accessor, components * 4)
     return new Float32Array(data.buffer, offset, count * components)
   }
@@ -85,6 +90,7 @@ async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
     const accessor = gltf.accessors[index]
     const IndexArray = INDEX_ARRAYS[accessor.componentType as keyof typeof INDEX_ARRAYS]
     if (!IndexArray) throw new Error(`accessor ${index} has unsupported index type`)
+
     const [offset, count] = bytes(accessor, IndexArray.BYTES_PER_ELEMENT)
     return Uint32Array.from(new IndexArray(data.buffer, offset, count))
   }
@@ -93,9 +99,11 @@ async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
   for (const mesh of gltf.meshes) {
     const [primitive] = mesh.primitives
     const { POSITION, NORMAL, TEXCOORD_0 } = primitive.attributes
+
     if (POSITION === undefined || NORMAL === undefined || TEXCOORD_0 === undefined || primitive.indices === undefined) {
       throw new Error(`mesh ${mesh.name} needs POSITION, NORMAL, TEXCOORD_0 and indices`)
     }
+
     const position = floats(POSITION, 3)
     const normal = floats(NORMAL, 3)
     const uv = floats(TEXCOORD_0, 2)
@@ -105,6 +113,7 @@ async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
       vertices.set([position[i * 3], position[i * 3 + 1], position[i * 3 + 2], uv[i * 2]], i * 8)
       vertices.set([normal[i * 3], normal[i * 3 + 1], normal[i * 3 + 2], uv[i * 2 + 1]], i * 8 + 4)
     }
+
     meshes.set(mesh.name, { vertices, indices: indices(primitive.indices) })
   }
 

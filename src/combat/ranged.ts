@@ -21,6 +21,7 @@ const aim: Vec3 = [0, 0, 0]
 
 function groupMembers(world: World, members: Map<number, number[]>): void {
   for (const list of members.values()) list.length = 0
+
   const soldiers = world.storage(Soldier)
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
@@ -28,6 +29,7 @@ function groupMembers(world: World, members: Map<number, number[]>): void {
     if (list) list.push(eid)
     else members.set(unit, [eid])
   }
+
   for (const [unit, list] of members) if (list.length === 0) members.delete(unit)
 }
 
@@ -42,8 +44,10 @@ function pickTargets(world: World, targets: Map<number, number>): void {
   const { center, faction } = world.storage(Unit)
   const orders = world.storage(AttackOrder)
   const all = Array.from(world.query(UNITS))
+
   const distanceBetween = (a: number, b: number): number =>
     Math.hypot(center.x.get(b) - center.x.get(a), center.z.get(b) - center.z.get(a))
+
   for (const unit of all) {
     const ranged = rangedStats(world, unit)
     if (!ranged || marching.has(unit)) continue
@@ -52,6 +56,7 @@ function pickTargets(world: World, targets: Map<number, number>): void {
       if (world.has(ordered, Unit) && distanceBetween(unit, ordered) <= ranged.range) targets.set(unit, ordered)
       continue
     }
+
     let nearest = ranged.range
     for (const other of all) {
       if (faction.get(other) === faction.get(unit)) continue
@@ -75,16 +80,19 @@ function shoot(world: World, eid: number, target: number, ranged: RangedStats, f
   const tx = translation.x.get(target)
   const tz = translation.z.get(target)
   if (Math.hypot(tx - x, tz - z) > ranged.range) return false
+
   const roll = world.resource(BattleRandom)
   const hit = roll() < ranged.accuracy
   const spread = hit ? 0 : LASER_MISS_SPREAD
   const angle = roll() * Math.PI * 2
+
   muzzle[0] = x
   muzzle[1] = translation.y.get(eid) + LASER_BOLT.muzzleHeight
   muzzle[2] = z
   aim[0] = tx + Math.cos(angle) * spread
   aim[1] = translation.y.get(target) + SOLDIER_CENTER_HEIGHT
   aim[2] = tz + Math.sin(angle) * spread
+
   launchBolt(world, muzzle, aim, hit ? world.ref(target) : 0, ranged.damage, FACTIONS[faction].laserColor)
   faceTarget(world, eid, x, z, Math.atan2(tx - x, tz - z))
   return true
@@ -97,8 +105,10 @@ function fire(world: World): void {
   const { fighting } = world.resource(Melee)
   const { faction } = world.storage(Unit)
   const { cooldown } = world.storage(Combatant)
+
   groupMembers(world, members)
   pickTargets(world, targets)
+
   for (const [unit, enemy] of targets) {
     const ranged = rangedStats(world, unit)!
     const victims = members.get(enemy)

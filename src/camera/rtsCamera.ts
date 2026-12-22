@@ -10,6 +10,7 @@ import { deployment } from '../units/deployment'
 const HALF_MAP = MAP_SIZE / 2
 const ZOOM_STEP = 0.1
 const DRAG_ROTATE_SPEED = 0.005
+
 /** Per second, how quickly the orbit target eases to the ground height under it. */
 const HEIGHT_FOLLOW_RATE = 4
 /** Fraction of the way to its target the camera eases in a 60th of a second. */
@@ -40,6 +41,7 @@ export const CameraOrbit: Resource<CameraOrbit> = {
   create() {
     const { origin } = deployment(FactionId.Blue)
     const distance = (CAMERA.minDistance + CAMERA.maxDistance) / 2
+
     return {
       yaw: CAMERA.yaw,
       pitch: zoomPitch(distance),
@@ -80,6 +82,7 @@ function clearGround(
 ): number {
   const reach = distance * Math.cos(pitch)
   const ground = terrainHeight(terrain, panX + reach * Math.sin(yaw), panZ + reach * Math.cos(yaw))
+
   const lift = (ground + CAMERA.groundClearance - panY) / distance
   return lift <= Math.sin(pitch) ? pitch : Math.asin(Math.min(lift, 1))
 }
@@ -152,6 +155,7 @@ function updateCamera(world: World): void {
   if (forwardAmount !== 0 || rightAmount !== 0) {
     const sin = Math.sin(yaw)
     const cos = Math.cos(yaw)
+
     // The camera sits at (sin yaw, cos yaw) from the target: forward = -(sin, cos), right = forward x up
     const moveX = -sin * forwardAmount + cos * rightAmount
     const moveZ = -cos * forwardAmount - sin * rightAmount
@@ -180,6 +184,7 @@ function updateCamera(world: World): void {
 function placeCamera(world: World, orbit: CameraOrbit, ease: number): void {
   const { yaw, pitch, distance, pan } = orbit
   const shown = (orbit.shown ??= { yaw, pitch, distance })
+
   shown.yaw += (yaw - shown.yaw) * ease
   shown.pitch += (pitch - shown.pitch) * ease
   shown.distance += (distance - shown.distance) * ease
@@ -191,6 +196,7 @@ function placeCamera(world: World, orbit: CameraOrbit, ease: number): void {
 
   const { camera } = world.resource(RtsView)
   const { translation, rotation } = world.storage(Transform)
+
   translation.set(camera, x, y, z)
   rotation.set(camera, ...lookAtRotation(x, y, z, pan.x, pan.y, pan.z))
 }

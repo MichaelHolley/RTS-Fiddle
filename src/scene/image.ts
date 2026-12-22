@@ -16,6 +16,7 @@ function paeth(left: number, up: number, upLeft: number): number {
   const toLeft = Math.abs(estimate - left)
   const toUp = Math.abs(estimate - up)
   const toUpLeft = Math.abs(estimate - upLeft)
+
   if (toLeft <= toUp && toLeft <= toUpLeft) return left
   return toUp <= toUpLeft ? up : upLeft
 }
@@ -31,8 +32,10 @@ function unfilter(raw: Uint8Array, stride: number, height: number, channels: num
       const left = x >= channels ? out[at - channels] : 0
       const up = y > 0 ? out[at - stride] : 0
       const upLeft = x >= channels && y > 0 ? out[at - stride - channels] : 0
+
       const predicted = [0, left, up, (left + up) >> 1, paeth(left, up, upLeft)][filter]
       if (predicted === undefined) throw new Error(`PNG has unknown row filter ${filter}`)
+
       out[at] = raw[y * (stride + 1) + 1 + x] + predicted
     }
   }
@@ -43,9 +46,11 @@ function unfilter(raw: Uint8Array, stride: number, height: number, channels: num
 /** Decodes the PNGs Blender embeds in a GLB: 8-bit RGB or RGBA, not interlaced. */
 export async function decodePng(png: Uint8Array<ArrayBuffer>): Promise<Image> {
   if (PNG_SIGNATURE.some((byte, i) => png[i] !== byte)) throw new Error('not a PNG file')
+
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength)
   const width = view.getUint32(16)
   const height = view.getUint32(20)
+
   const [depth, colorType, , , interlace] = png.subarray(24, 29)
   const channels = PNG_CHANNELS[colorType]
   if (depth !== 8 || !channels || interlace !== 0) throw new Error('only 8-bit RGB or RGBA PNGs are supported')
@@ -66,5 +71,6 @@ export async function decodePng(png: Uint8Array<ArrayBuffer>): Promise<Image> {
   for (let i = 0; i < width * height; i++) {
     pixels.set(samples.subarray(i * channels, (i + 1) * channels), i * 4)
   }
+
   return rgbaImage(width, height, pixels)
 }

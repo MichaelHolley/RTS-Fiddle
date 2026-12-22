@@ -73,12 +73,15 @@ function tiltShiftPass(world: World): EffectPass {
   const state = world.resource(TiltShiftState)
   const settings = new Float32Array(2)
   const groups = new WeakMap<GPUTextureView, GPUBindGroup>()
+
   return (w, camera, view, input, output) => {
     settings[0] = TILT_SHIFT.focusBand / 2
     // A camera drawing to a texture instead of a canvas has no CSS size.
     const devicePixels = view.clientWidth > 0 ? view.width / view.clientWidth : 1
     settings[1] = TILT_SHIFT.maxBlurPx * devicePixels * zoomStrength(w)
+
     w.gpu.device.queue.writeBuffer(state.buffer!, 0, settings)
+
     let group = groups.get(input)
     if (!group) {
       group = w.gpu.device.createBindGroup({
@@ -90,10 +93,12 @@ function tiltShiftPass(world: World): EffectPass {
       })
       groups.set(input, group)
     }
+
     const pass = beginRenderPass(w.frameEncoder()!, {
       label: 'tilt-shift',
       colorAttachments: [{ view: output, loadOp: 'clear', storeOp: 'store' }],
     })
+
     const format = output === view.present ? navigator.gpu.getPreferredCanvasFormat() : INTERMEDIATE_FORMAT
     setRenderPipeline(pass, state.pipelines.get(format)!)
     setRenderBindGroup(pass, 0, group)
@@ -107,18 +112,22 @@ export const TiltShiftPlugin: Plugin = {
   name: 'RtsTiltShift',
   gpu: {},
   dependencies: [CorePipelinePlugin, RtsCameraPlugin],
+
   async warm(world) {
     const state = world.resource(TiltShiftState)
     const root = world.gpu.root
     state.buffer = root.unwrap(root.createBuffer(d.vec2f).$usage('uniform'))
+
     for (const format of new Set([INTERMEDIATE_FORMAT, navigator.gpu.getPreferredCanvasFormat()])) {
       const pipeline = root.unwrap(
         root.createRenderPipeline({ vertex: fullscreenVertex, fragment, targets: { format } }),
       )
+
       state.pipelines.set(format, pipeline)
       precompile(world, `tilt-shift-${format}`, () => [pipeline])
     }
   },
+
   systems: [
     {
       name: 'tiltShift',
@@ -127,8 +136,10 @@ export const TiltShiftPlugin: Plugin = {
       update(world) {
         const state = world.resource(TiltShiftState)
         const camera = world.resource(RtsView).camera
+
         if (state.camera === camera) return
         state.camera = camera
+
         const effects = world.resource(EffectPasses)
         if (!effects.has(camera)) effects.set(camera, { before: [], after: [] })
         effects.get(camera)!.after.push(tiltShiftPass(world))

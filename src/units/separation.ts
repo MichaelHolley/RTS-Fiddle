@@ -13,8 +13,10 @@ import { MoveSystem, UnitScratch } from './movement'
 const MIN_SEPARATION = SOLDIER_RADIUS * 2
 // Half the formation spacing lets a soldier fit exactly between two neighbours of another unit.
 const PASS_SEPARATION = FORMATION_SPACING / 2
+
 // Cells must be at least as wide as the largest separation distance so the 3×3 neighbouring cells hold every overlap.
 const CELL_SIZE = MIN_SEPARATION
+
 // Each pass undoes a little of the last one's work; repeating settles crowds pressed against obstacles instead of jittering.
 const SOLVER_PASSES = 3
 const position: Point = { x: 0, z: 0 }
@@ -23,11 +25,13 @@ const SOLDIERS = [Soldier]
 
 interface Grid {
   cells: CellGrid
+
   eids: Uint32Array
   units: Uint32Array
   factions: Uint32Array
   /** March heading of the soldier's unit, NaN while the unit is idle. */
   headings: Float32Array
+
   xs: Float32Array
   zs: Float32Array
 }
@@ -35,12 +39,15 @@ interface Grid {
 const SeparationGrid: Resource<Grid> = {
   create(world) {
     const capacity = startingSoldiers(world)
+
     return {
       cells: createCellGrid(CELL_SIZE, capacity),
+
       eids: new Uint32Array(capacity),
       units: new Uint32Array(capacity),
       factions: new Uint32Array(capacity),
       headings: new Float32Array(capacity),
+
       xs: new Float32Array(capacity),
       zs: new Float32Array(capacity),
     }
@@ -66,13 +73,16 @@ function stepAside({ headings, xs, zs }: Grid, obstacles: ObstacleField, leader:
   const forwardZ = Math.cos(headings[leader])
   const dx = xs[yielder] - xs[leader]
   const dz = zs[yielder] - zs[leader]
+
   const along = dx * forwardX + dz * forwardZ
   const lateral = dz * forwardX - dx * forwardZ
   const clear = Math.sqrt(PASS_SEPARATION * PASS_SEPARATION - along * along)
   const push = (lateral < 0 ? -clear : clear) - lateral
+
   const x = xs[yielder] - forwardZ * push
   const z = zs[yielder] + forwardX * push
   if (isBlocked(obstacles, x, z, SOLDIER_RADIUS)) return false
+
   xs[yielder] = x
   zs[yielder] = z
   return true
@@ -87,13 +97,16 @@ function separatePair(grid: Grid, obstacles: ObstacleField, i: number, j: number
   const minDistance = passing ? PASS_SEPARATION : MIN_SEPARATION
   const distance = Math.hypot(dx, dz)
   if (distance >= minDistance) return
+
   if (passing) {
     const leader = rightOfWay(grid, i, j)
     if (leader !== -1 && stepAside(grid, obstacles, leader, leader === i ? j : i)) return
   }
+
   const push = (minDistance - distance) / 2
   const nx = distance > 1e-6 ? dx / distance : 1
   const nz = distance > 1e-6 ? dz / distance : 0
+
   xs[i] -= nx * push
   zs[i] -= nz * push
   xs[j] += nx * push
@@ -103,9 +116,11 @@ function separatePair(grid: Grid, obstacles: ObstacleField, i: number, j: number
 function separateSoldiers(world: World): void {
   const grid = world.resource(SeparationGrid)
   const obstacles = world.resource(Obstacles)
+
   const { cells, eids, units, factions, headings, xs, zs } = grid
   const { bucketHead, nextInBucket, columns, rows } = cells
   const { marching } = world.resource(UnitScratch)
+
   const soldiers = world.storage(Soldier)
   const { faction } = world.storage(Unit)
   const { translation } = world.storage(Transform)
@@ -140,6 +155,7 @@ function separateSoldiers(world: World): void {
     for (let i = 0; i < count; i++) {
       position.x = xs[i]
       position.z = zs[i]
+
       pushOutOfObstacles(obstacles, position, SOLDIER_RADIUS)
       xs[i] = position.x
       zs[i] = position.z

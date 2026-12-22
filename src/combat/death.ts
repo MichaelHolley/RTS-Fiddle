@@ -26,15 +26,18 @@ function fillGaps(world: World, survivors: readonly number[], layout: GridLayout
   const soldiers = world.storage(Soldier)
   const open: SlotOffset[] = []
   const taken = new Set<number>()
+
   const key = (x: number, z: number): string => `${Math.round(x / SLOT_EPSILON)}:${Math.round(z / SLOT_EPSILON)}`
   const holders = new Map(
     survivors.map((eid) => [key(soldiers.slotX.get(eid), soldiers.slotZ.get(eid) - advance), eid]),
   )
+
   for (const slot of layout.rows.flat()) {
     const holder = holders.get(key(slot.x, slot.z))
     if (holder === undefined) open.push(slot)
     else taken.add(holder)
   }
+
   const spare = survivors.filter((eid) => !taken.has(eid))
   for (const slot of open) {
     let best = 0
@@ -46,10 +49,12 @@ function fillGaps(world: World, survivors: readonly number[], layout: GridLayout
         bestDistance = distance
       }
     })
+
     const [eid] = spare.splice(best, 1)
     soldiers.slotX.set(eid, slot.x)
     soldiers.slotZ.set(eid, slot.z)
   }
+
   for (const eid of taken) soldiers.slotZ.set(eid, soldiers.slotZ.get(eid) - advance)
 }
 
@@ -60,20 +65,24 @@ function fillGaps(world: World, survivors: readonly number[], layout: GridLayout
 function closeRanks(world: World, unit: number, survivors: readonly number[]): void {
   const units = world.storage(Unit)
   const facing = units.facing.get(unit)
+
   const layout = gridLayout(survivors.length, Math.min(units.files.get(unit), survivors.length))
   const advance = ((units.ranks.get(unit) - layout.rows.length) * FORMATION_SPACING) / 2
   if (advance !== 0) {
     const { center, destination } = units
     const halted = center.x.get(unit) === destination.x.get(unit) && center.z.get(unit) === destination.z.get(unit)
+
     const x = center.x.get(unit) + Math.sin(facing) * advance
     const z = center.z.get(unit) + Math.cos(facing) * advance
     center.x.set(unit, x)
     center.z.set(unit, z)
+
     if (halted) {
       destination.x.set(unit, x)
       destination.z.set(unit, z)
     }
   }
+
   units.files.set(unit, layout.rows[0].length)
   units.ranks.set(unit, layout.rows.length)
   fillGaps(world, survivors, layout, advance)
@@ -89,17 +98,20 @@ function removeDead(world: World): void {
   const soldiers = world.storage(Soldier)
   const { health } = world.storage(Combatant)
   const glows = world.storage(SoldierGlow)
+
   const dead = [...world.query(SOLDIERS)].filter((eid) => health.get(eid) <= 0)
   for (const eid of dead) {
     depleted.add(soldiers.unit.get(eid))
     if (world.has(eid, SoldierGlow)) world.destroy(glows.entity.get(eid))
     world.destroy(eid)
   }
+
   if (depleted.size === 0) return
 
   survivors.clear()
   for (const unit of depleted) survivors.set(unit, [])
   for (const eid of world.query(SOLDIERS)) survivors.get(soldiers.unit.get(eid))?.push(eid)
+
   for (const [unit, members] of survivors) {
     if (!world.has(unit, Unit)) depleted.delete(unit)
     else if (members.length === 0) {

@@ -16,6 +16,7 @@ function animateSoldiers(world: World): void {
   const camera = cameraPosition(world)
   const animation = world.storage(SoldierAnimation)
   const { mesh } = world.storage(MeshInstance)
+
   const minStep = RUN_MIN_SPEED * world.time.deltaTime
 
   for (const eid of world.query(ANIMATED)) {
@@ -25,14 +26,17 @@ function animateSoldiers(world: World): void {
     const step = Math.hypot(x - animation.lastX.get(eid), z - animation.lastZ.get(eid))
     animation.lastX.set(eid, x)
     animation.lastZ.set(eid, z)
+
     const model = models[unitType.get(soldiers.unit.get(eid))]
     const { idle, run } = model[soldierDetail(camera, x, y, z)]
+
     let frame = -1
     if (step > minStep) {
       const phase = (animation.phase.get(eid) + step / animation.cycleLength.get(eid)) % 1
       animation.phase.set(eid, phase)
       frame = Math.floor(phase * run.length)
     }
+
     animation.frame.set(eid, frame)
     const wanted = frame < 0 ? idle : run[frame]
     if (mesh.get(eid) !== wanted) mesh.set(eid, wanted)

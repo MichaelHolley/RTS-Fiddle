@@ -29,6 +29,7 @@ function pursue(world: World): void {
   const units = world.storage(Unit)
   const orders = world.storage(AttackOrder)
   const { engaged, closing } = world.resource(Melee)
+
   const ended: number[] = []
   for (const unit of world.query(ATTACKERS)) {
     const target = orders.target.get(unit)
@@ -40,23 +41,27 @@ function pursue(world: World): void {
       halt(world, unit)
       continue
     }
+
     const x = units.center.x.get(unit)
     const z = units.center.z.get(unit)
     const dx = units.center.x.get(target) - x
     const dz = units.center.z.get(target) - z
     const distance = Math.hypot(dx, dz)
     if (distance < 1e-3) continue
+
     const facing = Math.atan2(dx, dz)
     const ranged = UNIT_TYPES[units.type.get(unit) as UnitTypeId].ranged
     if (!ranged) {
       marchTo(world, unit, x + dx, z + dz, facing)
       continue
     }
+
     const halted = x === units.destination.x.get(unit) && z === units.destination.z.get(unit)
     if (halted && distance <= ranged.range) continue
     const advance = Math.max(distance - ranged.range * ATTACK_APPROACH, 0) / distance
     marchTo(world, unit, x + dx * advance, z + dz * advance, facing)
   }
+
   for (const unit of ended) {
     world.remove(unit, AttackOrder)
     halt(world, unit)

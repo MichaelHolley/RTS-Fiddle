@@ -27,17 +27,20 @@ function thickestForest(battle: Battle): Point {
   let most = -1
   for (const { x, z } of field.list) {
     if (Math.abs(x) > FOREST_SEARCH || Math.abs(z) > FOREST_SEARCH) continue
+
     const count = findObstacles(field, x, z, FOREST_RADIUS)
     if (count <= most) continue
     most = count
     best = { x, z }
   }
+
   return best
 }
 
 async function marchTo(battle: Battle, units: readonly number[], to: Point, limit: number): Promise<void> {
   battle.select(units)
   battle.move(to)
+
   battle.expect('the move order is taken', !units.some((unit) => battle.halted(unit)))
   await battle.runUntil('the march arrives', limit, () => units.every((unit) => battle.halted(unit)))
 }
@@ -72,6 +75,7 @@ export const SCENARIOS: Record<string, Scenario> = {
       battle.move({ x: forest.x + FOREST_APPROACH, z: forest.z })
       await battle.run(FOREST_APPROACH / 4)
       await battle.shot('inside')
+
       await battle.runUntil('the march arrives', 120, () => units.every((unit) => battle.halted(unit)))
 
       // Long enough for the check on soldiers that never reach their slot.
@@ -99,6 +103,7 @@ export const SCENARIOS: Record<string, Scenario> = {
       battle.select(battle.units(Blue))
       const { x, z } = battle.center(unit)
       battle.dragFrontage({ x: x + 30, z: z - 30 }, { x: x - 30, z: z + 30 })
+
       await battle.runUntil('the new front is formed', 120, () => battle.units(Blue).every((own) => battle.halted(own)))
       await battle.run(20)
       await battle.shot('frontage')
@@ -106,6 +111,7 @@ export const SCENARIOS: Record<string, Scenario> = {
       battle.key(join)
       battle.expect('join leaves one unit', battle.units(Blue).length === 1, `${battle.units(Blue).length} units`)
       battle.expect('no soldier is lost reorganizing', battle.strength()[Blue] === blue)
+
       await battle.run(20)
       await battle.shot('join')
 

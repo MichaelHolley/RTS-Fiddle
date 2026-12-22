@@ -20,6 +20,7 @@ const SWORD = pixelPath([
   '####.....',
   '##.##....',
 ])
+
 const CARBINE = pixelPath([
   '.........',
   '..####...',
@@ -35,6 +36,7 @@ const CARBINE = pixelPath([
 export const ICONS = {
   melee: SWORD,
   ranged: CARBINE,
+
   pause: pixelPath([
     '.........',
     '.###.###.',
@@ -58,6 +60,7 @@ export const ICONS = {
     '.........',
   ]),
 }
+
 export const ICON_SIZE = 9
 
 /** What a unit is doing, drawn ahead of its front rank: a facing arrow, spearheads or a clashing battle line. */
@@ -68,14 +71,17 @@ export const STATE_MARKS: Record<string, string> = {
     '..............####....####..............',
     '............####........####............',
   ]),
+
   Attacking: pixelPath([
     '........##.........##.........##........',
     '.......####.......####.......####.......',
     '......######.....######.....######......',
     '.....########...########...########.....',
   ]),
+
   Melee: pixelPath(['#'.repeat(40), '#'.repeat(40), '###.'.repeat(10), '.#..'.repeat(10)]),
 }
+
 export const STATE_MARK_SIZE = { width: 40, height: 4 }
 
 /** An SVG that fills its CSS box; its paths take their color from CSS. */
@@ -90,6 +96,7 @@ export function addPath(svg: SVGSVGElement, className = '', shape = ''): SVGPath
   const path = document.createElementNS(SVG, 'path')
   path.setAttribute('class', className)
   path.setAttribute('d', shape)
+
   svg.append(path)
   return path
 }

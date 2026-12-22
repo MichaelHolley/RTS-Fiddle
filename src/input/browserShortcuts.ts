@@ -13,9 +13,11 @@ export function blockBrowserShortcuts(): () => void {
   const onKey = (event: KeyboardEvent): void => {
     if (!isAllowed(event)) event.preventDefault()
   }
+
   // keyup too: a lone Alt press opens the browser menu on release
   window.addEventListener('keydown', onKey, { capture: true })
   window.addEventListener('keyup', onKey, { capture: true })
+
   return () => {
     window.removeEventListener('keydown', onKey, { capture: true })
     window.removeEventListener('keyup', onKey, { capture: true })

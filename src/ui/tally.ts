@@ -25,30 +25,37 @@ export function countArmies(world: World, tally: Tally = { units: new Map(), fac
   const soldiers = world.storage(Soldier)
   const { health } = world.storage(Combatant)
   const { faction } = world.storage(Unit)
+
   for (const strength of tally.units.values()) {
     strength.soldiers = 0
     strength.health = 0
   }
+
   for (const side of tally.factions) {
     side.soldiers = 0
     side.health = 0
     side.units = 0
   }
+
   for (const unit of world.query(UNITS)) {
     if (!tally.units.has(unit)) tally.units.set(unit, { soldiers: 0, health: 0 })
     tally.factions[faction.get(unit)].units++
   }
+
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
     const strength = tally.units.get(unit)
     if (!strength) continue
     const side = tally.factions[faction.get(unit)]
     const hp = health.get(eid)
+
     strength.soldiers++
     strength.health += hp
     side.soldiers++
     side.health += hp
   }
+
   for (const unit of tally.units.keys()) if (!world.has(unit, Unit)) tally.units.delete(unit)
+
   return tally
 }

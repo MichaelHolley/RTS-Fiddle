@@ -9,6 +9,7 @@ import { fbm } from './noise'
 const HALF_MAP = MAP_SIZE / 2
 const CELL_SIZE = 8
 const COLUMNS = Math.ceil(MAP_SIZE / CELL_SIZE)
+
 const MAX_RADIUS = Math.max(...PROP_TYPES.map((type) => type.radius[1]))
 const FOREST_OCTAVES = 3
 const DEPLOY_ORIGINS = Object.values(FactionId).map((faction) => deployment(faction).origin)
@@ -35,9 +36,11 @@ const cellOf = (coordinate: number): number =>
 export function findObstacles(field: ObstacleField, x: number, z: number, reach: number): number {
   const { list, cells, found } = field
   found.length = 0
+
   const span = Math.ceil((reach + MAX_RADIUS) / CELL_SIZE)
   const column = cellOf(x)
   const row = cellOf(z)
+
   for (let r = Math.max(row - span, 0); r <= Math.min(row + span, COLUMNS - 1); r++) {
     for (let c = Math.max(column - span, 0); c <= Math.min(column + span, COLUMNS - 1); c++) {
       for (const index of cells[r * COLUMNS + c]) {
@@ -46,6 +49,7 @@ export function findObstacles(field: ObstacleField, x: number, z: number, reach:
       }
     }
   }
+
   return found.length
 }
 
@@ -57,14 +61,17 @@ export function isBlocked(field: ObstacleField, x: number, z: number, radius: nu
 /** Moves `point` to the nearest spot where a circle of `radius` around it touches no obstacle. */
 export function pushOutOfObstacles(field: ObstacleField, point: Point, radius: number): void {
   const count = findObstacles(field, point.x, point.z, radius)
+
   // OBSTACLE_GAP keeps obstacles a soldier apart, so leaving one never lands inside another.
   for (let i = 0; i < count; i++) {
     const { x, z, radius: obstacleRadius } = field.found[i]
+
     const dx = point.x - x
     const dz = point.z - z
     const distance = Math.hypot(dx, dz)
     const clearance = obstacleRadius + radius
     if (distance >= clearance) continue
+
     const scale = distance > 1e-6 ? clearance / distance : 0
     point.x = x + (scale === 0 ? clearance : dx * scale)
     point.z = z + dz * scale
@@ -81,6 +88,7 @@ function scatter(seed: number): ObstacleField {
   const field: ObstacleField = { list: [], cells: Array.from({ length: COLUMNS * COLUMNS }, () => []), found: [] }
   const rand = random(seed)
   const forestSeed = seed + 7919
+
   PROP_TYPES.forEach((type, index) => {
     const steps = Math.floor(MAP_SIZE / type.spacing)
     for (let row = 0; row < steps; row++) {
@@ -89,11 +97,13 @@ function scatter(seed: number): ObstacleField {
         const z = (row + rand()) * type.spacing - HALF_MAP
         const radius = type.radius[0] + (type.radius[1] - type.radius[0]) * rand()
         const yaw = rand() * Math.PI * 2
+
         const forest = fbm(x / FOREST.wavelength, z / FOREST.wavelength, forestSeed, FOREST_OCTAVES) > FOREST.threshold
         if (rand() >= (forest ? type.forestDensity : type.density)) continue
         if (DEPLOY_ORIGINS.some((origin) => Math.hypot(x - origin.x, z - origin.z) < DEPLOY_CLEAR_RADIUS + radius))
           continue
         if (findObstacles(field, x, z, radius + OBSTACLE_GAP) > 0) continue
+
         place(field, { x, z, type: index, radius, yaw })
       }
     }

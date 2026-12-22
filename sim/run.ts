@@ -33,6 +33,7 @@ function parseNumbers(option: string, text: string): number[] {
   if (text === '' || numbers.some((number) => !Number.isFinite(number) || number < 0)) {
     fail(`--${option}: "${text}" is not a list of numbers`)
   }
+
   return numbers
 }
 
@@ -41,6 +42,7 @@ function parseArmy(text: string): UnitTypeId[] {
     const [name, count = '1'] = entry.split(':')
     const type = Object.values(UnitTypeId).find((id) => UNIT_TYPES[id].name.toLowerCase() === name.toLowerCase())
     if (type === undefined || !/^\d+$/.test(count)) fail(`"${entry}" is not a unit type and count`)
+
     return Array<UnitTypeId>(Number(count)).fill(type)
   })
 }
@@ -54,17 +56,21 @@ function outcome(battle: Battle): string {
   const factions = Object.values(FactionId)
   const strength = battle.strength()
   const armies = factions.map((id) => `${FACTIONS[id].name} ${battle.startStrength[id]} → ${strength[id]}`).join(', ')
+
   const standing = factions.filter((id) => strength[id] > 0)
   const fought = factions.every((id) => battle.startStrength[id] > 0)
   const winner = fought && standing.length === 1 ? `, ${FACTIONS[standing[0]].name} wins` : ''
+
   return `${armies} after ${battle.seconds.toFixed(0)} s${winner}`
 }
 
 function tickSummary(times: readonly number[]): string {
   if (times.length === 0) return 'none'
+
   const sorted = times.toSorted((a, b) => a - b)
   const average = times.reduce((sum, time) => sum + time, 0) / times.length
   const p99 = sorted[Math.floor(sorted.length * 0.99)]
+
   return `average ${average.toFixed(2)} ms, 99% under ${p99.toFixed(2)} ms, slowest ${sorted.at(-1)!.toFixed(2)} ms`
 }
 
@@ -75,8 +81,10 @@ async function play(name: string, scenario: Scenario, seed: number): Promise<boo
     [FactionId.Blue]: scenario.armies?.[FactionId.Blue] ?? FACTIONS[FactionId.Blue].army,
     [FactionId.Red]: scenario.armies?.[FactionId.Red] ?? FACTIONS[FactionId.Red].army,
   }
+
   if (values.blue !== undefined) armies[FactionId.Blue] = parseArmy(values.blue)
   if (values.red !== undefined) armies[FactionId.Red] = parseArmy(values.red)
+
   const battle = await Battle.open({ output: join(OUTPUT, label), setup: { seed, armies }, shotTimes })
 
   try {
@@ -103,6 +111,7 @@ function parseOptions() {
   try {
     return parseArgs({
       allowPositionals: true,
+
       options: {
         seed: { type: 'string', default: DEFAULT_SEED },
         blue: { type: 'string' },
@@ -131,4 +140,5 @@ let passed = true
 for (const { name, scenario } of scenarios) {
   for (const seed of seeds) passed = (await play(name, scenario, seed)) && passed
 }
+
 process.exit(passed ? 0 : 1)

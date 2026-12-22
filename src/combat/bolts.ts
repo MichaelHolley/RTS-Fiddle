@@ -21,6 +21,7 @@ interface Bolt {
 const Bolts: Resource<Bolt[]> = { create: () => [] }
 
 const LINE = { width: LASER_BOLT.width }
+
 const head: Vec3 = [0, 0, 0]
 const tail: Vec3 = [0, 0, 0]
 
@@ -37,6 +38,7 @@ export function launchBolt(
   const dz = to[2] - from[2]
   const distance = Math.hypot(dx, dy, dz)
   if (distance === 0) return
+
   const direction: Vec3 = [dx / distance, dy / distance, dz / distance]
   world.resource(Bolts).push({ from: [...from], direction, distance, travelled: 0, target, damage, color })
 }
@@ -46,12 +48,15 @@ function advanceBolts(world: World): void {
   const bolts = world.resource(Bolts)
   const step = LASER_BOLT.speed * world.time.deltaTime
   const { health } = world.storage(Combatant)
+
   for (let i = bolts.length - 1; i >= 0; i--) {
     const bolt = bolts[i]
     bolt.travelled += step
     if (bolt.travelled < bolt.distance) continue
+
     const target = bolt.target === 0 ? 0 : world.resolve(bolt.target)
     if (target !== 0 && world.has(target, Combatant)) health.set(target, health.get(target) - bolt.damage)
+
     bolts[i] = bolts[bolts.length - 1]
     bolts.pop()
   }

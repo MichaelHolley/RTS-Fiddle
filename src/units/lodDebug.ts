@@ -28,6 +28,7 @@ export const SoldierLod: Resource<{ highlight: boolean; lod: number; far: number
 function updateLodDebug(world: World): void {
   const state = world.resource(SoldierLod)
   if (anyKey(world.resource(Devices).keys.pressed, KEYS.lodDebug)) state.highlight = !state.highlight
+
   const models = world.resource(SoldierModels)
   const tints = world.resource(LodDebugMaterials)
   const units = world.storage(Unit)
@@ -35,15 +36,18 @@ function updateLodDebug(world: World): void {
   const { translation } = world.storage(Transform)
   const { material } = world.storage(MeshMaterial)
   const camera = cameraPosition(world)
+
   state.lod = 0
   state.far = 0
   for (const eid of world.query(SOLDIERS)) {
     const detail = soldierDetail(camera, translation.x.get(eid), translation.y.get(eid), translation.z.get(eid))
     if (detail !== 'detail') state[detail]++
+
     const unit = soldiers.unit.get(eid)
     const type = units.type.get(unit)
     const tinted = state.highlight && detail !== 'detail'
     const wanted = (tinted ? tints[type][detail] : models[type].materials[units.faction.get(unit)]).material
+
     if (material.get(eid) !== wanted) material.set(eid, wanted)
   }
 }

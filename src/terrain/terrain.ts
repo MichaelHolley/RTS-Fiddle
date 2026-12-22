@@ -34,10 +34,12 @@ function paletteImage(): Image {
 
 function spawnGround(world: World): void {
   const map = world.resource(Terrain)
+
   // Nearest when magnified so ground pixels stay crisp squares up close; mipmapped when minified so they don't shimmer far away.
   const texture = registerImage(world, () => groundColors(map), {
     sampler: { magFilter: NEAREST, minFilter: LINEAR, mipmapFilter: LINEAR },
   })
+
   const ground = world.create()
   world.add(ground, Transform)
   world.add(ground, MeshInstance, { mesh: world.resource(Meshes).add({ name: 'terrain', ...terrainGeometry(map) }) })
@@ -46,18 +48,22 @@ function spawnGround(world: World): void {
 
 function spawnProps(world: World): void {
   const map = world.resource(Terrain)
+
   const palette = registerImage(world, paletteImage, {
     sampler: { magFilter: NEAREST, minFilter: NEAREST, mipmapFilter: NEAREST },
   })
   const material = celMaterial(world, { baseColorTexture: palette, perceptualRoughness: 0.85 })
+
   const registry = world.resource(Meshes)
   const shapes = propMeshes()
   const meshes = PROP_TYPES.map((type) =>
     shapes[type.shape].map((geometry, i) => registry.add({ name: `${type.name} ${i}`, ...geometry })),
   )
+
   world.resource(Obstacles).list.forEach((obstacle, i) => {
     const variants = meshes[obstacle.type]
     const { x, z, radius, yaw } = obstacle
+
     const prop = world.create()
     world.add(prop, Transform, {
       translation: [x, groundUnder(map, x, z, radius), z],
@@ -73,6 +79,7 @@ function spawnProps(world: World): void {
 export const TerrainPlugin: Plugin = {
   name: 'RtsTerrain',
   dependencies: [CelMaterialPlugin],
+
   initialize(world) {
     spawnGround(world)
     spawnProps(world)

@@ -30,12 +30,15 @@ function spawnSoldier(
   const { x, z } = position
   const stats = UNIT_TYPES[type]
   const roll = world.resource(BattleRandom)
+
   const soldier = world.create()
   world.add(soldier, Soldier, { unit, slotX: slot.x, slotZ: slot.z })
   world.add(soldier, Transform, { translation: [x, terrainHeight(world.resource(Terrain), x, z), z] })
   setHeading(world.storage(Transform).rotation, soldier, facing)
+
   const cycleLength = RUN_CYCLE_LENGTH * (1 + (roll() * 2 - 1) * RUN_CYCLE_JITTER)
   world.add(soldier, SoldierAnimation, { phase: roll(), cycleLength, lastX: x, lastZ: z, frame: -1 })
+
   const interval = (stats.ranged ?? stats.melee).interval
   world.add(soldier, Combatant, { health: stats.health, cooldown: roll() * interval * (1 + ATTACK_JITTER) })
 }
@@ -44,11 +47,13 @@ function spawnSoldier(
 function deployLines(army: readonly UnitTypeId[]): number[][] {
   const runs: number[][] = []
   const ranged = (i: number): boolean => UNIT_TYPES[army[i]].ranged !== undefined
+
   army.forEach((_, i) => {
     const run = runs.at(-1)
     if (run && ranged(run[0]) === ranged(i)) run.push(i)
     else runs.push([i])
   })
+
   return runs.flatMap((run) => {
     const perLine = Math.ceil(run.length / Math.ceil(run.length / DEPLOY_LINE_UNITS))
     return Array.from({ length: Math.ceil(run.length / perLine) }, (_, line) =>
@@ -64,11 +69,13 @@ function deployLines(army: readonly UnitTypeId[]): number[][] {
 export function spawnArmy(world: World, faction: FactionId): void {
   const army = world.resource(BattleSetup).armies[faction]
   const { origin, facing } = deployment(faction)
+
   const layouts = army.map((type) => gridLayout(UNIT_TYPES[type].size, UNIT_TYPES[type].startFiles))
   const maxFiles = Math.max(...layouts.map((layout) => layout.rows[0].length))
   const maxRanks = Math.max(...layouts.map((layout) => layout.rows.length))
   const pitchX = (maxFiles - 1) * FORMATION_SPACING + UNIT_GAP
   const pitchZ = (maxRanks - 1) * FORMATION_SPACING + UNIT_GAP
+
   const lines = deployLines(army)
   const placement = new Map<number, Point>()
   lines.forEach((members, line) => {
@@ -76,17 +83,20 @@ export function spawnArmy(world: World, faction: FactionId): void {
       placement.set(i, { x: (k - (members.length - 1) / 2) * pitchX, z: ((lines.length - 1) / 2 - line) * pitchZ })
     })
   })
+
   const position: Point = { x: 0, z: 0 }
 
   layouts.forEach((layout, i) => {
     const offset = placement.get(i)!
     const center = slotToWorld(origin, facing, offset, { x: 0, z: 0 })
+
     const unit = world.create()
     const at: [number, number, number] = [center.x, 0, center.z]
     const files = layout.rows[0].length
     const ranks = layout.rows.length
     const type = army[i]
     world.add(unit, Unit, { type, faction, center: at, destination: at, facing, files, ranks })
+
     for (const row of layout.rows) {
       for (const slot of row) {
         spawnSoldier(world, unit, type, slotToWorld(center, facing, slot, position), facing, slot)

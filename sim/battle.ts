@@ -21,10 +21,12 @@ import { encodePng } from './png'
 const TICKS_PER_SECOND = 60
 const FRAME_SECONDS = 1 / 60
 const VIEW = { width: 1280, height: 720 }
+
 /** Slow enough that drawing never advances the battle. Not a pause, so a scenario can press the pause key. */
 const FROZEN_TIME_SCALE = 1e-9
 /** Fewer distinct colors than this in a frame means nothing was drawn. */
 const MIN_FRAME_COLORS = 64
+
 /** Camera distance per metre of radius that keeps a group of soldiers in view. */
 const FIT_DISTANCE = 2.2
 const FIT_MIN_DISTANCE = 40
@@ -61,6 +63,7 @@ export class Battle {
   readonly shots: string[] = []
   readonly tickTimes: number[] = []
   readonly startStrength: readonly number[]
+
   private readonly options: BattleOptions
   private readonly check: (seconds: number) => void
   private readonly close: () => void
@@ -85,6 +88,7 @@ export class Battle {
       ],
       setup: (world) => void Object.assign(world.resource(BattleSetup), options.setup),
     })
+
     const { world } = app
     world.setTimeScale(FROZEN_TIME_SCALE)
     return new Battle(world, options, () => app.dispose())
@@ -126,6 +130,7 @@ export class Battle {
   strength(): number[] {
     const { faction } = this.world.storage(Unit)
     const owner = this.world.storage(Soldier).unit
+
     const strength = Object.values(FactionId).map(() => 0)
     for (const eid of this.world.query(SOLDIERS)) strength[faction.get(owner.get(eid))]++
     return strength
@@ -148,12 +153,14 @@ export class Battle {
     const owner = this.world.storage(Soldier).unit
     const { health } = this.world.storage(Combatant)
     const { translation } = this.world.storage(Transform)
+
     const hash = new Bun.CryptoHasher('sha1')
     for (const eid of this.world.query(SOLDIERS)) {
       hash.update(
         new Float64Array([eid, owner.get(eid), translation.x.get(eid), translation.z.get(eid), health.get(eid)]),
       )
     }
+
     return hash.digest('hex').slice(0, 12)
   }
 
@@ -186,9 +193,11 @@ export class Battle {
 
   private async tick(): Promise<void> {
     if (this.tickTimes.length === 0) await this.takeTimedShot()
+
     const start = performance.now()
     this.world.tick()
     this.tickTimes.push(performance.now() - start)
+
     if (this.tickTimes.length % TICKS_PER_SECOND === 0) this.check(this.seconds)
     await this.takeTimedShot()
   }
@@ -196,14 +205,17 @@ export class Battle {
   private async takeTimedShot(): Promise<void> {
     const ticks = this.tickTimes.length
     if (!this.options.shotTimes.some((at) => Math.round(at * TICKS_PER_SECOND) === ticks)) return
+
     await this.shot(`${Number(this.seconds.toFixed(2))}s`)
   }
 
   private attackNearest(): void {
     const { faction } = this.world.storage(Unit)
     const units = this.units().map((unit) => ({ unit, faction: faction.get(unit), ...this.center(unit) }))
+
     for (const own of units) {
       if (this.world.has(own.unit, AttackOrder)) continue
+
       let target = -1
       let nearest = Infinity
       for (const other of units) {
@@ -212,6 +224,7 @@ export class Battle {
         nearest = distance
         target = other.unit
       }
+
       orderAttack(this.world, [own.unit], target)
     }
   }
@@ -253,8 +266,10 @@ export class Battle {
   /** Presses a key by `KeyboardEvent.code`, optionally with others held. */
   key(code: string, ...held: readonly string[]): void {
     for (const other of held) pressKey(this.world, other)
+
     pressKey(this.world, code)
     this.frame()
+
     for (const other of [code, ...held]) releaseKey(this.world, other)
     this.frame()
   }
@@ -262,10 +277,12 @@ export class Battle {
   private press(button: 'left' | 'right', drag?: () => void): void {
     pressButton(this.world, button)
     this.frame()
+
     if (drag) {
       drag()
       this.frame()
     }
+
     releaseButton(this.world, button)
     this.frame()
   }
@@ -276,14 +293,17 @@ export class Battle {
     if (!screen || screen[0] < 0 || screen[0] > VIEW.width || screen[1] < 0 || screen[1] > VIEW.height) {
       throw new Error(`(${x.toFixed(1)}, ${z.toFixed(1)}) is not on screen`)
     }
+
     pointerMove(this.world, screen[0], screen[1])
   }
 
   private pointAtUnit(unit: number): void {
     const [soldier] = this.soldiers(unit)
     if (soldier === undefined) throw new Error(`unit ${unit} has no soldiers`)
+
     const { translation } = this.world.storage(Transform)
     const at = { x: translation.x.get(soldier), z: translation.z.get(soldier) }
+
     this.look(at, CLICK_DISTANCE)
     this.pointAt(at, SOLDIER_CENTER_HEIGHT)
   }
@@ -295,8 +315,10 @@ export class Battle {
     const orbit = this.world.resource(CameraOrbit)
     orbit.pan = { x, y: terrainHeight(this.world.resource(Terrain), x, z), z }
     orbit.distance = Math.min(Math.max(distance, CAMERA.minDistance), CAMERA.maxDistance)
+
     // Jump there instead of gliding.
     orbit.shown = null
+
     // Away from the edges, where the pointer would pan the camera.
     pointerMove(this.world, VIEW.width / 2, VIEW.height / 2)
     this.frame()
@@ -315,6 +337,7 @@ export class Battle {
       const everyone = this.units()
       const fits = this.bounds(everyone).radius * FIT_DISTANCE <= CAMERA.maxDistance
       const blue = this.units(FactionId.Blue)
+
       this.lookAtUnits(fits || blue.length === 0 ? everyone : blue)
     }
 
@@ -332,9 +355,11 @@ export class Battle {
     const wanted = new Set(units)
     const owner = this.world.storage(Soldier).unit
     const { translation } = this.world.storage(Transform)
+
     const members = this.soldiers().filter((eid) => wanted.has(owner.get(eid)))
     const xs = members.map((eid) => translation.x.get(eid))
     const zs = members.map((eid) => translation.z.get(eid))
+
     const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
     return {
       center: { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 },
