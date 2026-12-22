@@ -1,10 +1,10 @@
 import { MeshInstance, MeshMaterial, Transform } from '@dylanebert/shallot'
 import type { Plugin, World } from '@dylanebert/shallot'
 import { Outline, OutlinePlugin } from '@dylanebert/shallot/extras'
+import { BattleSetup } from '../battleSetup'
 import {
   ATTACK_JITTER,
   DEPLOY_LINE_UNITS,
-  FACTIONS,
   FactionId,
   FORMATION_SPACING,
   RUN_CYCLE_JITTER,
@@ -14,6 +14,7 @@ import {
   UNIT_TYPES,
 } from '../config'
 import type { UnitTypeId } from '../config'
+import { BattleRandom } from '../random'
 import { CelMaterialPlugin } from '../scene/celMaterial'
 import { WorldPlugin } from '../scene/world'
 import { Terrain, terrainHeight } from '../terrain/heightmap'
@@ -51,18 +52,19 @@ function spawnSoldier(
   const { x, z } = position
   const model = world.resource(SoldierModels)[type]
   const stats = UNIT_TYPES[type]
+  const roll = world.resource(BattleRandom)
   const soldier = world.create()
   world.add(soldier, Soldier, { unit, slotX: slot.x, slotZ: slot.z })
   world.add(soldier, Transform, { translation: [x, terrainHeight(world.resource(Terrain), x, z), z] })
   setHeading(world.storage(Transform).rotation, soldier, facing)
-  const cycleLength = RUN_CYCLE_LENGTH * (1 + (Math.random() * 2 - 1) * RUN_CYCLE_JITTER)
-  world.add(soldier, SoldierAnimation, { phase: Math.random(), cycleLength, lastX: x, lastZ: z, frame: -1 })
+  const cycleLength = RUN_CYCLE_LENGTH * (1 + (roll() * 2 - 1) * RUN_CYCLE_JITTER)
+  world.add(soldier, SoldierAnimation, { phase: roll(), cycleLength, lastX: x, lastZ: z, frame: -1 })
   world.add(soldier, MeshInstance, { mesh: model.detail.idle })
   world.add(soldier, MeshMaterial, model.materials[faction])
   // Occlusion-aware, so the band doesn't draw through trees and hills.
   world.add(soldier, Outline, { ...SOLDIER_OUTLINE, occlude: 1 })
   const interval = (stats.ranged ?? stats.melee).interval
-  world.add(soldier, Combatant, { health: stats.health, cooldown: Math.random() * interval * (1 + ATTACK_JITTER) })
+  world.add(soldier, Combatant, { health: stats.health, cooldown: roll() * interval * (1 + ATTACK_JITTER) })
   if (model.glow) world.add(soldier, SoldierGlow, { entity: spawnGlow(world, soldier, model.glow) })
 }
 
@@ -85,7 +87,7 @@ function deployLines(army: readonly UnitTypeId[]): number[][] {
 
 // An army deploys in lines of units around its deployment origin, spaced for the largest unit.
 function spawnArmy(world: World, faction: FactionId): void {
-  const army = FACTIONS[faction].army
+  const army = world.resource(BattleSetup).armies[faction]
   const { origin, facing } = deployment(faction)
   const layouts = army.map((type) => gridLayout(UNIT_TYPES[type].size, UNIT_TYPES[type].startFiles))
   const maxFiles = Math.max(...layouts.map((layout) => layout.rows[0].length))

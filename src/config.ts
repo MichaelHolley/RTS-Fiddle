@@ -67,7 +67,7 @@ export const DEPLOY_LINE_UNITS = 10
 
 export interface Faction {
   name: string
-  /** Units deployed at start, in deployment order: the front line first. */
+  /** Units deployed at start unless `BattleSetup` says otherwise, in deployment order: the front line first. */
   army: readonly UnitTypeId[]
   /** Linear RGBA multiplied into the soldier texture so the sides read apart. */
   tint: readonly [number, number, number, number]
@@ -85,10 +85,6 @@ export const FACTIONS: Record<FactionId, Faction> = {
 }
 /** Metres between the two armies' centers at deployment. */
 export const ARMY_DISTANCE = 400
-export const SOLDIER_COUNT = Object.values(FACTIONS).reduce(
-  (sum: number, faction) => sum + faction.army.reduce((size: number, type) => size + UNIT_TYPES[type].size, 0),
-  0,
-)
 export const UNIT_MIN_FILES = 4
 /** Fewest files a unit takes in a frontage line shared with other units; a shorter drag wraps units into more lines. */
 export const UNIT_WRAP_FILES = 8
@@ -138,7 +134,7 @@ export const LASER_BOLT = {
   muzzleHeight: 1.35,
 }
 export const MAP_SIZE = 800
-/** Procedural elevation; the map seed comes from `?seed=` in the URL, or is random. */
+/** Procedural elevation, generated from `BattleSetup.seed`. */
 export const TERRAIN = {
   /** Metres between heightmap samples. */
   cellSize: 2,

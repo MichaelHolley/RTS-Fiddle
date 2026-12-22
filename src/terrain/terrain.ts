@@ -1,7 +1,9 @@
 import { ImageFilterMode, Meshes, MeshInstance, MeshMaterial, registerImage, Transform } from '@dylanebert/shallot'
-import type { ImageLoaderSettings, Plugin, World } from '@dylanebert/shallot'
+import type { Plugin, World } from '@dylanebert/shallot'
+import type { Image } from '@dylanebert/shallot/rendering'
 import { PROP_TYPES } from '../config'
 import { celMaterial, CelMaterialPlugin } from '../scene/celMaterial'
+import { rgbaImage } from '../scene/image'
 import { Terrain, terrainHeight } from './heightmap'
 import type { Heightmap } from './heightmap'
 import { Obstacles } from './obstacles'
@@ -10,12 +12,6 @@ import { groundColors, terrainGeometry } from './terrainMesh'
 
 const NEAREST = ImageFilterMode.Nearest
 const LINEAR = ImageFilterMode.Linear
-
-async function registerPixels(world: World, pixels: ImageData, settings?: ImageLoaderSettings): Promise<number> {
-  const canvas = new OffscreenCanvas(pixels.width, pixels.height)
-  canvas.getContext('2d')!.putImageData(pixels, 0, 0)
-  return registerImage(world, await canvas.convertToBlob(), settings)
-}
 
 // The lowest ground under the footprint, so props on a slope don't float on their downhill side.
 function groundUnder(map: Heightmap, x: number, z: number, radius: number): number {
@@ -28,20 +24,18 @@ function groundUnder(map: Heightmap, x: number, z: number, radius: number): numb
   )
 }
 
-function palettePixels(): ImageData {
-  const canvas = new OffscreenCanvas(PROP_PALETTE.length, 1)
-  const context = canvas.getContext('2d')!
-  PROP_PALETTE.forEach((color, i) => {
-    context.fillStyle = color
-    context.fillRect(i, 0, 1, 1)
+function paletteImage(): Image {
+  const pixels = PROP_PALETTE.flatMap((color) => {
+    const rgb = Number.parseInt(color.slice(1), 16)
+    return [rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff, 0xff]
   })
-  return context.getImageData(0, 0, PROP_PALETTE.length, 1)
+  return rgbaImage(PROP_PALETTE.length, 1, Uint8Array.from(pixels))
 }
 
-async function spawnGround(world: World): Promise<void> {
+function spawnGround(world: World): void {
   const map = world.resource(Terrain)
   // Nearest when magnified so ground pixels stay crisp squares up close; mipmapped when minified so they don't shimmer far away.
-  const texture = await registerPixels(world, groundColors(map), {
+  const texture = registerImage(world, () => groundColors(map), {
     sampler: { magFilter: NEAREST, minFilter: LINEAR, mipmapFilter: LINEAR },
   })
   const ground = world.create()
@@ -50,9 +44,9 @@ async function spawnGround(world: World): Promise<void> {
   world.add(ground, MeshMaterial, celMaterial(world, { baseColorTexture: texture, perceptualRoughness: 0.95 }))
 }
 
-async function spawnProps(world: World): Promise<void> {
+function spawnProps(world: World): void {
   const map = world.resource(Terrain)
-  const palette = await registerPixels(world, palettePixels(), {
+  const palette = registerImage(world, paletteImage, {
     sampler: { magFilter: NEAREST, minFilter: NEAREST, mipmapFilter: NEAREST },
   })
   const material = celMaterial(world, { baseColorTexture: palette, perceptualRoughness: 0.85 })
@@ -79,7 +73,8 @@ async function spawnProps(world: World): Promise<void> {
 export const TerrainPlugin: Plugin = {
   name: 'RtsTerrain',
   dependencies: [CelMaterialPlugin],
-  async initialize(world) {
-    await Promise.all([spawnGround(world), spawnProps(world)])
+  initialize(world) {
+    spawnGround(world)
+    spawnProps(world)
   },
 }

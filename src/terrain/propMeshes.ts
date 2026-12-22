@@ -1,6 +1,6 @@
 import { PropShape } from '../config'
+import { random } from '../random'
 import type { Geometry } from '../scene/gltf'
-import { random } from './noise'
 
 type Vec3 = [number, number, number]
 type Triangle = [Vec3, Vec3, Vec3]

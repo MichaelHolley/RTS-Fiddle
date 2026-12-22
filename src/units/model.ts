@@ -87,7 +87,7 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
       .map(add),
   })
   const nearest = ImageFilterMode.Nearest
-  const palette = registerImage(world, images[0], {
+  const palette = registerImage(world, () => images[0], {
     sampler: { magFilter: nearest, minFilter: nearest, mipmapFilter: nearest },
   })
   return {

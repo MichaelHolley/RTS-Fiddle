@@ -2,6 +2,7 @@ import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
 import { FACTIONS, LASER_BOLT, LASER_MISS_SPREAD, SOLDIER_CENTER_HEIGHT, UNIT_TYPES } from '../config'
 import type { FactionId, RangedStats, UnitTypeId } from '../config'
+import { BattleRandom } from '../random'
 import { AttackOrder, Combatant, MoveTarget, Soldier, Unit } from '../units/components'
 import { MoveSystem, UnitScratch } from '../units/movement'
 import { BoltSystem, launchBolt } from './bolts'
@@ -74,9 +75,10 @@ function shoot(world: World, eid: number, target: number, ranged: RangedStats, f
   const tx = translation.x.get(target)
   const tz = translation.z.get(target)
   if (Math.hypot(tx - x, tz - z) > ranged.range) return false
-  const hit = Math.random() < ranged.accuracy
+  const roll = world.resource(BattleRandom)
+  const hit = roll() < ranged.accuracy
   const spread = hit ? 0 : LASER_MISS_SPREAD
-  const angle = Math.random() * Math.PI * 2
+  const angle = roll() * Math.PI * 2
   muzzle[0] = x
   muzzle[1] = translation.y.get(eid) + LASER_BOLT.muzzleHeight
   muzzle[2] = z
@@ -91,6 +93,7 @@ function shoot(world: World, eid: number, target: number, ranged: RangedStats, f
 /** Each ready soldier of a halted ranged unit fires at a random soldier of its unit's target, if that one is in range. */
 function fire(world: World): void {
   const { members, targets } = world.resource(RangedScratch)
+  const roll = world.resource(BattleRandom)
   const { fighting } = world.resource(Melee)
   const { faction } = world.storage(Unit)
   const { cooldown } = world.storage(Combatant)
@@ -102,9 +105,9 @@ function fire(world: World): void {
     if (!victims) continue
     for (const eid of members.get(unit) ?? []) {
       if (cooldown.get(eid) > 0 || fighting.has(eid)) continue
-      const victim = victims[Math.floor(Math.random() * victims.length)]
+      const victim = victims[Math.floor(roll() * victims.length)]
       if (shoot(world, eid, victim, ranged, faction.get(unit) as FactionId)) {
-        cooldown.set(eid, cooldownAfter(ranged.interval))
+        cooldown.set(eid, cooldownAfter(world, ranged.interval))
       }
     }
   }

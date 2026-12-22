@@ -1,3 +1,6 @@
+import type { Image } from '@dylanebert/shallot/rendering'
+import { decodePng } from './image'
+
 export interface Geometry {
   vertices: Float32Array
   indices: Uint32Array
@@ -33,10 +36,10 @@ interface GltfJson {
 
 export interface GlbAsset {
   meshes: Map<string, Geometry>
-  images: Blob[]
+  images: Image[]
 }
 
-/** Loads the meshes and embedded images of a GLB. Supports one primitive per mesh with
+/** Loads the meshes and embedded PNGs of a GLB. Supports one primitive per mesh with
  * unstrided float POSITION, NORMAL and TEXCOORD_0, which is what Blender's exporter writes. */
 export async function loadGlb(url: string): Promise<GlbAsset> {
   const response = await fetch(url)
@@ -44,7 +47,7 @@ export async function loadGlb(url: string): Promise<GlbAsset> {
   return parseGlb(await response.arrayBuffer())
 }
 
-function parseGlb(buffer: ArrayBuffer): GlbAsset {
+async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
   const view = new DataView(buffer)
   if (view.getUint32(0, true) !== GLB_MAGIC) throw new Error('not a GLB file')
   let json: GltfJson | undefined
@@ -105,11 +108,11 @@ function parseGlb(buffer: ArrayBuffer): GlbAsset {
     meshes.set(mesh.name, { vertices, indices: indices(primitive.indices) })
   }
 
-  const images = (gltf.images ?? []).map(({ bufferView, mimeType }) => {
-    if (bufferView === undefined) throw new Error('only embedded GLB images are supported')
+  const pngs = (gltf.images ?? []).map(({ bufferView, mimeType }) => {
+    if (bufferView === undefined || mimeType !== 'image/png') throw new Error('only embedded PNG images are supported')
     const { byteOffset = 0, byteLength } = gltf.bufferViews[bufferView]
-    return new Blob([data.subarray(byteOffset, byteOffset + byteLength)], { type: mimeType })
+    return data.subarray(byteOffset, byteOffset + byteLength)
   })
 
-  return { meshes, images }
+  return { meshes, images: await Promise.all(pngs.map(decodePng)) }
 }

@@ -75,7 +75,9 @@ function tiltShiftPass(world: World): EffectPass {
   const groups = new WeakMap<GPUTextureView, GPUBindGroup>()
   return (w, camera, view, input, output) => {
     settings[0] = TILT_SHIFT.focusBand / 2
-    settings[1] = TILT_SHIFT.maxBlurPx * devicePixelRatio * zoomStrength(w, camera)
+    // A camera drawing to a texture instead of a canvas has no CSS size.
+    const devicePixels = view.clientWidth > 0 ? view.width / view.clientWidth : 1
+    settings[1] = TILT_SHIFT.maxBlurPx * devicePixels * zoomStrength(w, camera)
     w.gpu.device.queue.writeBuffer(state.buffer!, 0, settings)
     let group = groups.get(input)
     if (!group) {

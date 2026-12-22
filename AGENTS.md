@@ -53,6 +53,7 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). W
 - Import from `@dylanebert/shallot` and its subpaths: `/extras` (`Orbit`, `LinesPlugin`, `drawLine`), `/rendering` (`viewportToWorld`, `worldToViewport`), `/standard/rendering`.
 - Read `Devices` only in `"setup"` or `"simulation"` systems, never `"fixed"`. Hand input to fixed systems through components.
 - Plugin state goes in `world.resource(...)`, never module globals. Plugins with `"fixed"` systems declare `recovery`.
+- Random rolls in the game come from `world.resource(BattleRandom)` (`src/random.ts`), never `Math.random()`, so a seed replays the same battle.
 - `Transform` is the only source of entity position and heading. Don't spawn per-frame entities for markers: use immediate `drawLine`.
 - `StandardMaterial` colors are linear (`src/scene/color.ts`); `Camera.clearColor` and `drawLine` colors are sRGB hex.
 - `worldToViewport`/`viewportToWorld` use CSS pixels, matching pointer offsets.

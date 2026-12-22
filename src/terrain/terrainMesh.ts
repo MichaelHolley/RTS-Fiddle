@@ -1,5 +1,7 @@
+import type { Image } from '@dylanebert/shallot/rendering'
 import { MAP_SIZE, TERRAIN } from '../config'
 import type { Geometry } from '../scene/gltf'
+import { rgbaImage } from '../scene/image'
 import { terrainHeight } from './heightmap'
 import type { Heightmap } from './heightmap'
 import { noise } from './noise'
@@ -60,10 +62,11 @@ const dithered = (value: number, steps: number, threshold: number): number =>
   Math.min(Math.max(Math.round(value * steps + threshold), 0), steps) / steps
 
 /** Grass shading from lush lowland to dry highland, dirt on steep slopes, with noise patches, in dithered pixel-art steps. */
-export function groundColors(map: Heightmap): ImageData {
+export function groundColors(map: Heightmap): Image {
   const size = TERRAIN.textureSize
   const texel = MAP_SIZE / size
-  const image = new ImageData(size, size)
+  // Clamped, so colors round to the nearest byte instead of truncating.
+  const pixels = new Uint8ClampedArray(size * size * 4)
   const range = map.max - map.min || 1
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
@@ -84,10 +87,10 @@ export function groundColors(map: Heightmap): ImageData {
       const i = (py * size + px) * 4
       for (let channel = 0; channel < 3; channel++) {
         const grass = LOWLAND[channel] + (HIGHLAND[channel] - LOWLAND[channel]) * altitude
-        image.data[i + channel] = (grass + (DIRT[channel] - grass) * dirt) * shade
+        pixels[i + channel] = (grass + (DIRT[channel] - grass) * dirt) * shade
       }
-      image.data[i + 3] = 255
+      pixels[i + 3] = 255
     }
   }
-  return image
+  return rgbaImage(size, size, pixels)
 }

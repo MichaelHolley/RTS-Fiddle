@@ -1,15 +1,9 @@
 import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
-import {
-  ATTACK_JITTER,
-  FactionId,
-  MELEE_REACH,
-  MELEE_SEEK_RADIUS,
-  SOLDIER_COUNT,
-  SOLDIER_RADIUS,
-  UNIT_TYPES,
-} from '../config'
+import { startingSoldiers } from '../battleSetup'
+import { ATTACK_JITTER, FactionId, MELEE_REACH, MELEE_SEEK_RADIUS, SOLDIER_RADIUS, UNIT_TYPES } from '../config'
 import type { UnitTypeId } from '../config'
+import { BattleRandom } from '../random'
 import { cellBucket, createCellGrid, fillCellGrid } from '../units/cellGrid'
 import type { CellGrid } from '../units/cellGrid'
 import { Combatant, MoveTarget, Soldier, Unit } from '../units/components'
@@ -47,28 +41,31 @@ interface MeleeState {
 }
 
 export const Melee: Resource<MeleeState> = {
-  create: () => ({
-    fighting: new Set(),
-    engaged: new Set(),
-    wasEngaged: new Set(),
-    closing: new Set(),
-    grids: Object.values(FactionId).map(() => ({
-      // Cells as wide as the seek radius, so the 3×3 neighbouring cells hold every enemy worth closing with.
-      cells: createCellGrid(MELEE_SEEK_RADIUS, SOLDIER_COUNT),
-      eids: new Uint32Array(SOLDIER_COUNT),
-      xs: new Float32Array(SOLDIER_COUNT),
-      zs: new Float32Array(SOLDIER_COUNT),
-      count: 0,
-    })),
-    slot: { x: 0, z: 0 },
-    offset: { x: 0, z: 0 },
-    center: { x: 0, z: 0 },
-  }),
+  create(world) {
+    const capacity = startingSoldiers(world)
+    return {
+      fighting: new Set(),
+      engaged: new Set(),
+      wasEngaged: new Set(),
+      closing: new Set(),
+      grids: Object.values(FactionId).map(() => ({
+        // Cells as wide as the seek radius, so the 3×3 neighbouring cells hold every enemy worth closing with.
+        cells: createCellGrid(MELEE_SEEK_RADIUS, capacity),
+        eids: new Uint32Array(capacity),
+        xs: new Float32Array(capacity),
+        zs: new Float32Array(capacity),
+        count: 0,
+      })),
+      slot: { x: 0, z: 0 },
+      offset: { x: 0, z: 0 },
+      center: { x: 0, z: 0 },
+    }
+  },
 }
 
 /** Seconds until a soldier's next blow or shot. */
-export function cooldownAfter(interval: number): number {
-  return interval * (1 + (Math.random() * 2 - 1) * ATTACK_JITTER)
+export function cooldownAfter(world: World, interval: number): number {
+  return interval * (1 + (world.resource(BattleRandom)() * 2 - 1) * ATTACK_JITTER)
 }
 
 function setMoveTarget(world: World, eid: number, x: number, z: number, heading: number): void {
@@ -181,7 +178,7 @@ function engage(world: World): void {
         if (combatants.cooldown.get(eid) <= 0) {
           const target = foe.eids[foeIndex]
           combatants.health.set(target, combatants.health.get(target) - type.melee.damage)
-          combatants.cooldown.set(eid, cooldownAfter(type.melee.interval))
+          combatants.cooldown.set(eid, cooldownAfter(world, type.melee.interval))
         }
         if (halted) setMoveTarget(world, eid, x, z, Math.atan2(foe.xs[foeIndex] - x, foe.zs[foeIndex] - z))
         continue

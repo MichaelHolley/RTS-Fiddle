@@ -1,9 +1,10 @@
 import type { Resource } from '@dylanebert/shallot'
 import { DEPLOY_CLEAR_RADIUS, FactionId, FOREST, MAP_SIZE, OBSTACLE_GAP, PROP_TYPES } from '../config'
+import { random } from '../random'
 import { deployment } from '../units/deployment'
 import type { Point } from '../units/formation'
 import { Terrain } from './heightmap'
-import { fbm, random } from './noise'
+import { fbm } from './noise'
 
 const HALF_MAP = MAP_SIZE / 2
 const CELL_SIZE = 8

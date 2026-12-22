@@ -1,4 +1,5 @@
 import type { Resource } from '@dylanebert/shallot'
+import { BattleSetup } from '../battleSetup'
 import { MAP_SIZE, TERRAIN } from '../config'
 import { fbm } from './noise'
 
@@ -12,11 +13,6 @@ export interface Heightmap {
   heights: Float32Array
   min: number
   max: number
-}
-
-function mapSeed(): number {
-  const seed = Number.parseInt(new URLSearchParams(location.search).get('seed') ?? '', 10)
-  return Number.isInteger(seed) ? seed : Math.floor(Math.random() * 1_000_000)
 }
 
 function generate(seed: number): Heightmap {
@@ -36,7 +32,7 @@ function generate(seed: number): Heightmap {
   return { seed, columns: COLUMNS, heights, min, max }
 }
 
-export const Terrain: Resource<Heightmap> = { create: () => generate(mapSeed()) }
+export const Terrain: Resource<Heightmap> = { create: (world) => generate(world.resource(BattleSetup).seed) }
 
 const toGrid = (coordinate: number): number =>
   Math.min(Math.max((coordinate + HALF_MAP) / TERRAIN.cellSize, 0), COLUMNS - 1)

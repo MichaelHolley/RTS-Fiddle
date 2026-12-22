@@ -1,6 +1,7 @@
 import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
-import { FORMATION_SPACING, SOLDIER_COUNT, SOLDIER_RADIUS } from '../config'
+import { startingSoldiers } from '../battleSetup'
+import { FORMATION_SPACING, SOLDIER_RADIUS } from '../config'
 import { isBlocked, Obstacles, pushOutOfObstacles } from '../terrain/obstacles'
 import type { ObstacleField } from '../terrain/obstacles'
 import type { Point } from './formation'
@@ -32,15 +33,18 @@ interface Grid {
 }
 
 const SeparationGrid: Resource<Grid> = {
-  create: () => ({
-    cells: createCellGrid(CELL_SIZE, SOLDIER_COUNT),
-    eids: new Uint32Array(SOLDIER_COUNT),
-    units: new Uint32Array(SOLDIER_COUNT),
-    factions: new Uint32Array(SOLDIER_COUNT),
-    headings: new Float32Array(SOLDIER_COUNT),
-    xs: new Float32Array(SOLDIER_COUNT),
-    zs: new Float32Array(SOLDIER_COUNT),
-  }),
+  create(world) {
+    const capacity = startingSoldiers(world)
+    return {
+      cells: createCellGrid(CELL_SIZE, capacity),
+      eids: new Uint32Array(capacity),
+      units: new Uint32Array(capacity),
+      factions: new Uint32Array(capacity),
+      headings: new Float32Array(capacity),
+      xs: new Float32Array(capacity),
+      zs: new Float32Array(capacity),
+    }
+  },
 }
 
 /** Picks who keeps their path when soldiers of different units overlap, or -1 if neither unit is marching. */

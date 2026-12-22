@@ -3,7 +3,7 @@
 ## Map
 
 - The battlefield is a square `MAP_SIZE` metres across with rolling hills from a seeded noise heightmap (`TERRAIN`). The two armies deploy on opposite sides of the center (see [combat](combat.md)).
-- Every load rolls a new map. The seed shows in the HUD; open the page with `?seed=<number>` to replay a map.
+- Every load rolls a new map. The seed shows in the HUD; open the page with `?seed=<number>` to replay a map. The seed also decides every random roll in the battle, so the same orders at the same moments play out the same way.
 - Ground color reads the shape of the land: lush grass in valleys, drier grass on high ground, bare dirt on steep slopes.
 - Soldiers stand on the ground and march over hills at their normal speed. Slopes have no gameplay effect yet.
 - The camera pans to the map edge, zooms out to `CAMERA.maxDistance`, and rises and falls with the ground under it. Clicks and drags land on the terrain surface under the pointer.
