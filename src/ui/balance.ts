@@ -25,10 +25,12 @@ export function mountBalance(container: HTMLElement): (tally: Tally) => void {
     fill.style.setProperty('--faction', color)
     return { soldiers, units, fill, index }
   })
+
   panel.firstElementChild!.after(bar)
 
   return (tally) => {
     const total = tally.factions.reduce((sum, side) => sum + side.health, 0)
+
     for (const side of sides) {
       const strength = tally.factions[side.index as FactionId]
       side.fill.style.flexGrow = String(total > 0 ? strength.health / total : 1)

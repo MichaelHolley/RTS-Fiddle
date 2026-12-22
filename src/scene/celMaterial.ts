@@ -26,10 +26,13 @@ export const CelMaterial = extendedMaterial(Materials, {
     'use gpu'
     const input = pbrInputFromStandardMaterial(ctx)
     const color = applyPbrLighting(input)
+
     const light = std.div(color.xyz, std.max(input.baseColor.xyz, d.vec3f(0.001)))
     const level = std.max(std.dot(light, d.vec3f(0.2126, 0.7152, 0.0722)), 0.0001)
+
     const steps = d.f32(extension.steps)
     const banded = std.max(std.floor(level * steps + 0.5), 1) / steps
+
     return d.vec4f(std.mul(color.xyz, banded / level), color.a)
   },
 })

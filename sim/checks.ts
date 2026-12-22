@@ -10,10 +10,12 @@ import type { Point } from '../src/units/formation'
 const HALF_MAP = MAP_SIZE / 2
 /** Metres a soldier may overlap an obstacle, for rounding in 32-bit positions. */
 const OBSTACLE_TOLERANCE = 0.05
+
 /** Seconds without progress after which a unit or soldier counts as stuck. */
 const STUCK_SECONDS = 15
 /** Metres to cover within `STUCK_SECONDS` to count as progress. */
 const STUCK_DISTANCE = 1
+
 /** Metres two slots may differ and still be the same one. */
 const SLOT_TOLERANCE = 0.1
 
@@ -51,6 +53,7 @@ function checkSoldiers(world: World, report: Report): Map<number, number[]> {
   const soldiers = world.storage(Soldier)
   const { health } = world.storage(Combatant)
   const { translation } = world.storage(Transform)
+
   const members = new Map<number, number[]>()
   const slots = new Set<string>()
   for (const unit of world.query(UNITS)) members.set(unit, [])

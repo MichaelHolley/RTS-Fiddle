@@ -23,6 +23,7 @@ const AutoEngageScratch: Resource<Map<number, UnitBounds>> = { create: () => new
 function measureUnits(world: World, bounds: Map<number, UnitBounds>): void {
   const soldiers = world.storage(Soldier)
   const { translation } = world.storage(Transform)
+
   for (const box of bounds.values()) box.soldiers.length = 0
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
@@ -33,16 +34,19 @@ function measureUnits(world: World, bounds: Map<number, UnitBounds>): void {
       box = { minX: x, maxX: x, minZ: z, maxZ: z, soldiers: [] }
       bounds.set(unit, box)
     }
+
     if (box.soldiers.length === 0) {
       box.minX = box.maxX = x
       box.minZ = box.maxZ = z
     }
+
     box.soldiers.push(eid)
     box.minX = Math.min(box.minX, x)
     box.maxX = Math.max(box.maxX, x)
     box.minZ = Math.min(box.minZ, z)
     box.maxZ = Math.max(box.maxZ, z)
   }
+
   for (const [unit, box] of bounds) if (box.soldiers.length === 0) bounds.delete(unit)
 }
 
@@ -54,10 +58,12 @@ function measureUnits(world: World, bounds: Map<number, UnitBounds>): void {
 function autoEngage(world: World): void {
   const units = world.storage(Unit)
   const { engaged, closing } = world.resource(Melee)
+
   const idle: number[] = []
   for (const unit of world.query(UNITS)) {
     if (world.has(unit, AttackOrder) || engaged.has(unit) || closing.has(unit)) continue
     if (UNIT_TYPES[units.type.get(unit) as UnitTypeId].ranged) continue
+
     const x = units.center.x.get(unit)
     const z = units.center.z.get(unit)
     if (x !== units.destination.x.get(unit) || z !== units.destination.z.get(unit)) continue
@@ -67,19 +73,23 @@ function autoEngage(world: World): void {
 
   const bounds = world.resource(AutoEngageScratch)
   measureUnits(world, bounds)
+
   const { translation } = world.storage(Transform)
   for (const unit of idle) {
     const cx = units.center.x.get(unit)
     const cz = units.center.z.get(unit)
     const faction = units.faction.get(unit)
+
     let nearest = MELEE_ENGAGE_RANGE
     let target = -1
     for (const [enemy, box] of bounds) {
       if (units.faction.get(enemy) === faction) continue
+
       // Only units whose box comes within range are worth checking soldier by soldier.
       const gapX = Math.max(box.minX - cx, cx - box.maxX, 0)
       const gapZ = Math.max(box.minZ - cz, cz - box.maxZ, 0)
       if (Math.hypot(gapX, gapZ) >= nearest) continue
+
       for (const eid of box.soldiers) {
         const distance = Math.hypot(translation.x.get(eid) - cx, translation.z.get(eid) - cz)
         if (distance >= nearest) continue
@@ -87,6 +97,7 @@ function autoEngage(world: World): void {
         target = enemy
       }
     }
+
     if (target === -1) continue
     if (world.has(unit, MarchSpeed)) world.remove(unit, MarchSpeed)
     world.add(unit, AttackOrder, { target })

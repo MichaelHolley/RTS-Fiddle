@@ -26,6 +26,7 @@ export interface SoldierModel {
   detail: SoldierFrames
   lod: SoldierFrames
   far: SoldierFrames
+
   glow: GlowModel | undefined
   palette: number
   /** Indexed by `FactionId`. */
@@ -74,11 +75,13 @@ export function soldierDetail(camera: Point3, x: number, y: number, z: number): 
 async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierModel> {
   const { meshes, images } = await loadGlb(type.model)
   const registry = world.resource(Meshes)
+
   const add = (name: string): MeshHandle => {
     const geometry = meshes.get(name)
     if (!geometry) throw new Error(`${type.model} has no mesh "${name}"`)
     return registry.add({ name: `${type.name} ${name}`, ...geometry })
   }
+
   const frames = (prefix: string): SoldierFrames => ({
     idle: add(`${prefix}idle`),
     run: [...meshes.keys()]
@@ -86,14 +89,17 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
       .sort()
       .map(add),
   })
+
   const nearest = ImageFilterMode.Nearest
   const palette = registerImage(world, () => images[0], {
     sampler: { magFilter: nearest, minFilter: nearest, mipmapFilter: nearest },
   })
+
   return {
     detail: frames(''),
     lod: frames('lod_'),
     far: frames('far_'),
+
     glow: meshes.has('fx_idle') ? { frames: frames('fx_'), material: glowMaterial(world, palette) } : undefined,
     palette,
     materials: Object.values(FACTIONS).map((faction) => soldierMaterial(world, palette, faction.tint)),
@@ -102,6 +108,7 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
 
 export async function loadSoldierModels(world: World): Promise<void> {
   const models = world.resource(SoldierModels)
+
   await Promise.all(
     Object.values(UnitTypeId).map(async (id) => {
       models[id] = await loadSoldierModel(world, UNIT_TYPES[id])

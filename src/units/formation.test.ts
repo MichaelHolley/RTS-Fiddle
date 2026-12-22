@@ -19,12 +19,14 @@ function soldierCount(plan: FormationPlan): number {
 /** Metres between the closest two soldiers of different plans. */
 function closestApproach(plans: readonly FormationPlan[]): number {
   const blocks = plans.map((plan) => ranksInWorld(plan).flat())
+
   let closest = Infinity
   blocks.forEach((block, i) => {
     for (const other of blocks.slice(i + 1)) {
       for (const a of block) for (const b of other) closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z))
     }
   })
+
   return closest
 }
 

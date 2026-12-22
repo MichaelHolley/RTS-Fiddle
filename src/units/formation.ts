@@ -47,6 +47,7 @@ export interface Footprint {
 
 export function gridLayout(count: number, files: number, spacing = FORMATION_SPACING): GridLayout {
   const rowCount = Math.ceil(count / files)
+
   const rows = Array.from({ length: rowCount }, (_, r) => {
     const inRow = Math.min(files, count - r * files)
     const z = ((rowCount - 1) / 2 - r) * spacing
@@ -69,6 +70,7 @@ export function footprint(files: number, ranks: number, spacing = FORMATION_SPAC
 export function planMove(destination: Point, units: readonly UnitPose[]): UnitPlan[] {
   const cx = units.reduce((sum, unit) => sum + unit.x, 0) / units.length
   const cz = units.reduce((sum, unit) => sum + unit.z, 0) / units.length
+
   return units.map((unit) => ({
     unit: unit.unit,
     layout: gridLayout(unit.count, unit.files),
@@ -91,9 +93,11 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
   const length = Math.hypot(dx, dz)
   const ux = length > 0 ? dx / length : 1
   const uz = length > 0 ? dz / length : 0
+
   const facing = Math.atan2(uz, -ux)
   const forwardX = Math.sin(facing)
   const forwardZ = Math.cos(facing)
+
   const along = (unit: UnitPose): number => (unit.x - start.x) * ux + (unit.z - start.z) * uz
   const ahead = (unit: UnitPose): number => (unit.x - start.x) * forwardX + (unit.z - start.z) * forwardZ
 
@@ -122,13 +126,16 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
     })
 
     const used = shaped.reduce((sum, { width }) => sum + width, 0) + UNIT_GAP * (shaped.length - 1)
+
     let cursor = (length - used) / 2
     let lineDepth = 0
     for (const { unit, layout, width } of shaped) {
       const middle = cursor + width / 2
       cursor += width + UNIT_GAP
+
       const back = depth + ((layout.rows.length - 1) * FORMATION_SPACING) / 2
       lineDepth = Math.max(lineDepth, layout.rows.length * FORMATION_SPACING)
+
       plans.push({
         unit: unit.unit,
         layout,
@@ -136,8 +143,10 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
         facing,
       })
     }
+
     depth += lineDepth + UNIT_LINE_GAP
   }
+
   return plans
 }
 
@@ -154,6 +163,7 @@ function wrapLines(units: readonly UnitPose[], length: number): UnitPose[][] {
     lines.push(units.slice(next, next + size))
     next += size
   }
+
   return lines
 }
 
@@ -161,6 +171,7 @@ function wrapLines(units: readonly UnitPose[], length: number): UnitPose[][] {
 export function slotToWorld(center: Point, facing: number, offset: SlotOffset, out: Point): Point {
   const sin = Math.sin(facing)
   const cos = Math.cos(facing)
+
   out.x = center.x - offset.x * cos + offset.z * sin
   out.z = center.z + offset.x * sin + offset.z * cos
   return out
@@ -170,6 +181,7 @@ export function slotToWorld(center: Point, facing: number, offset: SlotOffset, o
 export function assignSlots(soldiers: readonly Placed[], layout: GridLayout, facing: number): Map<number, SlotOffset> {
   const sin = Math.sin(facing)
   const cos = Math.cos(facing)
+
   const lateral = (soldier: Placed): number => -soldier.x * cos + soldier.z * sin
   const forward = (soldier: Placed): number => soldier.x * sin + soldier.z * cos
 
@@ -181,6 +193,7 @@ export function assignSlots(soldiers: readonly Placed[], layout: GridLayout, fac
     rowSoldiers.forEach((soldier, i) => assignments.set(soldier.eid, row[i]))
     start += row.length
   }
+
   return assignments
 }
 
@@ -190,9 +203,11 @@ export function planSplit(unit: UnitPose): [FormationPlan, FormationPlan] {
   const rightCount = unit.count - leftCount
   const leftFiles = Math.min(Math.ceil(unit.files / 2), leftCount)
   const rightFiles = Math.min(Math.max(unit.files - leftFiles, 1), rightCount)
+
   const leftWidth = (leftFiles - 1) * FORMATION_SPACING
   const rightWidth = (rightFiles - 1) * FORMATION_SPACING
   const halfSpan = (leftWidth + rightWidth + UNIT_GAP) / 2
+
   const front = ((Math.ceil(unit.count / unit.files) - 1) * FORMATION_SPACING) / 2
   const half = (count: number, files: number, x: number): FormationPlan => {
     const layout = gridLayout(count, files)
@@ -200,6 +215,7 @@ export function planSplit(unit: UnitPose): [FormationPlan, FormationPlan] {
     const center = slotToWorld(unit, unit.facing, { x, z: front - back }, { x: 0, z: 0 })
     return { layout, center, facing: unit.facing }
   }
+
   return [half(leftCount, leftFiles, leftWidth / 2 - halfSpan), half(rightCount, rightFiles, halfSpan - rightWidth / 2)]
 }
 
@@ -210,10 +226,12 @@ export function planJoin(units: readonly UnitPose[]): FormationPlan {
     units.reduce((sum, unit) => sum + unit.files, 0),
     count,
   )
+
   const center = { x: 0, z: 0 }
   for (const unit of units) {
     center.x += (unit.x * unit.count) / count
     center.z += (unit.z * unit.count) / count
   }
+
   return { layout: gridLayout(count, files), center, facing: units[0].facing }
 }

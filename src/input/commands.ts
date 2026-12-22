@@ -28,15 +28,18 @@ function soldiersByUnit(world: World, units: readonly number[]): Map<number, Pla
   const byUnit = new Map(units.map((unit) => [unit, [] as Placed[]]))
   const soldiers = world.storage(Soldier)
   const { translation } = world.storage(Transform)
+
   for (const eid of world.query(SOLDIERS)) {
     byUnit.get(soldiers.unit.get(eid))?.push({ eid, x: translation.x.get(eid), z: translation.z.get(eid) })
   }
+
   return byUnit
 }
 
 function unitPose(world: World, unit: number, count: number): UnitPose {
   const { center, facing, files, type } = world.storage(Unit)
   const ranged = UNIT_TYPES[type.get(unit) as UnitTypeId].ranged !== undefined
+
   return {
     unit,
     x: center.x.get(unit),
@@ -57,6 +60,7 @@ function selectedPoses(world: World): UnitPose[] {
 // faster units have pulled ahead. Attackers' destinations chase their target, so they count from where they stand.
 function movePoses(world: World): UnitPose[] {
   const { destination } = world.storage(Unit)
+
   return selectedPoses(world).map((pose) =>
     world.has(pose.unit, AttackOrder)
       ? pose
@@ -67,11 +71,13 @@ function movePoses(world: World): UnitPose[] {
 function updatePreview(world: World, state: CommandState, x: number, y: number): void {
   const { drag } = state
   if (!drag) return
+
   // A click whose pointer jitters a few pixels would otherwise become a tiny frontage facing a random direction.
   if (Math.hypot(x - drag.startX, y - drag.startY) <= FRONTAGE_DRAG_THRESHOLD_PX) {
     state.preview = null
     return
   }
+
   const end = pickGround(world, x, y)
   if (end) state.preview = planFrontage(drag.anchor, end, selectedPoses(world))
 }
@@ -84,6 +90,7 @@ function cancelDrag(state: CommandState): void {
 function issueOrders(world: World, plans: readonly UnitPlan[]): void {
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
+
   const byUnit = soldiersByUnit(
     world,
     plans.map((plan) => plan.unit),
@@ -91,11 +98,13 @@ function issueOrders(world: World, plans: readonly UnitPlan[]): void {
   for (const { unit, layout, center, facing } of plans) {
     if (world.has(unit, AttackOrder)) world.remove(unit, AttackOrder)
     if (world.has(unit, MarchSpeed)) world.remove(unit, MarchSpeed)
+
     units.destination.x.set(unit, center.x)
     units.destination.z.set(unit, center.z)
     units.facing.set(unit, facing)
     units.files.set(unit, layout.rows[0].length)
     units.ranks.set(unit, layout.rows.length)
+
     for (const [eid, slot] of assignSlots(byUnit.get(unit) ?? [], layout, facing)) {
       soldiers.slotX.set(eid, slot.x)
       soldiers.slotZ.set(eid, slot.z)
@@ -106,8 +115,10 @@ function issueOrders(world: World, plans: readonly UnitPlan[]): void {
 /** Units ordered together march at the slowest one's speed, so a mixed selection keeps its arrangement on the way. */
 function issueGroupOrders(world: World, plans: readonly UnitPlan[]): void {
   issueOrders(world, plans)
+
   const { type } = world.storage(Unit)
   const speedOf = (unit: number): number => UNIT_TYPES[type.get(unit) as UnitTypeId].speed
+
   const speed = Math.min(...plans.map((plan) => speedOf(plan.unit)))
   for (const { unit } of plans) if (speedOf(unit) > speed) world.add(unit, MarchSpeed, { speed })
 }
@@ -118,33 +129,41 @@ function issueGroupOrders(world: World, plans: readonly UnitPlan[]): void {
  */
 export function orderAttack(world: World, units: readonly number[], target: number): boolean {
   if (target === -1) return false
+
   const { center, faction } = world.storage(Unit)
   const attackers = units.filter((unit) => faction.get(unit) !== faction.get(target))
   if (attackers.length === 0) return false
+
   const at = { x: center.x.get(target), z: center.z.get(target) }
   for (const [unit, soldiers] of soldiersByUnit(world, attackers)) {
     const { x, z, files } = unitPose(world, unit, soldiers.length)
     const layout = gridLayout(soldiers.length, files)
+
     issueOrders(world, [{ unit, layout, center: at, facing: Math.atan2(at.x - x, at.z - z) }])
     world.add(unit, AttackOrder, { target })
   }
+
   return true
 }
 
 // Snaps unit centers to the plan so soldiers run straight to their new slots instead of the block marching there.
 function reformInPlace(world: World, plans: readonly UnitPlan[]): void {
   issueOrders(world, plans)
+
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
   const byUnit = new Map(plans.map((plan) => [plan.unit, plan]))
+
   for (const { unit, center } of plans) {
     units.center.x.set(unit, center.x)
     units.center.z.set(unit, center.z)
   }
+
   const target = { x: 0, z: 0 }
   for (const eid of world.query(SOLDIERS)) {
     const plan = byUnit.get(soldiers.unit.get(eid))
     if (!plan || world.has(eid, MoveTarget)) continue
+
     slotToWorld(plan.center, plan.facing, { x: soldiers.slotX.get(eid), z: soldiers.slotZ.get(eid) }, target)
     world.add(eid, MoveTarget, { ...target, heading: plan.facing })
   }
@@ -161,17 +180,22 @@ function splitSelected(world: World): void {
   const { type, faction } = world.storage(Unit)
   const plans: UnitPlan[] = []
   const halves = new Map<number, number>()
+
   for (const [unit, members] of soldiersByUnit(world, selectedUnits(world))) {
     if (members.length < UNIT_SPLIT_MIN_SOLDIERS) continue
+
     const [left, right] = planSplit(unitPose(world, unit, members.length))
     const half = world.create()
     world.add(half, Unit, { type: type.get(unit), faction: faction.get(unit) })
+
     const leftCount = left.layout.rows.reduce((sum, row) => sum + row.length, 0)
     members.sort((a, b) => soldiers.slotX.get(a.eid) - soldiers.slotX.get(b.eid))
     for (const { eid } of members.slice(leftCount)) soldiers.unit.set(eid, half)
+
     plans.push({ unit, ...left }, { unit: half, ...right })
     halves.set(unit, half)
   }
+
   reformInPlace(world, plans)
   editControlGroups(world, (units) =>
     units.flatMap((unit) => {
@@ -193,16 +217,21 @@ function joinSelected(world: World): void {
     (pose) => `${type.get(pose.unit)}:${faction.get(pose.unit)}`,
   ).values()) {
     if (poses.length < 2) continue
+
     poses.sort((a, b) => b.count - a.count)
     const survivor = poses[0].unit
     for (const pose of poses.slice(1)) survivors.set(pose.unit, survivor)
+
     plans.push({ unit: survivor, ...planJoin(poses) })
   }
+
   if (plans.length === 0) return
+
   for (const eid of world.query(SOLDIERS)) {
     const survivor = survivors.get(soldiers.unit.get(eid))
     if (survivor !== undefined) soldiers.unit.set(eid, survivor)
   }
+
   for (const unit of survivors.keys()) world.destroy(unit)
   reformInPlace(world, plans)
   editControlGroups(world, (units) => units.map((unit) => survivors.get(unit) ?? unit))
@@ -210,6 +239,7 @@ function joinSelected(world: World): void {
 
 function updateReorganize(world: World): void {
   const { keys } = world.resource(Devices)
+
   if (anyKey(keys.held, KEYS.ctrl)) return
   if (anyKey(keys.pressed, KEYS.split)) splitSelected(world)
   if (anyKey(keys.pressed, KEYS.join)) joinSelected(world)
@@ -223,17 +253,20 @@ function updateCommands(world: World): void {
     if (event.button !== 'right') continue
     if (event.pressed) {
       if (state.drag || pointer.middle || selectedCount(world) === 0) continue
+
       const anchor = pickGround(world, event.x, event.y)
       if (anchor) state.drag = { startX: event.x, startY: event.y, anchor }
     } else if (state.drag) {
       updatePreview(world, state, event.x, event.y)
       const { anchor } = state.drag
+
       if (state.preview) {
         issueGroupOrders(world, state.preview)
       } else if (!orderAttack(world, selectedUnits(world), pickUnit(world, event.x, event.y))) {
         issueGroupOrders(world, planMove(anchor, movePoses(world)))
         state.ping = anchor
       }
+
       cancelDrag(state)
     }
   }

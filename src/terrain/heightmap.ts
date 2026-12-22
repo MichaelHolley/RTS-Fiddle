@@ -23,12 +23,15 @@ function generate(seed: number): Heightmap {
     for (let column = 0; column < COLUMNS; column++) {
       const x = column * TERRAIN.cellSize - HALF_MAP
       const z = row * TERRAIN.cellSize - HALF_MAP
+
       const height = fbm(x / TERRAIN.wavelength, z / TERRAIN.wavelength, seed, TERRAIN.octaves) * TERRAIN.relief
+
       heights[row * COLUMNS + column] = height
       min = Math.min(min, height)
       max = Math.max(max, height)
     }
   }
+
   return { seed, columns: COLUMNS, heights, min, max }
 }
 
@@ -41,10 +44,12 @@ const toGrid = (coordinate: number): number =>
 export function terrainHeight({ heights }: Heightmap, x: number, z: number): number {
   const gx = toGrid(x)
   const gz = toGrid(z)
+
   const column = Math.min(Math.floor(gx), COLUMNS - 2)
   const row = Math.min(Math.floor(gz), COLUMNS - 2)
   const fx = gx - column
   const fz = gz - row
+
   const i = row * COLUMNS + column
   const top = heights[i] + (heights[i + 1] - heights[i]) * fx
   const bottom = heights[i + COLUMNS] + (heights[i + COLUMNS + 1] - heights[i + COLUMNS]) * fx

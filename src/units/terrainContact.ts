@@ -10,6 +10,7 @@ const SOLDIERS = [Soldier]
 function standOnGround(world: World): void {
   const map = world.resource(Terrain)
   const { translation } = world.storage(Transform)
+
   for (const eid of world.query(SOLDIERS)) {
     const y = terrainHeight(map, translation.x.get(eid), translation.z.get(eid))
     if (y !== translation.y.get(eid)) translation.y.set(eid, y)

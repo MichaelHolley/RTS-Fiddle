@@ -18,6 +18,7 @@ interface Card {
   mark: SVGPathElement
   formation: ReturnType<typeof formationGlyph>
   health: HTMLElement
+
   state: string
   /** Last written `health` width; the style getter normalizes it, so it can't be compared directly. */
   width: string
@@ -44,11 +45,14 @@ function createCard(world: World, row: HTMLElement, unit: number, type: UnitType
       : selected.includes(unit)
         ? selected.filter((other) => other !== unit)
         : [...selected, unit]
+
     world.resource(SelectionRequest).units = units
   })
+
   root.addEventListener('dblclick', () => {
     if (world.has(unit, Unit)) world.resource(SelectionRequest).units = unitsLike(world, unit)
   })
+
   return { root, count, groups, mark, formation, health, state: '', width: '' }
 }
 
@@ -56,10 +60,12 @@ function unitState(world: World, unit: number): string {
   const melee = world.resource(Melee)
   if (melee.engaged.has(unit) || melee.closing.has(unit)) return 'Melee'
   if (world.has(unit, AttackOrder)) return 'Attacking'
+
   const units = world.storage(Unit)
   const moving =
     units.destination.x.get(unit) !== units.center.x.get(unit) ||
     units.destination.z.get(unit) !== units.center.z.get(unit)
+
   return moving ? 'Moving' : ''
 }
 
@@ -68,6 +74,7 @@ function groupKeys(groups: Map<string, number[]>): Map<number, string> {
   for (const key of [...groups.keys()].sort()) {
     for (const unit of groups.get(key)!) keys.set(unit, keys.has(unit) ? `${keys.get(unit)} ${key}` : key)
   }
+
   return keys
 }
 
@@ -94,6 +101,7 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
     const tray = part(side, 'tray paint', 'div')
     return { caption, melee: createRow(tray, 'melee'), ranged: createRow(tray, 'ranged') }
   })
+
   const cards = new Map<number, Card>()
 
   return (tally) => {
@@ -105,6 +113,7 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
       const type = units.type.get(unit) as UnitTypeId
       const faction = units.faction.get(unit) as FactionId
       const stats = UNIT_TYPES[type]
+
       let card = cards.get(unit)
       if (!card) {
         card = createCard(world, trays[faction][stats.ranged ? 'ranged' : 'melee'], unit, type)
@@ -114,14 +123,17 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
       const { soldiers, health } = tally.units.get(unit) ?? { soldiers: 0, health: 0 }
       const fraction = health / (Math.max(stats.size, soldiers) * stats.health)
       const state = unitState(world, unit)
+
       if (card.state !== state) {
         card.state = state
         card.mark.setAttribute('d', STATE_MARKS[state] ?? '')
       }
+
       card.root.classList.toggle('selected', world.has(unit, Selected))
       card.formation.update(units.files.get(unit), soldiers, stats.size)
       setText(card.count, String(soldiers))
       setText(card.groups, groups.get(unit) ?? '')
+
       const width = `${(fraction * 100).toFixed(1)}%`
       if (card.width !== width) {
         card.width = width
@@ -139,6 +151,7 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
       card.root.remove()
       cards.delete(unit)
     }
+
     trays.forEach(({ caption }, faction) => setText(caption, captions[faction]))
   }
 }

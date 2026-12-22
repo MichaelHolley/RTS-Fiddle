@@ -17,6 +17,7 @@ function positionBox(box: HTMLElement, world: World): void {
     box.style.display = 'none'
     return
   }
+
   const { style } = box
   style.left = `${Math.min(drag.startX, drag.currentX)}px`
   style.top = `${Math.min(drag.startY, drag.currentY)}px`
@@ -27,11 +28,13 @@ function positionBox(box: HTMLElement, world: World): void {
 
 export function mountUi(container: HTMLElement, world: World): () => void {
   const unblockShortcuts = blockBrowserShortcuts()
+
   const debug = document.createElement('div')
   debug.id = 'debug'
   const box = document.createElement('div')
   box.id = 'selection-box'
   container.append(debug, box)
+
   const updateBalance = mountBalance(container)
   const updateSpeed = mountSpeedControls(container, world)
   const updateCards = mountUnitCards(container, world)
@@ -41,6 +44,7 @@ export function mountUi(container: HTMLElement, world: World): () => void {
   const updateDebug = (now: number): void => {
     if (now - lastDebug < DEBUG_REFRESH_MS) return
     lastDebug = now
+
     const lod = world.resource(SoldierLod)
     const seed = `Map seed ${world.resource(Terrain).seed}`
     setText(debug, lod.highlight ? `${seed}, ${lod.lod} LOD soldiers in magenta, ${lod.far} far in cyan` : seed)
@@ -49,13 +53,16 @@ export function mountUi(container: HTMLElement, world: World): () => void {
   let raf = 0
   const loop = (now: number): void => {
     countArmies(world, tally)
+
     updateBalance(tally)
     updateCards(tally)
     updateSpeed()
     updateDebug(now)
     positionBox(box, world)
+
     raf = requestAnimationFrame(loop)
   }
+
   raf = requestAnimationFrame(loop)
 
   return () => {

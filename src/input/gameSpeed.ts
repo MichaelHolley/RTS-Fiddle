@@ -13,12 +13,15 @@ function speedIndex(world: World): number {
 function updateGameSpeed(world: World): void {
   const { keys } = world.resource(Devices)
   if (anyKey(keys.held, KEYS.ctrl)) return
+
   if (anyKey(keys.pressed, KEYS.pause)) {
     if (world.time.paused) world.resume()
     else world.pause()
   }
+
   const step = Number(anyKey(keys.pressed, KEYS.speedUp)) - Number(anyKey(keys.pressed, KEYS.speedDown))
   if (step === 0) return
+
   const index = Math.min(GAME_SPEEDS.length - 1, Math.max(0, speedIndex(world) + step))
   world.setTimeScale(GAME_SPEEDS[index])
 }

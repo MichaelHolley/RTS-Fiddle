@@ -13,4 +13,5 @@ const assetFetch = (input: string | URL | Request, init?: RequestInit): Promise<
   typeof input === 'string' && input.startsWith('/')
     ? Promise.resolve(new Response(Bun.file(join(PUBLIC, input))))
     : browserFetch(input, init)
+
 globalThis.fetch = Object.assign(assetFetch, browserFetch)

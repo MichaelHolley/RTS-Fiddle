@@ -24,6 +24,7 @@ export function hudButton(parent: HTMLElement, className: string): HTMLButtonEle
   button.type = 'button'
   button.className = className
   button.tabIndex = -1
+
   button.addEventListener('mousedown', (event) => event.preventDefault())
   parent.append(button)
   return button

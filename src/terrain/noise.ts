@@ -16,9 +16,11 @@ export function noise(x: number, z: number, seed: number): number {
   const iz = Math.floor(z)
   const fx = x - ix
   const fz = z - iz
+
   const u = fade(fx)
   const top = mix(corner(ix, iz, seed, fx, fz), corner(ix + 1, iz, seed, fx - 1, fz), u)
   const bottom = mix(corner(ix, iz + 1, seed, fx, fz - 1), corner(ix + 1, iz + 1, seed, fx - 1, fz - 1), u)
+
   return mix(top, bottom, fade(fz)) * Math.SQRT2
 }
 
@@ -30,9 +32,11 @@ export function fbm(x: number, z: number, seed: number, octaves: number): number
   for (let i = 0; i < octaves; i++) {
     sum += noise(x, z, seed + i * 1013) * amplitude
     total += amplitude
+
     amplitude /= 2
     x *= 2
     z *= 2
   }
+
   return sum / total
 }

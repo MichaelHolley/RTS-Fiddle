@@ -18,6 +18,7 @@ import { slotToWorld } from './formation'
 import type { Point, SlotOffset } from './formation'
 
 const ARRIVE_DISTANCE = 0.1
+
 /** Metres ahead a soldier starts walking around an obstacle. */
 const STEER_LOOKAHEAD = 2
 // Each pass bends past one more obstacle, enough to thread the gap between neighbouring trees.
@@ -31,6 +32,7 @@ export const UnitScratch: Resource<{
   sizes: Map<number, number>
   stragglers: Map<number, number>
   marching: Map<number, number>
+
   center: Point
   offset: SlotOffset
   slot: Point
@@ -39,6 +41,7 @@ export const UnitScratch: Resource<{
     sizes: new Map(),
     stragglers: new Map(),
     marching: new Map(),
+
     center: { x: 0, z: 0 },
     offset: { x: 0, z: 0 },
     slot: { x: 0, z: 0 },
@@ -57,6 +60,7 @@ function turnToward(rotation: Vector4Field, eid: number, target: number, maxTurn
     setHeading(rotation, eid, target)
     return true
   }
+
   setHeading(rotation, eid, current + Math.sign(delta) * maxTurn)
   return false
 }
@@ -75,10 +79,12 @@ function soldierSlot(world: World, soldier: number, unit: number): Point {
   const { center, offset, slot } = world.resource(UnitScratch)
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
+
   center.x = units.center.x.get(unit)
   center.z = units.center.z.get(unit)
   offset.x = soldiers.slotX.get(soldier)
   offset.z = soldiers.slotZ.get(soldier)
+
   return slotToWorld(center, units.facing.get(unit), offset, slot)
 }
 
@@ -87,6 +93,7 @@ function setMoveTarget(world: World, eid: number, slot: Point, heading: number):
     world.add(eid, MoveTarget, { x: slot.x, z: slot.z, heading })
     return
   }
+
   const targets = world.storage(MoveTarget)
   targets.x.set(eid, slot.x)
   targets.z.set(eid, slot.z)
@@ -106,6 +113,7 @@ function updateUnits(world: World): void {
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
   const { translation } = world.storage(Transform)
+
   sizes.clear()
   stragglers.clear()
   marching.clear()
@@ -113,6 +121,7 @@ function updateUnits(world: World): void {
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
     sizes.set(unit, (sizes.get(unit) ?? 0) + 1)
+
     const slot = soldierSlot(world, eid, unit)
     if (isBlocked(obstacles, slot.x, slot.z, SOLDIER_RADIUS)) continue
     const lag = Math.hypot(slot.x - translation.x.get(eid), slot.z - translation.z.get(eid))
@@ -125,6 +134,7 @@ function updateUnits(world: World): void {
     const dz = destination.z.get(unit) - center.z.get(unit)
     const remaining = Math.hypot(dx, dz)
     if (remaining === 0) continue
+
     if ((stragglers.get(unit) ?? 0) <= (sizes.get(unit) ?? 0) * UNIT_STRAGGLER_SHARE) {
       const step = unitSpeed(world, unit) * world.time.deltaTime
       if (remaining <= step) {
@@ -132,9 +142,11 @@ function updateUnits(world: World): void {
         center.z.set(unit, destination.z.get(unit))
         continue
       }
+
       center.x.set(unit, center.x.get(unit) + (dx / remaining) * step)
       center.z.set(unit, center.z.get(unit) + (dz / remaining) * step)
     }
+
     marching.set(unit, Math.atan2(dx, dz))
   }
 
@@ -146,6 +158,7 @@ function updateUnits(world: World): void {
       setMoveTarget(world, eid, slot, heading)
       continue
     }
+
     pushOutOfObstacles(obstacles, slot, SOLDIER_RADIUS)
     const drift = Math.hypot(slot.x - translation.x.get(eid), slot.z - translation.z.get(eid))
     if (!world.has(eid, MoveTarget) && drift <= UNIT_DRIFT_DISTANCE) continue
@@ -160,11 +173,13 @@ function updateUnits(world: World): void {
  */
 function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: number, distance: number): number {
   const count = findObstacles(obstacles, x, z, SOLDIER_RADIUS + STEER_LOOKAHEAD)
+
   let heading = Math.atan2(dx, dz)
   let turn = 0
   for (let pass = 0; pass < STEER_PASSES; pass++) {
     const forwardX = Math.sin(heading)
     const forwardZ = Math.cos(heading)
+
     let blocker = -1
     let nearest = Infinity
     let blockerSide = 0
@@ -181,12 +196,15 @@ function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: n
       nearest = range
       blockerSide = side
     }
+
     if (blocker === -1) break
     if (turn === 0) turn = blockerSide > 0 ? 1 : -1
+
     const obstacle = obstacles.found[blocker]
     const offset = Math.asin(Math.min((obstacle.radius + SOLDIER_RADIUS) / nearest, 1))
     heading = Math.atan2(obstacle.x - x, obstacle.z - z) + turn * offset
   }
+
   return heading
 }
 
@@ -201,6 +219,7 @@ function moveSoldiers(world: World): void {
     const dx = targets.x.get(eid) - translation.x.get(eid)
     const dz = targets.z.get(eid) - translation.z.get(eid)
     const distance = Math.hypot(dx, dz)
+
     const pace = distance > UNIT_REFORM_DISTANCE ? SOLDIER_SPRINT : SOLDIER_CATCH_UP
     const step = unitSpeed(world, soldiers.unit.get(eid)) * pace * world.time.deltaTime
     if (distance <= ARRIVE_DISTANCE || distance <= step) {
@@ -210,8 +229,10 @@ function moveSoldiers(world: World): void {
       if (facing && isIdle(world, soldiers.unit.get(eid))) world.remove(eid, MoveTarget)
       continue
     }
+
     const x = translation.x.get(eid)
     const z = translation.z.get(eid)
+
     const heading = steer(obstacles, x, z, dx, dz, distance)
     turnToward(rotation, eid, heading, maxTurn)
     translation.x.set(eid, x + Math.sin(heading) * step)

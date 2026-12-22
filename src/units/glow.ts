@@ -17,6 +17,7 @@ function copyPlacement({ translation: t, rotation: r }: Placement, from: number,
   if (t.x.get(to) !== t.x.get(from) || t.y.get(to) !== t.y.get(from) || t.z.get(to) !== t.z.get(from)) {
     t.set(to, t.x.get(from), t.y.get(from), t.z.get(from))
   }
+
   if (
     r.y.get(to) !== r.y.get(from) ||
     r.w.get(to) !== r.w.get(from) ||
@@ -32,9 +33,11 @@ export function spawnGlow(world: World, soldier: number, glow: GlowModel): numbe
   const eid = world.create()
   world.add(eid, Transform)
   copyPlacement(world.storage(Transform), soldier, eid)
+
   world.add(eid, MeshInstance, { mesh: glow.frames.idle })
   world.add(eid, MeshMaterial, glow.material)
   world.add(eid, NotShadowCaster)
+
   return eid
 }
 
@@ -51,8 +54,10 @@ function syncGlow(world: World): void {
   for (const eid of world.query(GLOWING)) {
     const glow = models[unitType.get(soldiers.unit.get(eid))].glow
     if (!glow) continue
+
     const target = glows.entity.get(eid)
     copyPlacement(transform, eid, target)
+
     const shown = frame.get(eid)
     const wanted = shown < 0 ? glow.frames.idle : glow.frames.run[shown]
     if (mesh.get(target) !== wanted) mesh.set(target, wanted)

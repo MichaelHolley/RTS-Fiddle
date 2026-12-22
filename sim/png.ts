@@ -6,6 +6,7 @@ const COLOR_TYPE_RGBA = 6
 function chunk(type: string, data: Buffer): Buffer {
   const body = Buffer.concat([Buffer.from(type), data])
   const out = Buffer.alloc(body.length + 8)
+
   out.writeUInt32BE(data.length, 0)
   body.copy(out, 4)
   out.writeUInt32BE(crc32(body), body.length + 4)

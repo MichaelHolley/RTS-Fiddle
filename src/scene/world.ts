@@ -19,6 +19,7 @@ function createLights(world: World): void {
     color: LIGHTING.ambientColor,
     brightness: LIGHTING.ambientBrightness,
   })
+
   const sun = world.create()
   world.add(sun, Transform, { rotation: lookAtRotation(0, 0, 0, ...LIGHTING.sunDirection) })
   world.add(sun, DirectionalLight, {
@@ -37,6 +38,7 @@ function createCamera(world: World): void {
   world.add(camera, ScreenSpaceAmbientOcclusion, { radius: LIGHTING.occlusionRadius })
   world.add(camera, ColorGrading, COLOR_GRADING)
   world.add(camera, Transform)
+
   world.resource(RtsView).camera = camera
 }
 
