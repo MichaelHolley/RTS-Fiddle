@@ -42,8 +42,8 @@ export function mountUi(container: HTMLElement, world: World): () => void {
     if (now - lastDebug < DEBUG_REFRESH_MS) return
     lastDebug = now
     const lod = world.resource(SoldierLod)
-    const lodLabel = `${lod.lod} · far ${lod.far}${lod.highlight ? ' (highlighted)' : ' (L to highlight)'}`
-    setText(debug, `LOD ${lodLabel} · Seed ${world.resource(Terrain).seed}`)
+    const seed = `Map seed ${world.resource(Terrain).seed}`
+    setText(debug, lod.highlight ? `${seed}, ${lod.lod} LOD soldiers in magenta, ${lod.far} far in cyan` : seed)
   }
 
   let raf = 0

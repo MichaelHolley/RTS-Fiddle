@@ -1,27 +1,41 @@
 # HUD
 
-The battle HUD follows Total War's layout: army strength on top, game speed in a corner, a card per unit along the bottom. Panels are dark and translucent so the battlefield stays the focus; each faction is marked in its `laserColor`.
+The battle HUD follows Total War's layout: army strength on top, game speed in a corner, a card per unit along the bottom.
+
+## Look
+
+The HUD belongs to the same painted tabletop as the battlefield (see [art style](art-style.md)), so it uses the miniatures' own materials instead of dark glass panels:
+
+- **Army paint**: everything that belongs to a faction is a flat block of its color, derived from `laserColor`, with a lit and a shaded step like the cel shading.
+- **Bare plastic**: controls that belong to no faction are the grey of an unpainted miniature.
+- **Ink**: every block, and all text standing on the battlefield, has the soldiers' dark outline (`SOLDIER_OUTLINE`).
+- **Yellow means an order** and **white means selected**, on the cards as on the ground: order markers are yellow, and selection rings and selected cards are white.
+- Text is set in Jersey 15, a blocky face modelled on team jersey numbers. Its open zeros keep soldier counts readable at card size.
 
 ## Balance of power
 
-A bar at the top center splits between the factions by their share of the summed soldier health on the field, so a tough Vanguard weighs more than a Trooper, as Total War weighs units by strength rather than headcount. Beside it each faction shows its soldiers and units left.
+A bar at the top center splits between the factions by their share of the summed soldier health on the field, so a tough Vanguard weighs more than a Trooper, as Total War weighs units by strength rather than headcount. Where the armies meet, their colors break up in the ground's checkered dither. At each end the faction shows its soldiers and units left.
 
 ## Game speed
 
-The top-right buttons pause and pick a speed from `GAME_SPEEDS`, the same as the speed keys (see [controls](controls.md#pause-and-game-speed)). Picking a speed while paused resumes the battle, as in Total War. The current speed stays highlighted while paused, and a pulsing "Paused" banner sits under the balance bar.
+The top-right buttons pause and pick a speed from `GAME_SPEEDS`, the same as the speed keys (see [controls](controls.md#pause-and-game-speed)). Picking a speed while paused resumes the battle, as in Total War. While paused, the pause button turns into a yellow resume button, the chosen speed stays marked in grey, and "Paused" stands under the balance bar.
 
 ## Unit cards
 
-Along the bottom, one card per unit in a panel per faction, in deployment order; units made by a split are added at the end. Each card shows:
+Along the bottom, each faction has a tray of cards laid out as it deploys: melee units in the front row, ranged units in the row behind, each row marked by its role's icon on the army's outer flank. Cards keep deployment order; units made by a split are added at the end of their row.
 
-- the role: a sword for melee units, a crosshair for ranged units;
-- its soldiers left (the type's name is in the tooltip, to keep cards small enough for an army of `ARMY`'s size);
-- a health bar: the unit's summed soldier health against a full-strength unit's, so wounded soldiers count;
-- the unit's control group keys, top right;
-- a state dot, top left: green while moving, orange on an attack order, pulsing red in melee (the card tints red too).
+Each card is a movement tray, the base that carries a block of tabletop miniatures:
 
-Selected units' cards are raised and outlined in gold. Click a card to select its unit, Shift+click to add or remove it, and double-click to select every unit of its type and faction, mirroring the battlefield controls. Hovering a card shows its numbers as a tooltip.
+- the unit seen from above in its current files and ranks, one pip per soldier, front rank on top. Casualties leave empty sockets up to the full-strength size. Ranged soldiers have slimmer pips;
+- its soldiers left, bottom left;
+- a health bar along the bottom edge: the unit's summed soldier health against a full-strength unit's, so wounded soldiers count;
+- the unit's control group keys, bottom right;
+- a mark ahead of the front rank: an arrow while moving, three spearheads on an attack order, a jagged battle line in melee.
+
+Selected units' cards turn white. Click a card to select its unit, Shift+click to add or remove it, and double-click to select every unit of its type and faction, mirroring the battlefield controls. Hovering a card shows its type and numbers above the tray.
+
+In a narrow window the cards shrink and wrap, and the balance bar moves left to make room for the speed buttons.
 
 ## Debug
 
-Engine diagnostics (FPS, frame timings) sit top left. Under the speed buttons a dim line shows how many soldiers use the LOD mesh (L tints them) and the map seed.
+F3 shows engine diagnostics (FPS, frame timings) at the top left. The map seed stands under the speed buttons; while L tints the LOD soldiers, their counts show there too.

@@ -1,3 +1,20 @@
+@import '@fontsource/jersey-15/latin.css';
+
+:root {
+  /* The soldiers' outline color (`SOLDIER_OUTLINE`), so the HUD is inked like the miniatures. */
+  --ink: #1a2016;
+  /* Unpainted miniature plastic, for everything that belongs to no faction. */
+  --plastic: #b4bdbe;
+  --plastic-light: #dde3e1;
+  --plastic-shade: #7f8b8d;
+  /* Orders, matching the markers on the ground. */
+  --order: #ffe666;
+  /* Selected units, matching the rings on the ground. */
+  --selected: #ffffff;
+
+  --outline: 0 -2px var(--ink), 0 2px var(--ink), -2px 0 var(--ink), 2px 0 var(--ink);
+}
+
 html,
 body {
   margin: 0;
@@ -15,288 +32,431 @@ body {
   outline: none;
 }
 
+#balance,
+#speed,
+#paused,
+#debug,
+#unit-cards {
+  position: absolute;
+  font:
+    18px/1 'Jersey 15',
+    ui-monospace,
+    monospace;
+}
+
+/* Flat paint in cel-shaded steps: a base, a lit edge and a shaded one. */
+.paint {
+  --base: color-mix(in oklab, var(--faction) 68%, #10131f);
+  --light: color-mix(in oklab, var(--faction) 45%, #fff);
+  --shade: color-mix(in oklab, var(--faction) 42%, #10131f);
+  background: var(--base);
+  color: #fff;
+}
+
+/* Text standing directly on the battlefield is inked like the soldiers are. */
+#paused,
+#debug,
+.tray-caption {
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px var(--ink);
+}
+
+.icon {
+  display: block;
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
 #selection-box {
   position: absolute;
   pointer-events: none;
   display: none;
-  border: 1px solid #4cf;
-  background: rgba(68, 204, 255, 0.15);
+  box-sizing: border-box;
+  border: 2px solid var(--selected);
+  outline: 2px solid var(--ink);
+  background: rgb(255 255 255 / 0.12);
 }
 
-#debug {
-  position: absolute;
-  top: 50px;
-  right: 12px;
-  font:
-    11px/1.4 ui-monospace,
-    monospace;
-  color: rgba(255, 255, 255, 0.55);
-  text-shadow: 0 1px 2px #000;
-}
-
-:root {
-  --panel: rgba(16, 19, 24, 0.82);
-  --panel-edge: rgba(255, 255, 255, 0.08);
-  --gold: #f0c96a;
-  --text: #e9e4d8;
-  --muted: #9a9486;
-}
-
-#balance,
-#speed,
-#unit-cards {
-  pointer-events: auto;
-  font:
-    12px/1.3 system-ui,
-    sans-serif;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
+/* Balance of power */
 
 #balance {
-  position: absolute;
-  top: 10px;
+  top: 12px;
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50%;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 12px;
-  background: var(--panel);
-  border: 1px solid var(--panel-edge);
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  height: 32px;
+  box-shadow: var(--outline);
   pointer-events: none;
 }
 
-.balance-label {
+.balance-side {
   display: flex;
-  flex-direction: column;
-  min-width: 96px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--shade);
 }
 
-.balance-label:last-child {
-  align-items: flex-end;
+.balance-side:last-child {
+  flex-direction: row-reverse;
 }
 
-.balance-name {
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--faction);
+.balance-soldiers {
+  min-width: 4ch;
+  font-size: 26px;
+  text-align: center;
 }
 
-.balance-count {
-  font-size: 11px;
-  color: var(--muted);
+.balance-units {
+  min-width: 7ch;
+  color: var(--light);
+}
+
+.balance-side:last-child .balance-units {
+  text-align: right;
 }
 
 .balance-bar {
   display: flex;
-  width: 280px;
-  height: 10px;
-  gap: 2px;
-  overflow: hidden;
-  border-radius: 5px;
-  background: #000;
+  width: clamp(80px, 21vw, 260px);
 }
 
 .balance-fill {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
-  transition: flex-grow 0.4s ease-out;
+  box-shadow:
+    inset 0 4px var(--light),
+    inset 0 -4px var(--shade);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: flex-grow 0.4s ease-out;
+  }
+}
+
+/* Where the armies meet, their colors break up in the same checkered dither as the ground. */
+.balance-fill:last-child::before {
+  content: '';
+  position: absolute;
+  inset: 4px auto 4px -12px;
+  width: 12px;
+  background: conic-gradient(var(--base) 25%, transparent 0 50%, var(--base) 0 75%, transparent 0) 0 0 / 8px 8px;
+}
+
+/* Game speed */
+
+.plastic {
+  background: var(--plastic);
+  color: var(--ink);
 }
 
 #speed {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 12px;
+  right: 12px;
   display: flex;
-  padding: 3px;
-  gap: 2px;
-  background: var(--panel);
-  border: 1px solid var(--panel-edge);
-  border-radius: 8px;
+  height: 32px;
+  box-shadow: var(--outline);
+  /* The engine's UI layer ignores the pointer, so every clickable part of the HUD opts back in. */
+  pointer-events: auto;
 }
 
 #speed button {
-  min-width: 38px;
-  padding: 5px 8px;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  padding: 0 6px;
   border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
+  background: none;
+  box-shadow:
+    inset 0 4px var(--plastic-light),
+    inset 0 -4px var(--plastic-shade);
+  color: inherit;
   font: inherit;
-  font-weight: 600;
+  font-size: 20px;
   cursor: pointer;
 }
 
 #speed button:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--plastic-light);
 }
 
-#speed button.active {
-  color: #1a160c;
-  background: var(--gold);
+/* Pressed in: the lit edge disappears and the button takes the color of an order. */
+#speed button.active,
+#speed.paused .speed-pause {
+  background: var(--order);
+  box-shadow: inset 0 4px #c9a92e;
 }
 
-#speed.paused button.active:not(:first-child) {
-  color: var(--gold);
-  background: rgba(240, 201, 106, 0.15);
+#speed.paused .active {
+  background: var(--plastic-shade);
+  box-shadow: inset 0 4px #5f6a6c;
 }
 
-#paused-banner {
-  position: absolute;
-  top: 64px;
+#speed .speed-pause {
+  border-right: 2px solid var(--ink);
+}
+
+.speed-pause .icon {
+  width: 18px;
+  height: 18px;
+}
+
+#speed:not(.paused) .icon:last-child,
+#speed.paused .icon:first-child {
+  display: none;
+}
+
+#debug {
+  top: 54px;
+  right: 12px;
+  font-size: 16px;
+  pointer-events: none;
+}
+
+#paused {
+  top: 60px;
   left: 50%;
-  transform: translateX(-50%);
-  padding: 4px 16px;
-  font:
-    700 14px/1.4 system-ui,
-    sans-serif;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--gold);
-  background: var(--panel);
-  border: 1px solid rgba(240, 201, 106, 0.4);
-  border-radius: 6px;
+  translate: -50%;
+  text-align: center;
+  white-space: nowrap;
   visibility: hidden;
+  pointer-events: none;
 }
 
-#paused-banner.visible {
+#paused.visible {
   visibility: visible;
-  animation: pulse 1.6s ease-in-out infinite;
 }
 
-@keyframes pulse {
-  50% {
-    opacity: 0.55;
-  }
+.paused-title {
+  font-size: 56px;
+  color: var(--order);
+  -webkit-text-stroke-width: 8px;
 }
+
+.paused-hint {
+  font-size: 20px;
+}
+
+/* Unit cards */
 
 #unit-cards {
-  position: absolute;
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: auto 12px 12px;
   display: flex;
+  justify-content: center;
   align-items: flex-end;
-  gap: 20px;
-  max-width: calc(100% - 20px);
+  gap: 16px;
+  pointer-events: none;
+}
+
+.tray-caption {
+  height: 26px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Each line of units is its own strip, centered on the one behind it as the army deploys. */
+.tray {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
 }
 
 .card-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 3px;
-  max-width: calc(50vw - 30px);
-  padding: 5px;
-  background: var(--panel);
-  border: 1px solid var(--panel-edge);
-  border-top: 2px solid var(--faction);
-  border-radius: 8px;
 }
 
-.card-row:empty {
+.card-row:not(:has(.unit-card)) {
   display: none;
+}
+
+/* Neighbours share one ink line: each box has its own border, overlapped by the margin. */
+.row-role,
+.unit-card {
+  box-sizing: content-box;
+  margin: -1px;
+  border: 2px solid var(--ink);
+  pointer-events: auto;
+}
+
+.row-role {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  background: var(--shade);
+  color: var(--light);
+}
+
+.row-role .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* The second army's icons sit on its own outer flank. */
+.tray-side:last-child .card-row {
+  flex-direction: row-reverse;
+}
+
+.row-cards {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tray-side:last-child .row-cards {
+  justify-content: flex-end;
 }
 
 .unit-card {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 42px;
-  height: 54px;
-  padding: 9px 2px 0;
-  box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 5px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.25));
+  display: block;
+  width: 44px;
+  height: 50px;
+  padding: 0;
+  background: var(--base);
+  color: #fff;
+  font: inherit;
   cursor: pointer;
-  transition:
-    transform 0.12s ease-out,
-    border-color 0.12s;
 }
 
 .unit-card:hover {
-  border-color: rgba(255, 255, 255, 0.35);
+  background: color-mix(in oklab, var(--base), #fff 18%);
 }
 
-.unit-card.selected {
-  transform: translateY(-3px);
-  border-color: var(--gold);
-  box-shadow:
-    0 0 0 1px var(--gold),
-    0 4px 12px rgba(240, 201, 106, 0.3);
+.card-mark {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 40px;
+  height: 4px;
+  fill: var(--order);
+  shape-rendering: crispEdges;
 }
 
-.card-icon svg {
-  display: block;
-  width: 20px;
+.formation {
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  width: 40px;
   height: 20px;
-  fill: none;
-  stroke: var(--faction);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+}
+
+.pips {
+  fill: var(--light);
+}
+
+.sockets {
+  fill: var(--shade);
+}
+
+.card-count,
+.card-groups {
+  position: absolute;
+  bottom: 5px;
+  font-size: 20px;
+  line-height: 16px;
 }
 
 .card-count {
-  font-size: 12px;
-  font-weight: 700;
+  left: 4px;
 }
 
 .card-groups {
-  position: absolute;
-  top: 2px;
-  right: 3px;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--gold);
-}
-
-.card-state {
-  position: absolute;
-  top: 2px;
-  left: 3px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  font-size: 0;
-}
-
-.unit-card[data-state='Moving'] .card-state {
-  background: #8fd18f;
-}
-
-.unit-card[data-state='Attacking'] .card-state {
-  background: #ff9a4d;
-}
-
-.unit-card[data-state='Melee'] .card-state {
-  background: #ff4d4d;
-  animation: pulse 0.8s ease-in-out infinite;
-}
-
-.unit-card[data-state='Melee'] {
-  background: linear-gradient(180deg, rgba(255, 77, 77, 0.22), rgba(0, 0, 0, 0.25));
+  right: 4px;
+  color: var(--order);
 }
 
 .card-health {
   position: absolute;
-  left: 3px;
-  right: 3px;
-  bottom: 3px;
+  inset: auto 0 0;
   height: 4px;
-  border-radius: 2px;
-  background: rgba(0, 0, 0, 0.6);
-  overflow: hidden;
+  background: var(--shade);
 }
 
 .card-health-fill {
+  display: block;
   height: 100%;
-  background: #7fd36b;
+  background: var(--light);
+}
+
+.unit-card.selected {
+  background: var(--selected);
+  color: var(--ink);
+}
+
+.unit-card.selected .pips,
+.unit-card.selected .card-health-fill {
+  fill: var(--base);
+  background: var(--base);
+}
+
+.unit-card.selected .sockets,
+.unit-card.selected .card-health {
+  fill: #bcc6c8;
+  background: #bcc6c8;
+}
+
+.unit-card.selected .card-mark {
+  fill: var(--ink);
+}
+
+.unit-card.selected .card-groups {
+  color: var(--base);
+}
+
+/* Narrow windows: the balance bar makes room for the speed buttons, and the cards shrink. */
+@media (max-width: 1080px) {
+  #balance {
+    left: 12px;
+    translate: none;
+  }
+
+  .unit-card {
+    width: 28px;
+  }
+
+  .formation,
+  .card-mark {
+    width: 24px;
+  }
+
+  .card-count,
+  .card-groups {
+    font-size: 16px;
+  }
+
+  .card-count {
+    left: 2px;
+  }
+
+  .card-groups {
+    right: 2px;
+  }
+}
+
+@media (max-width: 760px) {
+  .balance-units {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  #speed {
+    top: 56px;
+    left: 12px;
+    right: auto;
+  }
+
+  #debug {
+    top: 98px;
+    right: auto;
+    left: 12px;
+  }
+
+  #paused {
+    top: 130px;
+  }
 }

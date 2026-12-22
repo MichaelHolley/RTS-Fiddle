@@ -245,7 +245,8 @@ export const SELECTION_RING = {
   lift: 0.03,
   segments: 24,
   width: 2,
-  color: 0x5cff7a,
+  /** White like the selected unit cards in the HUD. */
+  color: 0xffffff,
 }
 
 export const KEYS = {
