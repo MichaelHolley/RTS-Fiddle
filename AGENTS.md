@@ -14,8 +14,7 @@ The user has very little game dev experience; assume none. Be proactive:
 
 This is a vibe-coded MVP:
 
-- No tests are required.
-- Validate with `bun run typecheck` (runs `bun check`), `bun run lint` (oxlint) and `bun run build`.
+- Validate with `bun run typecheck` (runs `bun check`), `bun run lint` (oxlint), `bun run test` and `bun run build`.
 - After changing gameplay, input or rendering, also run `bun run sim` (see "Playing the game without a browser") and look at the screenshots it lists.
 - Run `bun run format` (oxfmt) before committing. Style lives in `.oxfmtrc.json`, lint rules in `.oxlintrc.json`.
 - Commit directly to `main`; no feature branches or PRs needed. Use conventional commit messages.
@@ -28,6 +27,15 @@ This is a vibe-coded MVP:
 - To try something specific, write a throwaway `Scenario` in `sim/out/` (ignored by git) and run it by path: `bun run sim sim/out/try.ts`. `Battle` in `sim/battle.ts` has the orders, camera and screenshots. Add it to `sim/scenarios.ts` only if later changes should keep passing it.
 - A check that must hold in every battle goes in `sim/checks.ts`.
 - It has no page, so the HUD and real frame rates still need a browser.
+
+## Tests
+
+`bun run test` covers the simulation in seconds, without a GPU; judge visuals, camera, HUD and balance by playing.
+
+- A test earns its place by catching a bug that would silently corrupt a battle or an order. Extend an existing test before adding one, and aim for a handful per mechanic.
+- Assert rules that hold for any tuning (no soldier lost, same seed same battle), and read values from `src/config.ts`, so a balance change keeps tests green.
+- `src/battle.test.ts` plays seeded battles under the same `sim/checks.ts` rules as `bun run sim`. Pure maths is tested beside its file, like `src/units/formation.test.ts`. Orders given by mouse or keyboard belong in a sim scenario.
+- Keep simulation code free of meshes and materials so it runs there: `src/units/spawn.ts` creates soldiers, `src/units/units.ts` dresses them.
 
 ## Docs
 
