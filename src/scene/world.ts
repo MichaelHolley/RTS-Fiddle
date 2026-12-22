@@ -10,9 +10,7 @@ import {
   Transform,
 } from '@dylanebert/shallot'
 import type { Plugin, Resource, World } from '@dylanebert/shallot'
-import { Orbit, OrbitMode, OrbitPlugin } from '@dylanebert/shallot/extras'
-import { CAMERA, COLOR_GRADING, FactionId, LIGHTING } from '../config'
-import { deployment } from '../units/deployment'
+import { COLOR_GRADING, LIGHTING } from '../config'
 
 export const RtsView: Resource<{ camera: number }> = { create: () => ({ camera: 0 }) }
 
@@ -39,21 +37,12 @@ function createCamera(world: World): void {
   world.add(camera, ScreenSpaceAmbientOcclusion, { radius: LIGHTING.occlusionRadius })
   world.add(camera, ColorGrading, COLOR_GRADING)
   world.add(camera, Transform)
-  const { origin } = deployment(FactionId.Blue)
-  world.add(camera, Orbit, {
-    mode: OrbitMode.Manual,
-    pan: [origin.x, 0, origin.z],
-    yaw: CAMERA.yaw,
-    distance: (CAMERA.minDistance + CAMERA.maxDistance) / 2,
-    minDistance: CAMERA.minDistance,
-    maxDistance: CAMERA.maxDistance,
-  })
   world.resource(RtsView).camera = camera
 }
 
 export const WorldPlugin: Plugin = {
   name: 'RtsWorld',
-  dependencies: [OrbitPlugin, ScreenSpaceAmbientOcclusionPlugin],
+  dependencies: [ScreenSpaceAmbientOcclusionPlugin],
   initialize(world) {
     createLights(world)
     createCamera(world)

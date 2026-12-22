@@ -2,12 +2,12 @@ import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { Transform } from '@dylanebert/shallot'
 import type { World } from '@dylanebert/shallot'
-import { Orbit } from '@dylanebert/shallot/extras'
 import { pointerMove, pressButton, pressKey, releaseButton, releaseKey } from '@dylanebert/shallot/input'
 import { attachTexture, captureTexture, worldToViewport } from '@dylanebert/shallot/rendering'
 import { openGpuApp } from '@dylanebert/shallot/testing/gpu'
 import { RtsPlugin } from '../src/app'
 import { BattleSetup } from '../src/battleSetup'
+import { CameraOrbit } from '../src/camera/rtsCamera'
 import { CAMERA, FactionId, SOLDIER_CENTER_HEIGHT } from '../src/config'
 import { orderAttack } from '../src/input/commands'
 import { SelectionRequest } from '../src/input/selection'
@@ -21,7 +21,7 @@ import { encodePng } from './png'
 const TICKS_PER_SECOND = 60
 const FRAME_SECONDS = 1 / 60
 const VIEW = { width: 1280, height: 720 }
-/** Slow enough that drawing never advances the battle. Not a pause: the engine's camera stops following while paused. */
+/** Slow enough that drawing never advances the battle. Not a pause, so a scenario can press the pause key. */
 const FROZEN_TIME_SCALE = 1e-9
 /** Fewer distinct colors than this in a frame means nothing was drawn. */
 const MIN_FRAME_COLORS = 64
@@ -87,8 +87,6 @@ export class Battle {
     })
     const { world } = app
     world.setTimeScale(FROZEN_TIME_SCALE)
-    // The camera jumps to where it is pointed instead of gliding there.
-    world.storage(Orbit).smoothness.set(world.resource(RtsView).camera, 1)
     return new Battle(world, options, () => app.dispose())
   }
 
@@ -294,10 +292,11 @@ export class Battle {
 
   /** Points the camera at the ground from `distance` metres, at the tilt the game gives that zoom. */
   look({ x, z }: Point, distance: number): void {
-    const orbit = this.world.storage(Orbit)
-    const { camera } = this.world.resource(RtsView)
-    orbit.pan.set(camera, x, terrainHeight(this.world.resource(Terrain), x, z), z)
-    orbit.distance.set(camera, Math.min(Math.max(distance, CAMERA.minDistance), CAMERA.maxDistance))
+    const orbit = this.world.resource(CameraOrbit)
+    orbit.pan = { x, y: terrainHeight(this.world.resource(Terrain), x, z), z }
+    orbit.distance = Math.min(Math.max(distance, CAMERA.minDistance), CAMERA.maxDistance)
+    // Jump there instead of gliding.
+    orbit.shown = null
     // Away from the edges, where the pointer would pan the camera.
     pointerMove(this.world, VIEW.width / 2, VIEW.height / 2)
     this.frame()

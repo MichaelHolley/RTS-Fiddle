@@ -60,11 +60,12 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). W
 
 ## Shallot rules
 
-- Import from `@dylanebert/shallot` and its subpaths: `/extras` (`Orbit`, `LinesPlugin`, `drawLine`), `/rendering` (`viewportToWorld`, `worldToViewport`), `/standard/rendering`.
+- Import from `@dylanebert/shallot` and its subpaths: `/extras` (`LinesPlugin`, `drawLine`), `/rendering` (`viewportToWorld`, `worldToViewport`), `/standard/rendering`.
 - Read `Devices` only in `"setup"` or `"simulation"` systems, never `"fixed"`. Hand input to fixed systems through components.
 - Plugin state goes in `world.resource(...)`, never module globals. Plugins with `"fixed"` systems declare `recovery`.
 - Random rolls in the game come from `world.resource(BattleRandom)` (`src/random.ts`), never `Math.random()`, so a seed replays the same battle.
 - `Transform` is the only source of entity position and heading. Don't spawn per-frame entities for markers: use immediate `drawLine`.
+- Anything that must keep moving while the game is paused, like the camera, runs on `world.time.realDeltaTime`; `deltaTime` is 0 then. Shallot's `Orbit` eases on `deltaTime`, so the camera is our own (`src/camera/rtsCamera.ts`).
 - `StandardMaterial` colors are linear (`src/scene/color.ts`); `Camera.clearColor` and `drawLine` colors are sRGB hex.
 - `worldToViewport`/`viewportToWorld` use CSS pixels, matching pointer offsets.
 - The world is right-handed, Y up. Heading `h` faces `(sin h, cos h)`; formation right is `forward × up`, i.e. `(-cos h, sin h)`.

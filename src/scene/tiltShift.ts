@@ -1,5 +1,4 @@
 import type { Plugin, World } from '@dylanebert/shallot'
-import { Orbit } from '@dylanebert/shallot/extras'
 import { CorePipelinePlugin, EffectPasses, fullscreenVertex, TonemappingSystem } from '@dylanebert/shallot/rendering'
 import type { EffectPass } from '@dylanebert/shallot/rendering'
 import {
@@ -12,8 +11,9 @@ import {
 } from '@dylanebert/shallot/runtime'
 import tgpu from 'typegpu'
 import * as d from 'typegpu/data'
+import { CameraOrbit, RtsCameraPlugin } from '../camera/rtsCamera'
 import { CAMERA, TILT_SHIFT } from '../config'
-import { RtsView, WorldPlugin } from './world'
+import { RtsView } from './world'
 
 const INTERMEDIATE_FORMAT: GPUTextureFormat = 'rgba8unorm'
 
@@ -63,8 +63,8 @@ const TiltShiftState = {
 }
 
 /** Blur strength from 1 at `CAMERA.minDistance` to 0 at `TILT_SHIFT.fadeDistance`. */
-function zoomStrength(world: World, camera: number): number {
-  const distance = world.storage(Orbit).distance.get(camera)
+function zoomStrength(world: World): number {
+  const { distance } = world.resource(CameraOrbit)
   const t = (TILT_SHIFT.fadeDistance - distance) / (TILT_SHIFT.fadeDistance - CAMERA.minDistance)
   return Math.min(Math.max(t, 0), 1)
 }
@@ -77,7 +77,7 @@ function tiltShiftPass(world: World): EffectPass {
     settings[0] = TILT_SHIFT.focusBand / 2
     // A camera drawing to a texture instead of a canvas has no CSS size.
     const devicePixels = view.clientWidth > 0 ? view.width / view.clientWidth : 1
-    settings[1] = TILT_SHIFT.maxBlurPx * devicePixels * zoomStrength(w, camera)
+    settings[1] = TILT_SHIFT.maxBlurPx * devicePixels * zoomStrength(w)
     w.gpu.device.queue.writeBuffer(state.buffer!, 0, settings)
     let group = groups.get(input)
     if (!group) {
@@ -106,7 +106,7 @@ function tiltShiftPass(world: World): EffectPass {
 export const TiltShiftPlugin: Plugin = {
   name: 'RtsTiltShift',
   gpu: {},
-  dependencies: [CorePipelinePlugin, WorldPlugin],
+  dependencies: [CorePipelinePlugin, RtsCameraPlugin],
   async warm(world) {
     const state = world.resource(TiltShiftState)
     const root = world.gpu.root
