@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "sim": "bun --preload ./sim/preload.ts sim/run.ts",
+    "test": "bun test",
     "typecheck": "bun check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
