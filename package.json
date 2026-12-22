@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "sim": "bun --preload ./sim/preload.ts sim/run.ts",
     "typecheck": "bun check",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
@@ -17,7 +18,8 @@
     "@types/bun": "^1.4.5",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "webgpu": "^0.6.2"
   },
   "dependencies": {
     "@dylanebert/shallot": "^0.10.5",

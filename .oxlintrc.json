@@ -19,5 +19,12 @@
     "oxc/no-map-spread": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/no-array-sort": "off"
-  }
+  },
+  "overrides": [
+    {
+      // A battle is played one tick after another.
+      "files": ["sim/**"],
+      "rules": { "no-await-in-loop": "off" }
+    }
+  ]
 }

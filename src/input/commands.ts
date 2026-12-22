@@ -113,13 +113,13 @@ function issueGroupOrders(world: World, plans: readonly UnitPlan[]): void {
 }
 
 /**
- * Total War right-click on an enemy: each selected unit of another faction turns to face the target and attacks it.
- * Selected units of the target's own faction ignore the order. Returns whether any unit was ordered; -1 is no target.
+ * Total War right-click on an enemy: each of `units` of another faction turns to face the target and attacks it.
+ * Units of the target's own faction ignore the order. Returns whether any unit was ordered; -1 is no target.
  */
-function orderAttack(world: World, target: number): boolean {
+export function orderAttack(world: World, units: readonly number[], target: number): boolean {
   if (target === -1) return false
   const { center, faction } = world.storage(Unit)
-  const attackers = selectedUnits(world).filter((unit) => faction.get(unit) !== faction.get(target))
+  const attackers = units.filter((unit) => faction.get(unit) !== faction.get(target))
   if (attackers.length === 0) return false
   const at = { x: center.x.get(target), z: center.z.get(target) }
   for (const [unit, soldiers] of soldiersByUnit(world, attackers)) {
@@ -230,7 +230,7 @@ function updateCommands(world: World): void {
       const { anchor } = state.drag
       if (state.preview) {
         issueGroupOrders(world, state.preview)
-      } else if (!orderAttack(world, pickUnit(world, event.x, event.y))) {
+      } else if (!orderAttack(world, selectedUnits(world), pickUnit(world, event.x, event.y))) {
         issueGroupOrders(world, planMove(anchor, movePoses(world)))
         state.ping = anchor
       }

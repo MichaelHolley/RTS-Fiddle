@@ -16,8 +16,18 @@ This is a vibe-coded MVP:
 
 - No tests are required.
 - Validate with `bun run typecheck` (runs `bun check`), `bun run lint` (oxlint) and `bun run build`.
+- After changing gameplay, input or rendering, also run `bun run sim` (see "Playing the game without a browser") and look at the screenshots it lists.
 - Run `bun run format` (oxfmt) before committing. Style lives in `.oxfmtrc.json`, lint rules in `.oxlintrc.json`.
 - Commit directly to `main`; no feature branches or PRs needed. Use conventional commit messages.
+
+## Playing the game without a browser
+
+`bun run sim` plays scripted battles with the real game code and renderer, checks them for broken states (stuck units, soldiers inside obstacles, invalid positions, blank frames), and prints the outcome, tick times, a fingerprint and screenshot paths. `bun run sim --help` lists scenarios and options.
+
+- The same seed and orders give the same fingerprint. A refactor must not change it; a balance change will.
+- To try something specific, write a throwaway `Scenario` in `sim/out/` (ignored by git) and run it by path: `bun run sim sim/out/try.ts`. `Battle` in `sim/battle.ts` has the orders, camera and screenshots. Add it to `sim/scenarios.ts` only if later changes should keep passing it.
+- A check that must hold in every battle goes in `sim/checks.ts`.
+- It has no page, so the HUD and real frame rates still need a browser.
 
 ## Docs
 
