@@ -17,9 +17,9 @@ import {
   Unit,
 } from './components'
 import { GlowSystem, spawnGlow } from './glow'
+import { LodDebugSystem } from './lodDebug'
 import { loadSoldierModels, SoldierModels } from './model'
 import { MoveSystem, UnitSystem } from './movement'
-import { PaintSystem } from './paint'
 import { SeparationSystem } from './separation'
 import { spawnArmy } from './spawn'
 import { TerrainContactSystem } from './terrainContact'
@@ -53,7 +53,15 @@ export const UnitsPlugin: Plugin = {
   dependencies: [WorldPlugin, CelMaterialPlugin, OutlinePlugin],
   recovery: 'stateless',
   components: [Unit, Selected, AttackOrder, MarchSpeed, Soldier, MoveTarget, SoldierAnimation, SoldierGlow, Combatant],
-  systems: [UnitSystem, MoveSystem, SeparationSystem, TerrainContactSystem, AnimationSystem, GlowSystem, PaintSystem],
+  systems: [
+    UnitSystem,
+    MoveSystem,
+    SeparationSystem,
+    TerrainContactSystem,
+    AnimationSystem,
+    GlowSystem,
+    LodDebugSystem,
+  ],
   async initialize(world) {
     await loadSoldierModels(world)
     for (const faction of Object.values(FactionId)) spawnArmy(world, faction)

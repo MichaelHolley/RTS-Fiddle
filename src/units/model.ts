@@ -2,14 +2,7 @@ import { ImageFilterMode, Materials, Meshes, registerImage, StandardMaterial, Tr
 import type { MeshHandle, Resource, World } from '@dylanebert/shallot'
 import type { Image } from '@dylanebert/shallot/rendering'
 import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
-import {
-  FACTIONS,
-  SOLDIER_FAR_DISTANCE,
-  SOLDIER_FAR_WASH,
-  SOLDIER_LOD_DISTANCE,
-  UNIT_TYPES,
-  UnitTypeId,
-} from '../config'
+import { FACTIONS, SOLDIER_FAR_DISTANCE, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
 import type { UnitType } from '../config'
 import { celMaterial } from '../scene/celMaterial'
 import { linear } from '../scene/color'
@@ -46,8 +39,6 @@ export interface SoldierModel {
   palette: number
   /** Indexed by `FactionId`, each with the team-colored parts in the faction's color. */
   materials: MaterialHandle[]
-  /** The same with the color washed over the whole soldier, for the `far` frames. */
-  farMaterials: MaterialHandle[]
 }
 
 /** Indexed by `UnitTypeId`. */
@@ -94,12 +85,6 @@ function paintTeam(palette: Image, color: number, model: string): Image {
 
   if (!painted) throw new Error(`${model} has no team-colored parts`)
   return rgbaImage(palette.width, palette.height, pixels)
-}
-
-/** Linear RGBA that multiplies white armor most of the way to `color`. */
-function farWash(color: number): [number, number, number, number] {
-  const [r, g, b] = linearRgb(color).map((channel) => 1 - SOLDIER_FAR_WASH * (1 - channel))
-  return [r, g, b, 1]
 }
 
 interface Point3 {
@@ -163,7 +148,6 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
       : undefined,
     palette,
     materials: factions.map((faction) => soldierMaterial(world, faction.palette)),
-    farMaterials: factions.map((faction) => soldierMaterial(world, faction.palette, farWash(faction.color))),
   }
 }
 
