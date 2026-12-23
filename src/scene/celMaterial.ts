@@ -10,8 +10,8 @@ import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
 import tgpu from 'typegpu'
 import * as d from 'typegpu/data'
 import * as std from 'typegpu/std'
-import { CEL_SHADING } from '../config'
-import { MapBiome } from '../terrain/biome'
+import { CEL_SHADING, GLOW } from '../config'
+import { MapPlanet } from '../terrain/planet'
 import { cloudLight, hazed } from './atmosphere'
 import { linearColor } from './color'
 
@@ -32,7 +32,10 @@ export const celBanded = tgpu.fn(
 
 const CelParameters = d.struct({ steps: d.u32, haze: d.vec3f })
 
-/** Standard lighting in flat bands, under drifting cloud shadows and fading into the biome's haze far away. */
+/**
+ * Standard lighting in flat bands, under drifting cloud shadows and fading into the planet's haze far away. Surfaces are
+ * always solid, so a texture's alpha is free to say how much a pixel glows by itself (see `glowAlpha`).
+ */
 export const CelMaterial = extendedMaterial(Materials, {
   name: 'Cel',
   parameters: CelParameters,
@@ -44,13 +47,14 @@ export const CelMaterial = extendedMaterial(Materials, {
 
     const banded = celBanded(color.xyz, input.baseColor.xyz, d.f32(extension.steps))
     const shaded = std.mul(banded, cloudLight(ctx.world))
-    return d.vec4f(hazed(shaded, extension.haze, ctx.world), color.a)
+    const glow = std.mul(input.baseColor.xyz, (1 - input.baseColor.w) * GLOW.brightness)
+    return d.vec4f(hazed(std.add(shaded, glow), extension.haze, ctx.world), 1)
   },
 })
 
 export const CelMaterialPlugin = MaterialPlugin(CelMaterial)
 
 export function celMaterial(world: World, settings: Parameters<typeof StandardMaterial>[0]): MaterialHandle {
-  const haze = d.vec3f(...linearColor(world.resource(MapBiome).haze))
+  const haze = d.vec3f(...linearColor(world.resource(MapPlanet).haze))
   return world.resource(CelMaterial).add({ ...StandardMaterial(settings), steps: CEL_SHADING.steps, haze })
 }

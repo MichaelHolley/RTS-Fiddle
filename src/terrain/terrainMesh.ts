@@ -12,7 +12,7 @@ const HALF_MAP = MAP_SIZE / 2
 /** Metres from the map center to the far end of the land around it. */
 const BACKDROP_HALF = HALF_MAP + BACKDROP.reach
 /** Rings of triangles between the map edge and the horizon, each deeper than the last. */
-const BACKDROP_RINGS = 26
+const BACKDROP_RINGS = 34
 
 type HeightAt = (x: number, z: number) => number
 
@@ -111,8 +111,8 @@ export function backdropGeometry(map: Heightmap): Geometry {
 /** Paints a square of ground reaching `half` metres from the map center. */
 function paintGround(map: Heightmap, size: number, half: number, skip: number, heightAt: HeightAt): Image {
   const texel = (half * 2) / size
-  const paint = groundPainter(map.land.layout)
-  const color = [0, 0, 0]
+  const paint = groundPainter(map.land.layout, texel)
+  const color = [0, 0, 0, 255]
 
   // Clamped, so colors round to the nearest byte instead of truncating.
   const pixels = new Uint8ClampedArray(size * size * 4)
@@ -131,7 +131,7 @@ function paintGround(map: Heightmap, size: number, half: number, skip: number, h
       pixels[i] = color[0]
       pixels[i + 1] = color[1]
       pixels[i + 2] = color[2]
-      pixels[i + 3] = 255
+      pixels[i + 3] = color[3]
     }
   }
 

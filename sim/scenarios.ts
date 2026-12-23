@@ -106,16 +106,17 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
 
   landmarks: {
-    description: 'Two units march through the hamlet, halt among its houses and wade the river, on maps that have them',
+    description:
+      'Two units march through the outpost, halt among its buildings and cross the river, on maps that have them',
     armies: { [Blue]: [Vanguard, Trooper], [Red]: [] },
     async play(battle) {
       const units = battle.units()
       const { sites, river } = battle.world.resource(Layout)
 
-      const hamlet = sites.find(({ type }) => type === SiteId.Hamlet)
-      if (hamlet) {
-        const { x, z, radius } = hamlet
-        await crossing(battle, units, { x: x - radius - 15, z }, { x: x + radius + 15, z }, 'hamlet')
+      const outpost = sites.find(({ type }) => type === SiteId.Outpost)
+      if (outpost) {
+        const { x, z, radius } = outpost
+        await crossing(battle, units, { x: x - radius - 15, z }, { x: x + radius + 15, z }, 'outpost')
         await marchTo(battle, units, { x, z }, 120)
         await battle.run(20)
         await battle.shot('garrison')

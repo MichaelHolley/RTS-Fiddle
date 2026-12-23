@@ -28,7 +28,7 @@ function chanceAt(layout: MapLayout, entry: Scatter, x: number, z: number, radiu
 
 /**
  * Walks a jittered grid over the square `half` metres around the map center and calls `place` wherever the prop grows.
- * Every prop has its own random numbers, so changing one biome entry leaves the others where they were.
+ * Every prop has its own random numbers, so changing one planet entry leaves the others where they were.
  */
 export function scatterProp(
   layout: MapLayout,

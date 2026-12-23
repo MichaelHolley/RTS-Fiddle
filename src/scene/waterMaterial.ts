@@ -11,8 +11,8 @@ import {
 import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
 import * as d from 'typegpu/data'
 import * as std from 'typegpu/std'
-import { CEL_SHADING, RIVER, RIVER_FLOW } from '../config'
-import { MapBiome } from '../terrain/biome'
+import { CEL_SHADING, GLOW, RIVER, RIVER_TYPES } from '../config'
+import { MapPlanet } from '../terrain/planet'
 import { blobs, cloudLight, hazed } from './atmosphere'
 import { celBanded } from './celMaterial'
 import { linearColor } from './color'
@@ -21,25 +21,30 @@ import { linearColor } from './color'
 const PIXEL = 0.4
 /** Metres from the middle of the river where the foam along its banks starts. */
 const RIVER_FOAM_EDGE = RIVER.halfWidth - 0.4
-const WATER_OPACITY = 0.72
-const ICE_OPACITY = 0.9
+/** How far from the middle value of the noise a crust still counts as cracked; smaller is thinner. */
+const CRACK_WIDTH = 0.035
 
 const WaterParameters = d.struct({
   steps: d.u32,
   haze: d.vec3f,
   foam: d.vec3f,
-  /** Metres per second the ripples drift; 0 for ice. */
+  /** Metres per second the surface drifts. */
   flow: d.f32,
+  /** 1 for a crust split by cracks, 0 for open water. */
+  cracked: d.f32,
+  /** Light the foam color gives off. */
+  glow: d.f32,
 })
 
 /**
- * Pixel-art water: flat color with light streaks drifting downstream and a foam line along the banks. The mesh's UVs
+ * Pixel-art rivers: flat color with a foam line along the banks and, on water, light streaks drifting downstream or, on
+ * ice and lava, a net of cracks. The mesh's UVs
  * hold metres from the middle of the river and along it, so ripples follow its bends.
  */
 export const WaterMaterial = extendedMaterial(Materials, {
   name: 'Water',
   parameters: WaterParameters,
-  defaults: { steps: CEL_SHADING.steps, haze: d.vec3f(1), foam: d.vec3f(1), flow: 0 },
+  defaults: { steps: CEL_SHADING.steps, haze: d.vec3f(1), foam: d.vec3f(1), flow: 0, cracked: 0, glow: 0 },
   fragment: (ctx, extension) => {
     'use gpu'
     const input = pbrInputFromStandardMaterial(ctx)
@@ -49,22 +54,30 @@ export const WaterMaterial = extendedMaterial(Materials, {
     const streaks = blobs(d.vec2f(across / 0.9, along / 5)) * 0.6 + blobs(d.vec2f(across / 2.2 + 40, along / 11)) * 0.4
     const bank = std.abs(across) + (blobs(d.vec2f(across, along / 2)) - 0.5) * 1.6
 
-    const foamy = std.max(std.step(0.76, streaks) * 0.4, std.step(RIVER_FOAM_EDGE, bank) * 0.55)
+    // The noise crosses its middle value along closed curves, which two sizes of it join into a net.
+    const wide = std.abs(blobs(d.vec2f(across / 3.4 + 7, along / 3.4)) - 0.5)
+    const narrow = std.abs(blobs(d.vec2f(across / 1.7, along / 2.1 + 90)) - 0.5) + 0.012
+    const cracks = std.step(std.min(wide, narrow), CRACK_WIDTH)
+
+    const surface = std.mix(std.step(0.76, streaks) * 0.4, cracks * 0.9, extension.cracked)
+    const foamy = std.max(surface, std.step(RIVER_FOAM_EDGE, bank) * 0.55)
     input.baseColor = d.vec4f(std.mix(input.baseColor.xyz, extension.foam, foamy), std.max(input.baseColor.a, foamy))
 
     const color = applyPbrLighting(input)
     const banded = celBanded(color.xyz, input.baseColor.xyz, d.f32(extension.steps))
     const shaded = std.mul(banded, cloudLight(ctx.world))
-    return d.vec4f(hazed(shaded, extension.haze, ctx.world), color.a)
+    const lit = std.add(shaded, std.mul(extension.foam, foamy * extension.glow))
+    return d.vec4f(hazed(lit, extension.haze, ctx.world), color.a)
   },
 })
 
 export const WaterMaterialPlugin = MaterialPlugin(WaterMaterial)
 
 export function waterMaterial(world: World): MaterialHandle {
-  const { water, foam, haze, frozen } = world.resource(MapBiome)
+  const { river, haze } = world.resource(MapPlanet)
+  const { flow, opacity, cracked, glow } = RIVER_TYPES[river.type]
   const settings = StandardMaterial({
-    baseColor: [...linearColor(water), frozen ? ICE_OPACITY : WATER_OPACITY],
+    baseColor: [...linearColor(river.color), opacity],
     perceptualRoughness: 0.6,
   })
 
@@ -73,8 +86,10 @@ export function waterMaterial(world: World): MaterialHandle {
       ...settings,
       steps: CEL_SHADING.steps,
       haze: d.vec3f(...linearColor(haze)),
-      foam: d.vec3f(...linearColor(foam)),
-      flow: frozen ? 0 : RIVER_FLOW,
+      foam: d.vec3f(...linearColor(river.foam)),
+      flow,
+      cracked: cracked ? 1 : 0,
+      glow: glow * GLOW.brightness,
     },
     { alphaMode: AlphaMode.Blend },
   )

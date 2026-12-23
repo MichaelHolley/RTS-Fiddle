@@ -2,7 +2,7 @@ import type { World } from '@dylanebert/shallot'
 import { BattleSetup } from '../battleSetup'
 import { blockBrowserShortcuts } from '../input/browserShortcuts'
 import { SelectionDrag } from '../input/selection'
-import { MapBiome } from '../terrain/biome'
+import { MapPlanet } from '../terrain/planet'
 import { SoldierLod } from '../units/lodDebug'
 import { mountBalance } from './balance'
 import { setText } from './dom'
@@ -47,7 +47,7 @@ export function mountUi(container: HTMLElement, world: World): () => void {
     lastDebug = now
 
     const lod = world.resource(SoldierLod)
-    const seed = `${world.resource(MapBiome).name}, map seed ${world.resource(BattleSetup).seed}`
+    const seed = `${world.resource(MapPlanet).name}, map seed ${world.resource(BattleSetup).seed}`
     setText(debug, lod.highlight ? `${seed}, ${lod.lod} LOD soldiers in magenta, ${lod.far} far in cyan` : seed)
   }
 

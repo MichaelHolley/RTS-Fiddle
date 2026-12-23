@@ -12,11 +12,11 @@ import {
   SITE_TYPES,
   SiteId,
 } from '../config'
-import type { Biome } from '../config'
+import type { Planet, PropId } from '../config'
 import { random } from '../random'
 import { deployment } from '../units/deployment'
 import type { Point } from '../units/formation'
-import { MapBiome } from './biome'
+import { MapPlanet } from './planet'
 import { fbm, noise } from './noise'
 
 const HALF_MAP = MAP_SIZE / 2
@@ -32,14 +32,14 @@ const SITE_SPREAD = 170
 const SITE_GAP = 14
 /** Metres between a wide and a narrow stretch of the river. */
 const BANK_WAVELENGTH = 32
-/** Metres between a hamlet's center and the road through it. */
+/** Metres between an outpost's center and the road through it. */
 const STREET_OFFSET = 9
 const FIELD_GAP = 3.5
 
 /** Radians the river strays from running square between the armies, and the road from joining them. */
 const RIVER_TURN = 0.3
 const ROAD_TURN = 0.2
-/** Farthest the road passes from the map center when it has no hamlet to lead to. */
+/** Farthest the road passes from the map center when it has no outpost to lead to. */
 const ROAD_OFFSET = 70
 
 const DEPLOY_ORIGINS = Object.values(FactionId).map((faction) => deployment(faction).origin)
@@ -65,20 +65,20 @@ export interface Site extends Point {
   yaw: number
 }
 
-/** A farm plot with furrows along its local x axis. */
+/** A solar array or crop bed with rows along its local x axis. */
 export interface Field extends Point {
   yaw: number
   halfLength: number
   halfWidth: number
-  /** Which crop grows on it, from 0 to 1. */
-  crop: number
+  /** What stands on it, one of the planet's `fields`. */
+  use: PropId
   site: Site
 }
 
 /** Where everything on the map goes, planned before any ground is shaped. */
 export interface MapLayout {
   seed: number
-  biome: Biome
+  planet: Planet
   river: Course | null
   road: Course
   sites: Site[]
@@ -125,9 +125,9 @@ export function worldToLocal({ x, z }: Point, yaw: number, worldX: number, world
 }
 
 /** How deep in a forest a position is: above 0 inside, rising towards the middle. */
-export function forestDepth({ seed, biome }: MapLayout, x: number, z: number): number {
+export function forestDepth({ seed, planet }: MapLayout, x: number, z: number): number {
   const wooded = fbm(x / FOREST.wavelength, z / FOREST.wavelength, seed + FOREST_SEED_OFFSET, FOREST_OCTAVES)
-  return wooded - biome.forestThreshold
+  return wooded - planet.forestThreshold
 }
 
 /** Metres to the edge of the nearest site, negative inside it. */
@@ -190,8 +190,8 @@ function placeSite(layout: Omit<MapLayout, 'road'>, road: Course | null, type: S
 }
 
 function placeFields(layout: MapLayout, site: Site, rand: () => number): void {
-  const { river, road, sites, fields } = layout
-  // Furrows run square to the road, as strip farms do.
+  const { planet, river, road, sites, fields } = layout
+  // Rows run square to the road, so units can march in from it.
   const yaw = Math.atan2(road.dirX, road.dirZ)
   const wanted = SITE_TYPES[site.type].fields
 
@@ -204,7 +204,7 @@ function placeFields(layout: MapLayout, site: Site, rand: () => number): void {
 
     const halfLength = between(rand, FIELD.length) / 2
     const halfWidth = between(rand, FIELD.width) / 2
-    const crop = rand()
+    const use = planet.fields[Math.floor(rand() * planet.fields.length)]
     const corner = Math.hypot(halfLength, halfWidth)
 
     if (Math.max(Math.abs(x), Math.abs(z)) > HALF_MAP - corner || nearDeployment(x, z, 0)) continue
@@ -222,27 +222,27 @@ function placeFields(layout: MapLayout, site: Site, rand: () => number): void {
     })
     if (overlaps) continue
 
-    fields.push({ x, z, yaw, halfLength, halfWidth, crop, site })
+    fields.push({ x, z, yaw, halfLength, halfWidth, use, site })
     placed++
   }
 }
 
-export function planMap(seed: number, biome: Biome): MapLayout {
+export function planMap(seed: number, planet: Planet): MapLayout {
   const rand = random(seed)
 
   // Rolled even on maps without a river, so changing its chance doesn't move everything else.
-  const hasRiver = rand() < biome.riverChance
+  const hasRiver = rand() < planet.river.chance
   const riverHeading = CAMERA.yaw + Math.PI / 2 + either(rand, RIVER_TURN)
   const river = makeCourse(riverHeading, either(rand, RIVER.maxOffset), RIVER, seed + 101)
 
-  const plan = { seed, biome, river: hasRiver ? river : null, sites: [] as Site[], fields: [] as Field[] }
-  placeSite(plan, null, SiteId.Hamlet, rand)
+  const plan = { seed, planet, river: hasRiver ? river : null, sites: [] as Site[], fields: [] as Field[] }
+  placeSite(plan, null, SiteId.Outpost, rand)
 
   const road = makeCourse(CAMERA.yaw + either(rand, ROAD_TURN), either(rand, ROAD_OFFSET), ROAD, seed + 211)
-  const [hamlet] = plan.sites
-  if (hamlet) road.offset += besideCourse(road, hamlet.x, hamlet.z) + STREET_OFFSET
+  const [outpost] = plan.sites
+  if (outpost) road.offset += besideCourse(road, outpost.x, outpost.z) + STREET_OFFSET
 
-  for (const type of [SiteId.Mill, SiteId.Ruin, SiteId.StoneCircle, SiteId.Camp]) placeSite(plan, road, type, rand)
+  for (const type of Object.values(SiteId)) if (type !== SiteId.Outpost) placeSite(plan, road, type, rand)
 
   const layout: MapLayout = { ...plan, road }
   for (const site of layout.sites) placeFields(layout, site, rand)
@@ -250,5 +250,5 @@ export function planMap(seed: number, biome: Biome): MapLayout {
 }
 
 export const Layout: Resource<MapLayout> = {
-  create: (world) => planMap(world.resource(BattleSetup).seed, world.resource(MapBiome)),
+  create: (world) => planMap(world.resource(BattleSetup).seed, world.resource(MapPlanet)),
 }

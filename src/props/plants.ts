@@ -1,8 +1,8 @@
 import type { PropColor } from '../config'
 import { random } from '../random'
 import type { Geometry } from '../scene/gltf'
-import { column, cone, flatMesh, lumpyBall, moved, turned } from './lowPoly'
-import type { Part } from './lowPoly'
+import { column, cone, dome, flatMesh, lumpyBall, moved, strut, turned } from './lowPoly'
+import type { Part, Vec3 } from './lowPoly'
 
 /** Tree meshes have trunks one unit in radius, the size of their collision circle, and start below ground for slopes. */
 const ROOT_DEPTH = -1
@@ -99,7 +99,7 @@ export function pines(): Geometry[] {
       )
       parts.push(turned(part, 'y', rand() * Math.PI))
 
-      // The tip is a slightly wider cone over the last tier, white with snow in winter.
+      // The tip is a slightly wider cone over the last tier, white with snow on cold planets.
       if (tier < tiers - 1) continue
       const tip = base + (height / tiers) * 1.7
       parts.push(cone(TRUNK_SEGMENTS, [tip - (tip - base) * 0.5, radius * 0.56], tip + 0.3, 'needlesTip'))
@@ -109,17 +109,129 @@ export function pines(): Geometry[] {
   })
 }
 
-/** A tall narrow column of leaves, planted beside farms and rivers. */
-export function poplars(): Geometry[] {
-  return [0, 1].map((i) => {
-    const rand = random(i + 401)
-    const paint = i === 0 ? LUSH : PALE
+/** A giant with a flared, buttressed foot and layered shelves of needles high above the soldiers' heads. */
+export function redwoods(): Geometry[] {
+  return [0, 1, 2].map((i) => {
+    const rand = random(i + 351)
+    const height = 25 + i * 2.5
+    const roots = [0, 1, 2, 3, 4].map((root) => {
+      const angle = root * 1.26 + rand() * 0.4
+      return strut([0, 2.6, 0], [Math.cos(angle) * 1.5, -0.9, Math.sin(angle) * 1.5], [0.5, 0.35], 'bark')
+    })
+
+    const shelves = Array.from({ length: 6 }, (_, shelf) => {
+      const share = shelf / 6
+      const y = 12 + share * (height - 11)
+      const shift = (1 - share) * 1.1
+      const [color, top] =
+        shelf % 2 === 0 ? (['needles', 'needlesLight'] as const) : (['needles', 'needlesTip'] as const)
+      return lumpyBall(
+        rand,
+        [(rand() - 0.5) * 2 * shift, y, (rand() - 0.5) * 2 * shift],
+        4.7 * (1 - share * 0.62),
+        0.42 + share * 0.4,
+        color,
+        top,
+      )
+    })
+
+    const snags = [7, 9.5].map((y, n) => {
+      const angle = rand() * 6 + n * 2
+      return strut([0, y, 0], [Math.cos(angle) * 2.4, y + 0.7, Math.sin(angle) * 2.4], [0.2, 0.08], 'bark')
+    })
+    return flatMesh([column(8, [ROOT_DEPTH, 1.25], [height - 1, 0.45], 'bark'), ...roots, ...snags, ...shelves])
+  })
+}
+
+/** Stands on stilt roots over the swamp, its flat crown hung with moss. */
+export function gnarltrees(): Geometry[] {
+  return [0, 1, 2].map((i) => {
+    const rand = random(i + 421)
+    const roots = Array.from({ length: 6 }, (_, root) => {
+      const angle = root * 1.05 + rand() * 0.5
+      const [x, z] = [Math.cos(angle), Math.sin(angle)]
+      const knee: Vec3 = [x * 1.3, 2.4 + rand(), z * 1.3]
+      return [strut([0, 5, 0], knee, [0.55, 0.4], 'bark'), strut(knee, [x * 2.1, -1.2, z * 2.1], [0.4, 0.22], 'bark')]
+    })
+
+    const bend: Vec3 = [rand() * 2 - 1, 9, rand() * 2 - 1]
+    const crown = Array.from({ length: 4 }, (_, limb) => {
+      const angle = limb * 1.57 + rand()
+      const reach = 3.4 + rand() * 1.6
+      const tip: Vec3 = [bend[0] + Math.cos(angle) * reach, 12 + rand() * 1.8, bend[2] + Math.sin(angle) * reach]
+      const paint = limb % 2 === 0 ? LUSH : PALE
+
+      const drapes = [0, 1, 2].map((drape) => {
+        const [dx, dz] = [Math.cos(angle + drape * 2.1) * 2.2, Math.sin(angle + drape * 2.1) * 2.2]
+        const length = 2.6 + rand() * 2.4
+        return strut(
+          [tip[0] + dx, tip[1] + 0.3, tip[2] + dz],
+          [tip[0] + dx, tip[1] - length, tip[2] + dz],
+          [0.35, 0.03],
+          paint[0],
+          undefined,
+          3,
+        )
+      })
+      return [strut(bend, tip, [0.6, 0.25], 'bark'), lumpyBall(rand, tip, 3.6, 0.42, ...paint), ...drapes]
+    })
+
+    return flatMesh([...roots.flat(), strut([0, 4, 0], bend, [1, 0.7], 'bark', undefined, 6), ...crown.flat()])
+  })
+}
+
+/** Glowing gills light the ground under a cap as wide as a tent. */
+export function mushrooms(): Geometry[] {
+  const fungus = (rand: () => number, x: number, z: number, height: number, size: number): Part[] => {
+    const lean = (rand() - 0.5) * 0.16
+    const parts = [
+      column(7, [ROOT_DEPTH, size * 0.3], [height * 0.45, size * 0.17], 'stem'),
+      column(7, [height * 0.45, size * 0.17], [height, size * 0.22], 'stem'),
+      column(9, [height - size * 0.12, size * 0.55], [height + size * 0.06, size * 0.96], 'spore'),
+      dome(9, [0, height + size * 0.06, 0], [size, size * 0.62], 'cap', 'capLight'),
+      ...[0.4, 2.3, 4.1].map((angle) => {
+        const [sx, sz] = [Math.cos(angle) * size * 0.56, Math.sin(angle) * size * 0.56]
+        return dome(5, [sx, height + size * 0.47, sz], [size * 0.15, size * 0.13], 'stem')
+      }),
+    ]
+    return parts.map((part) => moved(turned(part, 'z', lean), [x, 0, z]))
+  }
+
+  return [0, 1, 2].map((i) => {
+    const rand = random(i + 441)
+    const small = [
+      [1.6, 0.6, 3.4, 1.7],
+      [-1.1, 1.4, 2.2, 1.2],
+    ].slice(0, i === 1 ? 1 : 2)
     return flatMesh([
-      trunk(8, 0.8, 'bark'),
-      lumpyBall(rand, [0, 17, 0], 4.4, 2.7, ...paint),
-      lumpyBall(rand, [0.4, 25, 0.2], 3, 2.6, ...paint),
+      ...fungus(rand, 0, 0, [10, 13, 7.5][i], [4.4, 5, 3.8][i]),
+      ...small.flatMap(([x, z, height, size]) => fungus(rand, x, z, height, size)),
     ])
   })
+}
+
+/** Ribbed columns with raised arms, and a fat barrel in bloom. */
+export function cacti(): Geometry[] {
+  const arm = (angle: number, y: number, reach: number, height: number): Part[] => {
+    const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach]
+    return [
+      strut([0, y, 0], [x, y + 0.4, z], [0.55, 0.6], 'cactus', 'cactusLight', 6),
+      strut([x, y, z], [x, y + height, z], [0.62, 0.45], 'cactus', 'cactusLight', 6),
+    ]
+  }
+  const trunkOf = (height: number): Part[] => [
+    column(7, [ROOT_DEPTH, 0.85], [height, 0.8], 'cactus'),
+    dome(7, [0, height, 0], [0.8, 0.7], 'cactus', 'cactusLight'),
+  ]
+  return [
+    flatMesh([...trunkOf(8.5), ...arm(0.3, 3.4, 1.9, 3.2), ...arm(3.6, 4.6, 1.7, 2.2)]),
+    flatMesh([...trunkOf(6), ...arm(1.4, 2.6, 1.8, 2.4)]),
+    flatMesh([
+      column(8, [ROOT_DEPTH, 1], [1.4, 1.25], 'cactus'),
+      dome(8, [0, 1.4, 0], [1.25, 1], 'cactus', 'cactusLight'),
+      ...[0, 1.6, 3.2, 4.8].map((a) => dome(5, [Math.cos(a) * 0.5, 2.2, Math.sin(a) * 0.5], [0.24, 0.4], 'flowerCool')),
+    ]),
+  ]
 }
 
 /** Bare branches reaching up from a leaning trunk. */
@@ -135,16 +247,6 @@ export function deadTrees(): Geometry[] {
   })
 }
 
-export function stumps(): Geometry[] {
-  return [
-    flatMesh([
-      column(TRUNK_SEGMENTS, [ROOT_DEPTH, 1.25], [1.5, 0.95], 'bark', 'woodLight'),
-      moved(turned(cone(4, [0, 0.4], 1.6, 'bark'), 'z', -1.3), [0.5, 0.2, 0.3]),
-      moved(turned(cone(4, [0, 0.4], 1.6, 'bark'), 'z', 1.35), [-0.5, 0.2, -0.3]),
-    ]),
-  ]
-}
-
 /** A fallen trunk lying along x, as long as its collision shape. */
 export function logs(): Geometry[] {
   const lying = (part: Part): Part => moved(turned(part, 'z', Math.PI / 2), [0, 0.75, 0])
@@ -152,7 +254,7 @@ export function logs(): Geometry[] {
   return [
     flatMesh([
       lying(column(TRUNK_SEGMENTS, [-5.6, 1.05], [5.6, 0.8], 'bark', 'moss')),
-      lying(turned(column(TRUNK_SEGMENTS, [5.55, 0.8], [5.7, 0.7], 'woodLight'), 'z', Math.PI)),
+      lying(turned(column(TRUNK_SEGMENTS, [5.55, 0.8], [5.7, 0.7], 'barkPale'), 'z', Math.PI)),
       branch,
     ]),
   ]
@@ -223,12 +325,61 @@ export function reeds(): Geometry[] {
   })
 }
 
-export function wheat(): Geometry[] {
-  const shape = { count: 11, height: 1, width: 0.13, spread: 0.75, lean: 0.25 }
-  return [0, 1].map((i) => flatMesh(blades(random(i + 1001), shape, 'wheat', 'wheatLight')))
+/** Fronds arching out from the middle and drooping at their tips. */
+export function ferns(): Geometry[] {
+  return [0, 1].map((i) => {
+    const rand = random(i + 921)
+    const fronds = Array.from({ length: 8 }, (_, frond) => {
+      const angle = frond * 0.785 + rand() * 0.5
+      const reach = 0.8 + rand() * 0.35
+      const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach]
+      const color = frond % 2 === 0 ? 'leaves' : 'leavesPale'
+      const crest: Vec3 = [x * 0.6, 0.55 + rand() * 0.2, z * 0.6]
+      return [
+        strut([0, -0.1, 0], crest, [0.05, 0.15], color, 'leavesLight', 3),
+        strut(crest, [x * 1.25, 0.2, z * 1.25], [0.15, 0.02], color, 'leavesLight', 3),
+      ]
+    })
+    return flatMesh(fronds.flat())
+  })
 }
 
-export function cabbages(): Geometry[] {
+/** Bulbs that glow at the end of bent stalks. */
+export function glowPods(): Geometry[] {
+  return [0, 1].map((i) => {
+    const rand = random(i + 941)
+    const stalks = Array.from({ length: 4 }, () => {
+      const [x, z] = [(rand() - 0.5) * 1.1, (rand() - 0.5) * 1.1]
+      const height = 0.45 + rand() * 0.75
+      const tip: Vec3 = [x * 1.4, height, z * 1.4]
+      return [
+        strut([x * 0.6, -0.15, z * 0.6], tip, [0.07, 0.03], 'reed', undefined, 3),
+        lumpyBall(rand, tip, 0.13 + rand() * 0.06, 1.25, 'spore'),
+      ]
+    })
+    return flatMesh([...stalks.flat(), lumpyBall(rand, [0, 0.02, 0], 0.4, 0.45, 'leavesPale', 'leavesPaleLight')])
+  })
+}
+
+/** Tall stems with heavy seed heads. */
+export function grain(): Geometry[] {
+  const shape = { count: 9, height: 1, width: 0.12, spread: 0.7, lean: 0.2 }
+  return [0, 1].map((i) => {
+    const rand = random(i + 1001)
+    const heads = Array.from({ length: 4 }, () =>
+      moved(cone(4, [0, 0.13], 0.45, 'cropLight'), [(rand() - 0.5) * 1.2, 0.75 + rand() * 0.2, (rand() - 0.5) * 1.2]),
+    )
+    return flatMesh([...blades(rand, shape, 'crop', 'cropLight'), ...heads])
+  })
+}
+
+/** A rosette around a ripe pod. */
+export function podplants(): Geometry[] {
   const rand = random(1101)
-  return [flatMesh([lumpyBall(rand, [0, 0.16, 0], 0.36, 0.75, 'cabbage', 'cabbageLight')])]
+  return [
+    flatMesh([
+      lumpyBall(rand, [0, 0.1, 0], 0.42, 0.5, 'crop', 'cropLight'),
+      lumpyBall(rand, [0, 0.36, 0], 0.17, 1.2, 'flowerWarm'),
+    ]),
+  ]
 }

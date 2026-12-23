@@ -92,13 +92,13 @@ function stepAside({ headings, xs, zs }: Grid, obstacles: ObstacleField, leader:
   return true
 }
 
-// Friendly units pass through each other, and a halted unit lets its stragglers through to their places; otherwise
-// soldiers of the same unit, and enemies, keep full body distance.
+// Friendly units pass through each other, and a halted unit lets its stragglers through to their places, also past each
+// other; otherwise soldiers of the same unit, and enemies, keep full body distance.
 function separatePair(grid: Grid, obstacles: ObstacleField, i: number, j: number): void {
   const { units, factions, stragglers, xs, zs } = grid
   const dx = xs[j] - xs[i]
   const dz = zs[j] - zs[i]
-  const passing = factions[i] === factions[j] && (units[i] !== units[j] || stragglers[i] !== stragglers[j])
+  const passing = factions[i] === factions[j] && (units[i] !== units[j] || stragglers[i] + stragglers[j] > 0)
   const minDistance = passing ? PASS_SEPARATION : MIN_SEPARATION
   const distance = Math.hypot(dx, dz)
   if (distance >= minDistance) return

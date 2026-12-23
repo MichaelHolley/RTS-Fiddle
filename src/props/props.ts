@@ -10,16 +10,16 @@ import {
 import type { Plugin, World } from '@dylanebert/shallot'
 import { PROP_TYPES, PropId } from '../config'
 import { celMaterial, CelMaterialPlugin } from '../scene/celMaterial'
-import { MapBiome } from '../terrain/biome'
+import { MapPlanet } from '../terrain/planet'
 import { placeGroundCover } from '../terrain/groundCover'
 import type { Decoration } from '../terrain/groundCover'
 import { groundHeight, Terrain } from '../terrain/heightmap'
 import type { Heightmap } from '../terrain/heightmap'
 import { Layout } from '../terrain/layout'
 import { Obstacles } from '../terrain/obstacles'
-import { sails } from './buildings'
+import { radarDish } from './buildings'
 import { paletteImage, PROP_MESHES } from './propMeshes'
-import { spawnSails, WindmillSystem } from './windmill'
+import { RadarSystem, spawnDish } from './radar'
 
 const NEAREST = ImageFilterMode.Nearest
 
@@ -38,7 +38,7 @@ function spawnProps(world: World): void {
   const map = world.resource(Terrain)
   const obstacles = world.resource(Obstacles)
 
-  const palette = registerImage(world, () => paletteImage(world.resource(MapBiome)), {
+  const palette = registerImage(world, () => paletteImage(world.resource(MapPlanet)), {
     sampler: { magFilter: NEAREST, minFilter: NEAREST, mipmapFilter: NEAREST },
   })
   const material = celMaterial(world, { baseColorTexture: palette, perceptualRoughness: 0.85 })
@@ -56,7 +56,7 @@ function spawnProps(world: World): void {
     return meshes
   }
 
-  let sailMesh = -1
+  let dishMesh = -1
   const spawn = ({ type, x, z, yaw, scale }: Decoration, i: number): void => {
     const { solid, shadowless } = PROP_TYPES[type]
     const y = groundUnder(map, x, z, (solid?.radius ?? 0) * scale)
@@ -72,9 +72,9 @@ function spawnProps(world: World): void {
     world.add(prop, MeshMaterial, material)
     if (shadowless) world.add(prop, NotShadowCaster)
 
-    if (type !== PropId.Windmill) return
-    if (sailMesh === -1) sailMesh = registry.add({ name: 'Windmill sails', ...sails() })
-    spawnSails(world, { x, y, z, yaw, scale }, sailMesh, material)
+    if (type !== PropId.Radar) return
+    if (dishMesh === -1) dishMesh = registry.add({ name: 'Radar dish', ...radarDish() })
+    spawnDish(world, { x, y, z, yaw, scale }, dishMesh, material)
   }
 
   obstacles.list.forEach(spawn)
@@ -85,6 +85,6 @@ function spawnProps(world: World): void {
 export const PropsPlugin: Plugin = {
   name: 'RtsProps',
   dependencies: [CelMaterialPlugin],
-  systems: [WindmillSystem],
+  systems: [RadarSystem],
   initialize: spawnProps,
 }

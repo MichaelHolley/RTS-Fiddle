@@ -1,204 +1,255 @@
 import type { PropColor } from '../config'
-import { random } from '../random'
 import type { Geometry } from '../scene/gltf'
-import { box, column, cone, flatMesh, gable, lumpyBall, moved, turned } from './lowPoly'
-import type { Part } from './lowPoly'
+import { block, box, column, cone, dome, flatMesh, moved, strut, turned, vault } from './lowPoly'
+import type { Part, Vec3 } from './lowPoly'
 
-/** Metres a building's stone footing reaches into the ground, so no corner hangs in the air. */
+/** Metres a building's foundation reaches into the ground, so no corner hangs in the air. */
 const FOOTING = 1.2
-const HALF_TURN = Math.PI
+const QUARTER_TURN = Math.PI / 2
 
-/** Metres above the ground and in front of the tower where a windmill's sails turn. */
-export const SAIL_HUB = { height: 8.6, front: 2.75 }
+/** Metres above the ground where a radar tower's dish turns. */
+export const DISH_HEIGHT = 9.6
 
-interface House {
-  width: number
-  depth: number
-  wall: number
-  roof: number
-  roofColor: PropColor
-  roofTop: PropColor
-}
-
-/** Plastered walls in a timber frame under a deep gable roof; the door is on the +z side. */
-function house({ width, depth, wall, roof, roofColor, roofTop }: House): Part[] {
-  const front = depth / 2
-  const posts = [-1, -0.36, 0.36, 1].flatMap((at) =>
-    [-1, 1].map((side) => box([at * (width / 2 - 0.1), 0.4, side * front], [0.24, wall - 0.4, 0.14], 'woodDark')),
-  )
-  const beams = [-1, 1].map((side) => box([0, wall * 0.62, side * front], [width, 0.2, 0.12], 'woodDark'))
-  const windows = [-1, 1].flatMap((side) => [
-    box([side * width * 0.33, 1.2, front], [0.7, 0.75, 0.16], 'shadow'),
-    box([side * width * 0.33, 1.2, -front], [0.7, 0.75, 0.16], 'shadow'),
-  ])
-
-  return [
-    box([0, -FOOTING, 0], [width + 0.2, FOOTING + 0.45, depth + 0.2], 'rock', 'rockLight'),
-    box([0, 0.4, 0], [width, wall - 0.4, depth], 'plaster'),
-    gable([0, wall, 0], [width, roof * 0.86, depth], 'plaster'),
-    ...posts,
-    ...beams,
-    ...windows,
-    box([0, 0.3, front], [1.1, 2, 0.2], 'wood'),
-    ...roofing(width, depth, wall, roof, roofColor, roofTop),
-  ]
-}
-
-/** Two sloping slabs that overhang the walls. */
-function roofing(width: number, depth: number, wall: number, height: number, color: PropColor, top: PropColor): Part[] {
-  const pitch = Math.atan2(height, depth / 2)
-  const slope = Math.hypot(height, depth / 2) + 0.75
-  return [-1, 1].map((side) => {
-    const slab = box([0, 0, (side * slope) / 2], [width + 0.9, 0.34, slope], color, top)
-    return moved(turned(slab, 'x', side * pitch), [0, wall + height, 0])
+const around = (count: number, radius: number, start = 0): [number, number][] =>
+  Array.from({ length: count }, (_, i) => {
+    const angle = start + (i / count) * Math.PI * 2
+    return [Math.cos(angle) * radius, Math.sin(angle) * radius]
   })
-}
 
-const chimney = (x: number, top: number): Part => box([x, 1, -0.9], [0.75, top - 1, 0.75], 'rock', 'shadow')
-
-export function cottages(): Geometry[] {
-  const thatched = { roofColor: 'thatch', roofTop: 'thatchLight' } as const
-  const tiled = { roofColor: 'slate', roofTop: 'slateLight' } as const
+/** A sliding door in a thick frame, with a lamp over it. Its outer side faces +z. */
+function door([x, y, z]: Vec3, width: number, height: number): Part[] {
   return [
-    flatMesh([...house({ width: 7, depth: 4.8, wall: 2.7, roof: 2.9, ...thatched }), chimney(2.2, 6)]),
-    flatMesh([...house({ width: 6.4, depth: 4.8, wall: 3.1, roof: 2.6, ...tiled }), chimney(-1.9, 6.2)]),
-    flatMesh([...house({ width: 7.2, depth: 5, wall: 2.6, roof: 3.2, ...thatched }), chimney(-2.4, 6.3)]),
+    block([x, y, z], height + 0.35, [width + 0.7, 0.5], [width + 0.3, 0.5], 'hullDark', 'metalLight'),
+    box([x, y, z + 0.22], [width, height, 0.12], 'metal'),
+    box([x, y, z + 0.27], [0.08, height, 0.08], 'shadow'),
+    box([x, y + height + 0.06, z + 0.24], [width * 0.7, 0.14, 0.1], 'lamp'),
   ]
 }
 
-/** A long timber barn with a hay loft, open doors and a steep roof. */
-export function barns(): Geometry[] {
-  const [width, depth, wall, roof] = [11, 5.8, 3.4, 3.4]
-  const planks = Array.from({ length: 9 }, (_, i) => (i - 4) * 1.32).flatMap((x) =>
-    [-1, 1].map((side) => box([x, 0.3, (side * depth) / 2], [0.16, wall - 0.3, 0.12], 'woodDark')),
+function antenna([x, y, z]: Vec3, height: number): Part[] {
+  return [
+    column(4, [0, 0.06], [height, 0.03], 'hullDark'),
+    box([0, height * 0.7, 0], [0.7, 0.05, 0.05], 'hullDark'),
+    moved(column(4, [0, 0.09], [0.16, 0.09], 'warning'), [0, height, 0]),
+  ].map((part) => moved(part, [x, y, z]))
+}
+
+/** Twin domes: living quarters and a workshop joined by a low passage. */
+function domeHabitat(): Part[] {
+  const windows = [0.55, 1.1, 2.05, 2.6].map((angle) => {
+    const slit = box([0, 1.25, 2.72], [0.75, 0.42, 0.14], 'lamp')
+    return moved(turned(slit, 'y', angle - QUARTER_TURN), [-1.1, 0, 0])
+  })
+  return [
+    moved(column(10, [-FOOTING, 3.15], [0.35, 3.05], 'hullDark', 'metalLight'), [-1.1, 0, 0]),
+    moved(column(10, [0.35, 2.85], [1.1, 2.8], 'hull'), [-1.1, 0, 0]),
+    moved(column(10, [1.1, 2.86], [1.75, 2.72], 'hullDark'), [-1.1, 0, 0]),
+    dome(10, [-1.1, 1.75, 0], [2.7, 2], 'hull', 'hullLight'),
+    moved(column(8, [-FOOTING, 1.9], [0.9, 1.8], 'hull'), [2.6, 0, 0]),
+    dome(8, [2.6, 0.9, 0], [1.8, 1.3], 'trim', 'trimLight'),
+    ...windows,
+    ...door([-1.1, 0.2, 2.75], 1.1, 1.9),
+    moved(column(6, [3.6, 0.55], [4.1, 0.45], 'metal', 'metalLight'), [-1.1, 0, 0]),
+    ...antenna([2.6, 2.1, 0], 2.6),
+  ]
+}
+
+/** A prefabricated tube dropped from orbit and levelled on its feet. */
+function tubeHabitat(): Part[] {
+  const ribs = [-3.3, -1.1, 1.1, 3.3].map((x) => vault([x, 0.3, 0], [0.3, 3.25, 5.1], 'hullDark', 'metalLight'))
+  const windows = [-2.2, 2.2].map((x) => turned(box([x, 0, 2.42], [1.2, 0.5, 0.12], 'lamp'), 'x', -0.28))
+  return [
+    box([0, -FOOTING, 0], [7.4, FOOTING + 0.4, 5], 'hullDark', 'metalLight'),
+    vault([0, 0.3, 0], [7.4, 3.05, 4.8], 'hull', 'hullLight'),
+    ...ribs,
+    ...windows.map((part) => moved(part, [0, 1.2, 0.06])),
+    ...door([0, 0.3, 2.25], 1.2, 1.9),
+    box([-2.2, 3, 0], [1.4, 0.75, 1.3], 'metal', 'metalLight'),
+    box([2.2, 3.25, 0], [1.3, 0.1, 1.6], 'solar', 'solarLight'),
+    ...antenna([-3.3, 3.2, 0], 1.9),
+  ]
+}
+
+/** A squat command post with sloping armoured walls and a lit observation deck. */
+function bunkerHabitat(): Part[] {
+  return [
+    box([0, -FOOTING, 0], [7, FOOTING + 0.3, 5.2], 'hullDark', 'metalLight'),
+    block([0, 0.3, 0], 2.5, [6.8, 5], [5.8, 4], 'hull', 'hullLight'),
+    block([0, 1.75, 0], 0.32, [6.5, 4.7], [6.4, 4.6], 'trim'),
+    block([0.7, 2.8, 0], 0.95, [3.6, 2.8], [3.2, 2.4], 'hullDark', 'hullLight'),
+    block([0.7, 3.05, 0], 0.42, [3.66, 2.86], [3.52, 2.72], 'lamp'),
+    box([-2, 2.8, 0.7], [1, 0.6, 1], 'metal', 'metalLight'),
+    box([-2, 2.8, -0.9], [1.1, 0.35, 1.2], 'metal', 'shadow'),
+    ...door([-1, 0.3, 2.35], 1.2, 1.9),
+    ...antenna([1.6, 3.7, -0.6], 2.3),
+  ]
+}
+
+export function habitats(): Geometry[] {
+  return [flatMesh(domeHabitat()), flatMesh(tubeHabitat()), flatMesh(bunkerHabitat())]
+}
+
+/** A vaulted hangar along x, one blast door half open on the lit bay inside. */
+export function hangars(): Geometry[] {
+  const [length, height, depth] = [11.6, 5, 6.4]
+  const ribs = [-5.6, -2.8, 0, 2.8, 5.6].map((x) =>
+    vault([x, 0.2, 0], [0.45, height + 0.25, depth + 0.5], 'hullDark', 'metalLight'),
+  )
+  const mouth = [
+    box([5.85, 0.25, 0], [0.12, 3, 3.6], 'shadow'),
+    box([5.93, 0.25, -1.25], [0.12, 3, 1.5], 'trim'),
+    box([5.93, 0.25, 1.65], [0.12, 3, 0.5], 'trim'),
+    box([5.93, 3.35, 0], [0.12, 0.22, 3.4], 'lamp'),
+    box([5.9, 0.7, 0.45], [0.08, 0.14, 1.4], 'power'),
+  ]
+  return [
+    flatMesh([
+      box([0, -FOOTING, 0], [length + 0.4, FOOTING + 0.3, depth + 0.4], 'hullDark', 'metalLight'),
+      vault([0, 0.2, 0], [length, height, depth], 'hull', 'hullLight'),
+      ...ribs,
+      ...mouth,
+      box([-5.85, 0.25, 0], [0.12, 2.6, 3], 'metal'),
+      ...door([-1.4, 0.2, depth / 2 - 0.05], 1.3, 2),
+      box([1.4, height - 0.1, 0], [1.6, 0.7, 1.6], 'metal', 'metalLight'),
+      box([-1.4, height, 0], [1.2, 0.5, 1.2], 'metal', 'shadow'),
+    ]),
+  ]
+}
+
+/** A braced mast on an armoured base; the dish on top is a mesh of its own because it turns. */
+export function radars(): Geometry[] {
+  const braces = around(4, 1.9, Math.PI / 4).flatMap(([x, z]) => [
+    strut([x, 1.8, z], [x * 0.3, 6.6, z * 0.3], [0.13, 0.1], 'metal', 'metalLight'),
+  ])
+  return [
+    flatMesh([
+      column(8, [-FOOTING, 2.75], [0.4, 2.7], 'hullDark', 'metalLight'),
+      column(8, [0.4, 2.5], [2.3, 2], 'hull', 'hullLight'),
+      column(8, [1.3, 2.32], [1.62, 2.24], 'trim'),
+      column(6, [2.3, 0.75], [8.4, 0.45], 'hull'),
+      column(8, [7.2, 0.9], [7.4, 1.35], 'hullDark', 'metalLight'),
+      column(8, [7.4, 1.35], [7.55, 1.35], 'lamp', 'metalLight'),
+      column(6, [8.4, 0.62], [DISH_HEIGHT - 0.4, 0.5], 'hullDark', 'metalLight'),
+      ...braces,
+      ...door([0, 0.3, 2.2], 1.1, 1.8),
+    ]),
+  ]
+}
+
+/** The turning head of a radar tower, around the origin and looking up along +z. */
+export function radarDish(): Geometry {
+  const TILT = 1.1
+  const aimed = (part: Part): Part => moved(turned(part, 'x', TILT), [0, 0.75, 0.2])
+  const bowl = [
+    // Built looking straight up: a shallow cone, a lighter rim and a dark hollow, then the receiver on its struts.
+    turned(cone(10, [-0.85, 2.5], 0.1, 'hull', 'hullLight'), 'x', Math.PI),
+    column(10, [0.85, 2.5], [0.95, 2.45], 'hullLight', 'hullLight'),
+    column(10, [0.95, 1.9], [0.97, 1.9], 'metal', 'metal'),
+    ...around(3, 1.7).map(([x, z]) => strut([x, 0.9, z], [0, 2.4, 0], [0.06, 0.05], 'hullDark')),
+    moved(column(6, [0, 0.2], [0.4, 0.2], 'power', 'power'), [0, 2.3, 0]),
+  ]
+  return flatMesh([
+    column(8, [-0.4, 0.62], [0.05, 0.62], 'trim', 'trimLight'),
+    box([0, 0, -0.1], [0.5, 1, 0.7], 'hullDark', 'metalLight'),
+    ...bowl.map(aimed),
+  ])
+}
+
+/** A humming reactor: a glowing core held between two heavy plates. */
+export function generators(): Geometry[] {
+  const pillars = around(4, 1.2, Math.PI / 4).map(([x, z]) => box([x, 0.5, z], [0.34, 1.7, 0.34], 'hullDark'))
+  const pipes = [-1, 1].map((side) =>
+    strut([side * 1.4, 0.35, 0.5], [side * 0.7, 2.6, 0.3], [0.13, 0.13], 'metal', 'metalLight', 5),
   )
   return [
     flatMesh([
-      box([0, -FOOTING, 0], [width + 0.2, FOOTING + 0.4, depth + 0.2], 'rock', 'rockLight'),
-      box([0, 0.3, 0], [width, wall - 0.3, depth], 'wood'),
-      gable([0, wall, 0], [width, roof * 0.88, depth], 'wood'),
-      ...planks,
-      box([0, 0.2, depth / 2], [2.7, 2.8, 0.22], 'shadow'),
-      box([-2.1, 0.2, depth / 2 + 0.12], [1.35, 2.8, 0.14], 'woodLight'),
-      box([2.1, 0.2, depth / 2 + 0.12], [1.35, 2.8, 0.14], 'woodLight'),
-      lumpyBall(random(11), [0, 0.6, depth / 2], 0.9, 0.9, 'hay', 'hayLight'),
-      ...roofing(width, depth, wall, roof, 'slate', 'slateLight'),
+      column(8, [-FOOTING, 1.75], [0.5, 1.65], 'hullDark', 'metalLight'),
+      column(8, [0.5, 0.72], [2.2, 0.72], 'power'),
+      ...[0.9, 1.35, 1.8].map((y) => column(8, [y, 0.84], [y + 0.12, 0.84], 'metal', 'metalLight')),
+      ...pillars,
+      ...pipes,
+      column(8, [2.2, 1.65], [2.75, 1.35], 'hull', 'hullLight'),
+      column(6, [2.75, 0.5], [3.2, 0.4], 'trim', 'trimLight'),
     ]),
   ]
 }
 
-/** A stone tower mill; its sails are a mesh of their own because they turn. */
-export function windmills(): Geometry[] {
-  const { height, front } = SAIL_HUB
-  const axle = moved(turned(column(6, [0, 0.28], [2, 0.28], 'woodDark'), 'x', HALF_TURN / 2), [0, height, front - 1.6])
-  return [
-    flatMesh([
-      column(9, [-FOOTING, 3.3], [1, 3.05], 'rock', 'rockLight'),
-      column(9, [1, 2.95], [8, 2.1], 'plaster'),
-      column(9, [7.7, 2.4], [8.1, 2.45], 'woodDark'),
-      cone(9, [8.05, 2.6], 11.2, 'slate', 'slateLight'),
-      box([0, 0, 2.9], [1.2, 2.2, 0.5], 'wood'),
-      box([0, 5, 2.35], [0.7, 0.9, 0.3], 'shadow'),
-      box([2.5, 3.2, 0], [0.4, 0.9, 0.7], 'shadow'),
-      axle,
-    ]),
-  ]
-}
-
-/** Four canvas sails around the origin, facing +z. */
-export function sails(): Geometry {
-  const blade = [
-    box([0, 0, 0], [0.18, 6.2, 0.16], 'woodDark'),
-    box([0.55, 1.4, 0.02], [1.05, 4.6, 0.07], 'canvasLight'),
-    ...[1.4, 2.9, 4.4, 5.9].map((y) => box([0.5, y, 0.05], [1.15, 0.1, 0.08], 'wood')),
-  ]
-  const hub = turned(column(6, [-0.2, 0.42], [0.35, 0.3], 'woodDark'), 'x', HALF_TURN / 2)
-  const blades = [0, 1, 2, 3].flatMap((quarter) => blade.map((part) => turned(part, 'z', (quarter * HALF_TURN) / 2)))
-  return flatMesh([hub, ...blades])
-}
-
-export function wells(): Geometry[] {
-  return [
-    flatMesh([
-      column(8, [-FOOTING, 1.1], [0.95, 1.05], 'rock', 'rockLight'),
-      moved(column(8, [0, 0.72], [0.04, 0.72], 'shadow'), [0, 0.95, 0]),
-      box([-0.95, 0.6, 0], [0.16, 1.9, 0.16], 'woodDark'),
-      box([0.95, 0.6, 0], [0.16, 1.9, 0.16], 'woodDark'),
-      box([0, 2, 0], [2, 0.14, 0.14], 'wood'),
-      gable([0, 2.4, 0], [2.7, 0.9, 1.9], 'thatch', 'thatchLight'),
-    ]),
-  ]
-}
-
-/** Domed stacks one unit in collision radius. */
-export function haystacks(): Geometry[] {
+/** Draws water from the air with stacks of cooling fins on a tall mast. */
+export function condensers(): Geometry[] {
   return [0, 1].map((i) => {
-    const rand = random(i + 21)
+    const fins = [1.5, 1.85, 2.2, 3.2, 3.5].map((y) =>
+      column(6, [y, 0.55], [y + 0.14, 0.5], i === 0 ? 'metal' : 'trim', 'metalLight'),
+    )
+    const arms = around(3, 0.75, i).map(([x, z]) => box([x * 0.6, 2.7, z * 0.6], [0.16, 0.9, 0.16], 'hullDark'))
     return flatMesh([
-      column(8, [-0.4, 0.95], [0.7, 1], 'hay'),
-      lumpyBall(rand, [0, 0.7, 0], 1.08, 0.95, 'hay', 'hayLight'),
-      column(4, [1.3, 0.05], [2, 0.04], 'woodDark'),
+      column(6, [-FOOTING, 0.8], [0.4, 0.72], 'hullDark', 'metalLight'),
+      column(6, [0.4, 0.45], [1.3, 0.3], 'hull', 'hullLight'),
+      column(6, [1.3, 0.24], [4.4, 0.18], 'hull'),
+      ...fins,
+      ...arms,
+      box([0, 0.75, 0.4], [0.3, 0.24, 0.12], 'power'),
+      column(6, [4.4, 0.34], [4.8, 0.22], 'hull', 'hullLight'),
+      ...antenna([0, 4.8, 0], 0.9),
     ])
   })
 }
 
-function wheel(x: number, z: number, radius: number): Part[] {
-  const upright = (part: Part): Part => moved(turned(part, 'x', HALF_TURN / 2), [x, radius, z])
+/** Tanks one unit in collision radius: an upright capsule, and a ball on a cradle. */
+export function fuelTanks(): Geometry[] {
+  const ladder = box([0, 0.2, 0.97], [0.3, 1.6, 0.08], 'hullDark')
   return [
-    upright(column(9, [-0.07, radius], [0.07, radius], 'woodDark', 'woodDark')),
-    upright(column(6, [-0.13, 0.18], [0.13, 0.18], 'woodLight', 'woodLight')),
+    flatMesh([
+      column(9, [-0.6, 1], [0.2, 0.98], 'hullDark'),
+      column(9, [0.2, 0.92], [1.8, 0.92], 'hull'),
+      column(9, [1.05, 0.95], [1.35, 0.95], 'trim'),
+      dome(9, [0, 1.8, 0], [0.92, 0.5], 'hull', 'hullLight'),
+      moved(column(5, [0, 0.16], [0.22, 0.16], 'metal', 'metalLight'), [0, 2.28, 0]),
+      ladder,
+    ]),
+    flatMesh([
+      column(8, [-0.6, 0.95], [0.25, 0.8], 'hullDark', 'metalLight'),
+      turned(moved(dome(9, [0, 0, 0], [0.95, 0.9], 'trim'), [0, -1.15, 0]), 'x', Math.PI),
+      dome(9, [0, 1.15, 0], [0.95, 0.9], 'hull', 'hullLight'),
+      column(9, [1.08, 1], [1.24, 1], 'metal', 'metalLight'),
+      box([0.5, 0.25, 0.6], [0.2, 0.3, 0.2], 'warning'),
+    ]),
   ]
 }
 
-/** A farm cart tipped onto its shafts, half full of hay. */
-export function carts(): Geometry[] {
-  const bed = [
-    box([0, 0.75, 0], [2.3, 0.14, 1.25], 'wood', 'woodLight'),
-    box([0, 0.85, 0.6], [2.3, 0.45, 0.09], 'wood', 'woodLight'),
-    box([0, 0.85, -0.6], [2.3, 0.45, 0.09], 'wood', 'woodLight'),
-    box([-1.12, 0.85, 0], [0.09, 0.45, 1.2], 'wood', 'woodLight'),
+/** A tilted table of cells, lower at the front; rows of them make a solar array. */
+export function solarPanels(): Geometry[] {
+  const tilt = 0.5
+  const panel = (part: Part): Part => moved(turned(part, 'x', tilt), [0, 1.35, 0])
+  const seams = [-1.7, 0, 1.7].map((x) => box([x, 0.09, 0], [0.07, 0.03, 2.3], 'metalLight', 'metalLight'))
+  return [
+    flatMesh([
+      ...[-1.6, 1.6].map((x) => moved(column(5, [-FOOTING, 0.14], [1.35, 0.1], 'hullDark'), [x, 0, 0])),
+      box([0, -0.2, 0], [0.7, 0.75, 0.7], 'hullDark', 'metalLight'),
+      panel(box([0, -0.07, 0], [5.2, 0.12, 2.5], 'metal', 'metalLight')),
+      panel(box([0, 0.04, 0], [5, 0.05, 2.3], 'solar', 'solarLight')),
+      ...seams.map(panel),
+    ]),
   ]
-  const shafts = [-0.42, 0.42].map((z) =>
-    moved(turned(box([0.8, 0, z], [1.7, 0.1, 0.1], 'woodDark'), 'z', -0.4), [1, 0.8, 0]),
-  )
-  const load = lumpyBall(random(31), [-0.15, 1, 0], 0.75, 0.6, 'hay', 'hayLight')
-  return [flatMesh([...bed, ...shafts, ...wheel(-0.1, 0.78, 0.62), ...wheel(-0.1, -0.78, 0.62), load])]
 }
 
-export function fences(): Geometry[] {
-  const posts = [-2.4, -0.8, 0.8, 2.4].map((x, i) =>
-    box([x, -FOOTING, 0], [0.2, FOOTING + 1.15 + (i % 2) * 0.12, 0.2], 'wood', 'woodLight'),
-  )
-  const rails = [0.4, 0.85].map((y, i) =>
-    turned(box([0, y, 0.12], [5.3, 0.13, 0.08], 'wood', 'woodLight'), 'z', i === 0 ? 0.015 : -0.02),
-  )
-  return [flatMesh([...posts, ...rails])]
+/** Two emitter posts with beams between them. */
+export function laserFences(): Geometry[] {
+  const posts = [-2.45, 2.45].flatMap((x) => [
+    block([x, -FOOTING, 0], FOOTING + 1.55, [0.36, 0.36], [0.24, 0.24], 'hullDark', 'metalLight'),
+    box([x, 1.55, 0], [0.18, 0.16, 0.18], 'warning'),
+  ])
+  const beams = [0.4, 0.8, 1.2].map((y) => box([0, y, 0], [4.7, 0.055, 0.055], 'warning'))
+  return [flatMesh([...posts, ...beams])]
 }
 
-/** Ridge tents, open towards +z. */
-export function tents(): Geometry[] {
-  return [0, 1].map((i) => {
-    const color = i === 0 ? 'canvas' : 'hay'
-    const top = i === 0 ? 'canvasLight' : 'hayLight'
-    // Built with the ridge along x, then turned so the open end faces the front.
-    const canvas = [
-      gable([0, -0.1, 0], [3.7, 2.5, 3], color, top),
-      gable([1.83, -0.1, 0], [0.12, 1.9, 1.5], 'shadow'),
-      box([1.9, 0, 0], [0.12, 2.8, 0.12], 'woodDark'),
-      box([-1.9, 0, 0], [0.12, 2.8, 0.12], 'woodDark'),
-    ]
-    return flatMesh(canvas.map((part) => turned(part, 'y', -HALF_TURN / 2)))
-  })
-}
-
-export function campfires(): Geometry[] {
-  const rand = random(91)
-  const stones = Array.from({ length: 8 }, (_, i) => {
-    const angle = (i / 8) * Math.PI * 2
-    return lumpyBall(rand, [Math.cos(angle) * 0.8, 0.05, Math.sin(angle) * 0.8], 0.24, 0.8, 'rock', 'rockLight')
-  })
-  const logs = [0, 1, 2, 3].map((i) =>
-    turned(moved(turned(column(5, [0, 0.1], [1.1, 0.08], 'woodDark'), 'z', 0.7), [0.4, 0, 0]), 'y', i * 1.57),
-  )
-  return [flatMesh([...stones, ...logs, cone(5, [0.05, 0.32], 1.05, 'ember', 'ember')])]
+/** A light post for roads and landing pads. */
+export function beacons(): Geometry[] {
+  const lit = (color: PropColor): Geometry =>
+    flatMesh([
+      column(6, [-FOOTING, 0.34], [0.35, 0.28], 'hullDark', 'metalLight'),
+      column(5, [0.35, 0.11], [2.3, 0.08], 'metal'),
+      column(6, [2.3, 0.2], [2.75, 0.2], color),
+      column(6, [2.75, 0.28], [2.88, 0.2], 'hullDark', 'metalLight'),
+    ])
+  return [lit('lamp')]
 }

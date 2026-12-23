@@ -148,7 +148,7 @@ export const LASER_BOLT = {
 
 export const MAP_SIZE = 800
 
-/** Procedural elevation, generated from `BattleSetup.seed`; each biome scales its relief. */
+/** Procedural elevation, generated from `BattleSetup.seed`; each planet scales its relief. */
 export const TERRAIN = {
   /** Metres between heightmap samples. */
   cellSize: 2,
@@ -173,20 +173,18 @@ export const BACKDROP = {
   reach: 900,
   /** Metres past the edge where mountains start to rise, beyond where the camera can go, and where they reach full height. */
   mountains: [170, 850] as const,
-  mountainHeight: 150,
   /** Metres past the edge that trees still grow. */
   treeReach: 260,
   /** Pixels per side of its ground color texture. */
   textureSize: 512,
 }
 
-/** A shallow river soldiers wade through; the road crosses it at a gravel ford. */
+/** A shallow river soldiers cross anywhere; the road crosses it at a ford. */
 export const RIVER = {
   /** Metres from the middle of the river to its bank, and the share it widens and narrows by. */
   halfWidth: 7,
   widthVariation: 0.4,
-  /** Metres of water in the middle, and at the ford. */
-  depth: 0.75,
+  /** Metres of water in the middle at the ford. */
   fordDepth: 0.2,
   /** Metres from the bank over which the valley climbs back to the surrounding hills. */
   valley: 90,
@@ -197,11 +195,38 @@ export const RIVER = {
   maxOffset: 45,
 }
 
-export const ROAD = { halfWidth: 2.6, meander: 26, wavelength: 260 }
+export interface RiverType {
+  /** Metres from the surface to the bed in the middle; soldiers walk on the bed, or on the crust of ice and lava. */
+  depth: number
+  /** Metres per second its surface drifts. */
+  flow: number
+  opacity: number
+  /** A crust split by cracks in the `foam` color, instead of open water with streaks of foam. */
+  cracked: boolean
+  /** How brightly the `foam` color glows, from 0 to 1. */
+  glow: number
+}
 
-/** Farm plots around a site that has them. */
+export const RiverTypeId = { Water: 0, Ice: 1, Lava: 2 } as const
+export type RiverTypeId = (typeof RiverTypeId)[keyof typeof RiverTypeId]
+
+export const RIVER_TYPES: Record<RiverTypeId, RiverType> = {
+  [RiverTypeId.Water]: { depth: 0.75, flow: 1.3, opacity: 0.72, cracked: false, glow: 0 },
+  [RiverTypeId.Ice]: { depth: 0.2, flow: 0, opacity: 0.9, cracked: true, glow: 0 },
+  [RiverTypeId.Lava]: { depth: 0.2, flow: 0.15, opacity: 1, cracked: true, glow: 1 },
+}
+
+export const ROAD = {
+  halfWidth: 2.6,
+  meander: 26,
+  wavelength: 260,
+  /** Metres between the light posts along it. */
+  beaconSpacing: 38,
+}
+
+/** Solar arrays and crop beds around a site that has them. */
 export const FIELD = {
-  /** Metres along and across the furrows. */
+  /** Metres along and across the rows. */
   length: [34, 48] as const,
   width: [22, 32] as const,
   /** Metres from the site's edge to a field's center. */
@@ -209,13 +234,19 @@ export const FIELD = {
   /** Metres between crop rows, and between plants in a row. */
   rowSpacing: 2.2,
   plantSpacing: 1.7,
-  /** Chance each stretch of a field's border has its wall or fence. */
+  /** Metres between rows of solar panels, and between panels in a row; units file through both. */
+  panelRowSpacing: 6.5,
+  panelGap: 2,
+  /** Chance each stretch of a field's border has its fence. */
   borderChance: 0.7,
   /** Metres between border pieces, so units can file into the field. */
   borderGap: 2.5,
 }
 
-/** Forests grow where a noise field of this wavelength rises above the biome's `forestThreshold` (-1 to 1). */
+/**
+ * Forests grow where a noise field of this wavelength rises above the planet's `forestThreshold` (-1 to 1). On barren
+ * planets a forest is a field of rock spires, basalt or crystals.
+ */
 export const FOREST = { wavelength: 220 }
 
 /** Minimum clear gap between obstacles, wider than a soldier so no two obstacles form a dead end. */
@@ -227,37 +258,55 @@ export const DEPLOY_CLEAR_RADIUS = 100
 export const PropId = {
   Boulder: 0,
   Rock: 1,
-  Oak: 2,
-  Birch: 3,
-  Pine: 4,
-  Poplar: 5,
-  DeadTree: 6,
-  Stump: 7,
-  Log: 8,
+  Spire: 2,
+  Basalt: 3,
+  Crystal: 4,
+  Vent: 5,
+  Bones: 6,
 
-  Cottage: 9,
-  Barn: 10,
-  Windmill: 11,
-  Well: 12,
-  Haystack: 13,
-  Cart: 14,
-  Fence: 15,
-  FieldWall: 16,
+  Redwood: 7,
+  Pine: 8,
+  Oak: 9,
+  Birch: 10,
+  Gnarltree: 11,
+  Mushroom: 12,
+  Cactus: 13,
+  DeadTree: 14,
+  Log: 15,
 
-  BrokenTower: 17,
-  RuinWall: 18,
-  Pillar: 19,
-  Menhir: 20,
-  Tent: 21,
-  Campfire: 22,
+  Habitat: 16,
+  Hangar: 17,
+  Radar: 18,
+  Generator: 19,
+  Condenser: 20,
+  FuelTank: 21,
+  Crates: 22,
+  SolarPanel: 23,
+  LaserFence: 24,
+  Beacon: 25,
 
-  Grass: 23,
-  Flowers: 24,
-  Bush: 25,
-  Reeds: 26,
-  Pebbles: 27,
-  Wheat: 28,
-  Cabbage: 29,
+  Shuttle: 26,
+  Speeder: 27,
+  Turret: 28,
+  Barricade: 29,
+
+  WreckHull: 30,
+  WreckEngine: 31,
+  HullPlate: 32,
+  WalkerWreck: 33,
+  Monolith: 34,
+  Altar: 35,
+
+  Grass: 36,
+  Flowers: 37,
+  Bush: 38,
+  Fern: 39,
+  Reeds: 40,
+  Pebbles: 41,
+  Shards: 42,
+  GlowPod: 43,
+  Grain: 44,
+  Podplant: 45,
 } as const
 export type PropId = (typeof PropId)[keyof typeof PropId]
 
@@ -278,37 +327,55 @@ export interface PropType {
 export const PROP_TYPES: Record<PropId, PropType> = {
   [PropId.Boulder]: { name: 'Boulder', scale: [1.8, 3.5], solid: { radius: 1 } },
   [PropId.Rock]: { name: 'Rock', scale: [0.5, 1.2], solid: { radius: 1 } },
+  [PropId.Spire]: { name: 'Rock spire', scale: [1.5, 2.8], solid: { radius: 1 } },
+  [PropId.Basalt]: { name: 'Basalt columns', scale: [1.2, 2.4], solid: { radius: 1 } },
+  [PropId.Crystal]: { name: 'Crystal', scale: [0.9, 1.9], solid: { radius: 1 } },
+  [PropId.Vent]: { name: 'Vent', scale: [1, 1.7], solid: { radius: 1 } },
+  [PropId.Bones]: { name: 'Giant bones', scale: [0.9, 1.3], solid: { radius: 1.7, halfLength: 3.2 } },
+
+  [PropId.Redwood]: { name: 'Redwood', scale: [0.65, 0.95], solid: { radius: 1 } },
+  [PropId.Pine]: { name: 'Pine', scale: [0.25, 0.4], solid: { radius: 1 } },
   [PropId.Oak]: { name: 'Oak', scale: [0.3, 0.45], solid: { radius: 1 } },
   [PropId.Birch]: { name: 'Birch', scale: [0.2, 0.3], solid: { radius: 1 } },
-  [PropId.Pine]: { name: 'Pine', scale: [0.25, 0.4], solid: { radius: 1 } },
-  [PropId.Poplar]: { name: 'Poplar', scale: [0.25, 0.38], solid: { radius: 1 } },
+  [PropId.Gnarltree]: { name: 'Gnarltree', scale: [0.4, 0.65], solid: { radius: 1 } },
+  [PropId.Mushroom]: { name: 'Giant mushroom', scale: [0.4, 0.8], solid: { radius: 1 } },
+  [PropId.Cactus]: { name: 'Cactus', scale: [0.35, 0.55], solid: { radius: 1 } },
   [PropId.DeadTree]: { name: 'Dead tree', scale: [0.25, 0.4], solid: { radius: 1 } },
-  [PropId.Stump]: { name: 'Stump', scale: [0.35, 0.55], solid: { radius: 1 } },
   [PropId.Log]: { name: 'Log', scale: [0.3, 0.42], solid: { radius: 1, halfLength: 5 } },
 
-  [PropId.Cottage]: { name: 'Cottage', scale: [0.95, 1.1], solid: { radius: 2.7, halfLength: 1.6 } },
-  [PropId.Barn]: { name: 'Barn', scale: [0.95, 1.05], solid: { radius: 3, halfLength: 2.9 } },
-  [PropId.Windmill]: { name: 'Windmill', scale: [1, 1.15], solid: { radius: 3.2 } },
-  [PropId.Well]: { name: 'Well', scale: [1, 1], solid: { radius: 1.1 } },
-  [PropId.Haystack]: { name: 'Haystack', scale: [1.1, 1.7], solid: { radius: 1 } },
-  [PropId.Cart]: { name: 'Cart', scale: [0.95, 1.1], solid: { radius: 0.9, halfLength: 0.9 } },
-  [PropId.Fence]: { name: 'Fence', scale: [1, 1], solid: { radius: 0.2, halfLength: 2.5 } },
-  [PropId.FieldWall]: { name: 'Field wall', scale: [0.95, 1.1], solid: { radius: 0.45, halfLength: 2.7 } },
+  [PropId.Habitat]: { name: 'Habitat', scale: [0.95, 1.1], solid: { radius: 2.7, halfLength: 1.6 } },
+  [PropId.Hangar]: { name: 'Hangar', scale: [0.95, 1.05], solid: { radius: 3.2, halfLength: 2.9 } },
+  [PropId.Radar]: { name: 'Radar tower', scale: [1, 1.15], solid: { radius: 2.6 } },
+  [PropId.Generator]: { name: 'Generator', scale: [0.95, 1.1], solid: { radius: 1.7 } },
+  [PropId.Condenser]: { name: 'Condenser', scale: [0.9, 1.15], solid: { radius: 0.8 } },
+  [PropId.FuelTank]: { name: 'Fuel tank', scale: [1.1, 1.6], solid: { radius: 1 } },
+  [PropId.Crates]: { name: 'Crates', scale: [0.95, 1.1], solid: { radius: 0.95, halfLength: 0.6 } },
+  [PropId.SolarPanel]: { name: 'Solar panel', scale: [1, 1], solid: { radius: 0.9, halfLength: 1.7 } },
+  [PropId.LaserFence]: { name: 'Laser fence', scale: [1, 1], solid: { radius: 0.2, halfLength: 2.5 } },
+  [PropId.Beacon]: { name: 'Beacon', scale: [1, 1], solid: { radius: 0.3 } },
 
-  [PropId.BrokenTower]: { name: 'Broken tower', scale: [1, 1.2], solid: { radius: 3.4 } },
-  [PropId.RuinWall]: { name: 'Ruined wall', scale: [0.95, 1.2], solid: { radius: 0.6, halfLength: 3 } },
-  [PropId.Pillar]: { name: 'Pillar', scale: [0.9, 1.1], solid: { radius: 0.7 } },
-  [PropId.Menhir]: { name: 'Standing stone', scale: [0.8, 1.15], solid: { radius: 0.9 } },
-  [PropId.Tent]: { name: 'Tent', scale: [0.95, 1.15], solid: { radius: 1.7, halfLength: 0.6 } },
-  [PropId.Campfire]: { name: 'Campfire', scale: [1, 1], solid: { radius: 0.9 } },
+  [PropId.Shuttle]: { name: 'Shuttle', scale: [1, 1], solid: { radius: 2.5, halfLength: 3 } },
+  [PropId.Speeder]: { name: 'Speeder', scale: [0.95, 1.1], solid: { radius: 0.95, halfLength: 1.2 } },
+  [PropId.Turret]: { name: 'Turret', scale: [1, 1.1], solid: { radius: 1.7 } },
+  [PropId.Barricade]: { name: 'Barricade', scale: [0.95, 1.05], solid: { radius: 0.55, halfLength: 1.9 } },
+
+  [PropId.WreckHull]: { name: 'Starship wreck', scale: [1, 1.1], solid: { radius: 3, halfLength: 4.6 } },
+  [PropId.WreckEngine]: { name: 'Starship engine', scale: [0.9, 1.1], solid: { radius: 1.8 } },
+  [PropId.HullPlate]: { name: 'Hull plate', scale: [0.8, 1.2], solid: { radius: 0.5, halfLength: 1.4 } },
+  [PropId.WalkerWreck]: { name: 'Walker wreck', scale: [0.95, 1.1], solid: { radius: 2.4, halfLength: 2.2 } },
+  [PropId.Monolith]: { name: 'Monolith', scale: [0.85, 1.15], solid: { radius: 0.9 } },
+  [PropId.Altar]: { name: 'Altar', scale: [1, 1], solid: { radius: 1.3 } },
 
   [PropId.Grass]: { name: 'Grass', scale: [0.7, 1.4], shadowless: true },
   [PropId.Flowers]: { name: 'Flowers', scale: [0.8, 1.3], shadowless: true },
   [PropId.Bush]: { name: 'Bush', scale: [0.7, 1.4] },
+  [PropId.Fern]: { name: 'Fern', scale: [0.8, 1.6], shadowless: true },
   [PropId.Reeds]: { name: 'Reeds', scale: [0.8, 1.3], shadowless: true },
   [PropId.Pebbles]: { name: 'Pebbles', scale: [0.7, 1.5], shadowless: true },
-  [PropId.Wheat]: { name: 'Wheat', scale: [0.85, 1.1], shadowless: true },
-  [PropId.Cabbage]: { name: 'Cabbage', scale: [0.8, 1.2], shadowless: true },
+  [PropId.Shards]: { name: 'Crystal shards', scale: [0.6, 1.3], shadowless: true },
+  [PropId.GlowPod]: { name: 'Glow pod', scale: [0.7, 1.4], shadowless: true },
+  [PropId.Grain]: { name: 'Grain', scale: [0.85, 1.1], shadowless: true },
+  [PropId.Podplant]: { name: 'Podplant', scale: [0.8, 1.2], shadowless: true },
 }
 
 export interface SitePart {
@@ -316,8 +383,8 @@ export interface SitePart {
   count: readonly [number, number]
   /** Metres from the site's center; pieces spread evenly around it. */
   distance: readonly [number, number]
-  /** Turned at random instead of facing the site's center. */
-  scattered?: boolean
+  /** Which way pieces look: at the site's center by default, away from it, anywhere, or the way the site itself faces. */
+  facing?: 'outward' | 'anywhere' | 'site'
 }
 
 export interface SiteType {
@@ -328,9 +395,16 @@ export interface SiteType {
   offset: readonly [number, number]
   /** Metres from its center that are levelled and kept free of scattered props. */
   radius: number
-  /** How much of its ground is trodden to bare earth, from 0 to 1. */
-  trodden: number
-  /** Most farm fields laid out around it. */
+
+  /** What covers its ground, and how completely, from 0 to 1. */
+  floor: 'paved' | 'dirt' | 'scorch'
+  covered: number
+  /** Metres from the center to the ring painted around a landing pad. */
+  pad?: number
+  /** Metres of ground a crashing ship ploughed up behind it. */
+  skid?: number
+
+  /** Most fields laid out around it. */
   fields: number
   /** What the edges of its fields are lined with. */
   border?: PropId
@@ -338,87 +412,138 @@ export interface SiteType {
   parts: readonly SitePart[]
 }
 
-export const SiteId = { Hamlet: 0, Mill: 1, Ruin: 2, StoneCircle: 3, Camp: 4 } as const
+export const SiteId = {
+  Outpost: 0,
+  LandingPad: 1,
+  Relay: 2,
+  CrashSite: 3,
+  Battlefield: 4,
+  Monoliths: 5,
+  Firebase: 6,
+} as const
 export type SiteId = (typeof SiteId)[keyof typeof SiteId]
 
 /** Landmarks worth fighting around. */
 export const SITE_TYPES: Record<SiteId, SiteType> = {
-  [SiteId.Hamlet]: {
-    name: 'Hamlet',
-    chance: 0.8,
+  [SiteId.Outpost]: {
+    name: 'Outpost',
+    chance: 0.85,
     offset: [25, 120],
     radius: 38,
-    trodden: 0.75,
+    floor: 'paved',
+    covered: 0.95,
     fields: 4,
-    border: PropId.FieldWall,
+    border: PropId.LaserFence,
     parts: [
-      { prop: PropId.Well, count: [1, 1], distance: [0, 2] },
-      { prop: PropId.Cottage, count: [5, 7], distance: [15, 25] },
-      { prop: PropId.Barn, count: [1, 2], distance: [27, 32] },
-      { prop: PropId.Haystack, count: [3, 5], distance: [10, 34], scattered: true },
-      { prop: PropId.Cart, count: [2, 3], distance: [8, 30], scattered: true },
-      { prop: PropId.Fence, count: [9, 12], distance: [34, 37] },
-      { prop: PropId.Poplar, count: [3, 5], distance: [24, 36], scattered: true },
+      { prop: PropId.Condenser, count: [1, 1], distance: [0, 2] },
+      { prop: PropId.Habitat, count: [5, 7], distance: [15, 25] },
+      { prop: PropId.Hangar, count: [1, 2], distance: [27, 32] },
+      { prop: PropId.Generator, count: [1, 2], distance: [24, 33] },
+      { prop: PropId.FuelTank, count: [3, 5], distance: [20, 34], facing: 'anywhere' },
+      { prop: PropId.Crates, count: [4, 6], distance: [9, 32], facing: 'anywhere' },
+      { prop: PropId.Speeder, count: [2, 3], distance: [8, 28], facing: 'anywhere' },
+      { prop: PropId.LaserFence, count: [9, 12], distance: [34, 37] },
+      { prop: PropId.Condenser, count: [2, 4], distance: [26, 36], facing: 'anywhere' },
+      { prop: PropId.Beacon, count: [4, 5], distance: [11, 14] },
     ],
   },
-  [SiteId.Mill]: {
-    name: 'Mill',
-    chance: 0.65,
-    offset: [50, 240],
-    radius: 17,
-    trodden: 0.5,
-    fields: 2,
-    border: PropId.Fence,
-    parts: [
-      { prop: PropId.Windmill, count: [1, 1], distance: [0, 1], scattered: true },
-      { prop: PropId.Haystack, count: [2, 4], distance: [8, 14], scattered: true },
-      { prop: PropId.Cart, count: [1, 1], distance: [7, 10], scattered: true },
-      { prop: PropId.Fence, count: [5, 6], distance: [15, 16] },
-    ],
-  },
-  [SiteId.Ruin]: {
-    name: 'Ruin',
-    chance: 0.65,
-    offset: [20, 240],
-    radius: 24,
-    trodden: 0.3,
+  [SiteId.LandingPad]: {
+    name: 'Landing pad',
+    chance: 0.6,
+    offset: [40, 240],
+    radius: 22,
+    floor: 'paved',
+    covered: 1,
+    pad: 13,
     fields: 0,
     parts: [
-      { prop: PropId.BrokenTower, count: [1, 1], distance: [0, 3], scattered: true },
-      { prop: PropId.RuinWall, count: [5, 6], distance: [16, 18] },
-      { prop: PropId.Pillar, count: [5, 8], distance: [8, 12], scattered: true },
-      { prop: PropId.Rock, count: [5, 8], distance: [6, 22], scattered: true },
+      { prop: PropId.Shuttle, count: [1, 1], distance: [0, 0], facing: 'site' },
+      { prop: PropId.Beacon, count: [8, 8], distance: [15, 15] },
+      { prop: PropId.FuelTank, count: [2, 3], distance: [18, 20], facing: 'anywhere' },
+      { prop: PropId.Crates, count: [3, 5], distance: [17, 20], facing: 'anywhere' },
+      { prop: PropId.Speeder, count: [1, 1], distance: [17, 19] },
     ],
   },
-  [SiteId.StoneCircle]: {
-    name: 'Stone circle',
+  [SiteId.Relay]: {
+    name: 'Relay',
+    chance: 0.6,
+    offset: [50, 240],
+    radius: 17,
+    floor: 'paved',
+    covered: 0.7,
+    fields: 2,
+    border: PropId.LaserFence,
+    parts: [
+      { prop: PropId.Radar, count: [1, 1], distance: [0, 1], facing: 'anywhere' },
+      { prop: PropId.Generator, count: [1, 2], distance: [9, 11] },
+      { prop: PropId.Crates, count: [2, 3], distance: [8, 13], facing: 'anywhere' },
+      { prop: PropId.LaserFence, count: [5, 6], distance: [15, 16] },
+    ],
+  },
+  [SiteId.CrashSite]: {
+    name: 'Crash site',
+    chance: 0.6,
+    offset: [20, 240],
+    radius: 24,
+    floor: 'scorch',
+    covered: 0.85,
+    skid: 75,
+    fields: 0,
+    parts: [
+      { prop: PropId.WreckHull, count: [1, 1], distance: [0, 0], facing: 'site' },
+      { prop: PropId.WreckEngine, count: [2, 2], distance: [10, 17], facing: 'anywhere' },
+      { prop: PropId.HullPlate, count: [6, 9], distance: [8, 22], facing: 'anywhere' },
+      { prop: PropId.Crates, count: [1, 3], distance: [9, 20], facing: 'anywhere' },
+      { prop: PropId.Rock, count: [3, 5], distance: [8, 22], facing: 'anywhere' },
+    ],
+  },
+  [SiteId.Battlefield]: {
+    name: 'Old battlefield',
+    chance: 0.5,
+    offset: [20, 240],
+    radius: 22,
+    floor: 'scorch',
+    covered: 0.45,
+    fields: 0,
+    parts: [
+      { prop: PropId.WalkerWreck, count: [2, 2], distance: [7, 11], facing: 'anywhere' },
+      { prop: PropId.Turret, count: [0, 1], distance: [0, 2], facing: 'anywhere' },
+      { prop: PropId.Barricade, count: [5, 7], distance: [12, 19], facing: 'anywhere' },
+      { prop: PropId.HullPlate, count: [3, 5], distance: [5, 20], facing: 'anywhere' },
+    ],
+  },
+  [SiteId.Monoliths]: {
+    name: 'Monoliths',
     chance: 0.5,
     offset: [20, 240],
     radius: 15,
-    trodden: 0.35,
+    floor: 'dirt',
+    covered: 0.35,
     fields: 0,
     parts: [
-      { prop: PropId.Menhir, count: [9, 11], distance: [11, 11.6] },
-      { prop: PropId.Campfire, count: [1, 1], distance: [0, 0] },
+      { prop: PropId.Altar, count: [1, 1], distance: [0, 0] },
+      { prop: PropId.Monolith, count: [7, 9], distance: [11, 11.6] },
     ],
   },
-  [SiteId.Camp]: {
-    name: 'Camp',
-    chance: 0.5,
+  [SiteId.Firebase]: {
+    name: 'Firebase',
+    chance: 0.55,
     offset: [60, 260],
     radius: 18,
-    trodden: 0.6,
+    floor: 'dirt',
+    covered: 0.7,
     fields: 0,
     parts: [
-      { prop: PropId.Campfire, count: [1, 1], distance: [0, 0] },
-      { prop: PropId.Tent, count: [5, 7], distance: [9, 12] },
-      { prop: PropId.Cart, count: [1, 2], distance: [13, 16], scattered: true },
-      { prop: PropId.Stump, count: [3, 4], distance: [3, 4], scattered: true },
+      { prop: PropId.Generator, count: [1, 1], distance: [0, 1] },
+      { prop: PropId.Turret, count: [3, 3], distance: [10, 11], facing: 'outward' },
+      { prop: PropId.Barricade, count: [9, 11], distance: [15.5, 16.5] },
+      { prop: PropId.Crates, count: [3, 5], distance: [5, 12], facing: 'anywhere' },
+      { prop: PropId.Speeder, count: [0, 1], distance: [6, 10], facing: 'anywhere' },
     ],
   },
 }
 
-/** Paint shared by every prop, as sRGB hex. A `Light` color goes on faces that point up; biomes repaint some of these. */
+/** Paint shared by every prop, as sRGB hex. A `Light` color goes on faces that point up; planets repaint some of these. */
 export const PROP_COLORS = {
   bark: 0x6b4a32,
   barkPale: 0xd9d3c0,
@@ -428,7 +553,12 @@ export const PROP_COLORS = {
   needlesTip: 0x3a843c,
   rock: 0x8f897f,
   rockLight: 0xb9b2a5,
+  strata: 0x7d766c,
   moss: 0x7d8a5a,
+  bone: 0xc9bda2,
+  boneLight: 0xe9e0c8,
+  crystal: 0x6fa8c8,
+  crystalLight: 0xbfe2ee,
 
   leaves: 0x3b7d2b,
   leavesLight: 0x6fae3a,
@@ -436,48 +566,76 @@ export const PROP_COLORS = {
   leavesDryLight: 0x9cbb45,
   leavesPale: 0x5f9a3a,
   leavesPaleLight: 0x9fcb55,
-
-  wood: 0x7d6044,
-  woodLight: 0xa88a62,
-  woodDark: 0x4a3324,
-  plaster: 0xd8c7a0,
-  thatch: 0x94794c,
-  thatchLight: 0xbda063,
-  slate: 0x7a5548,
-  slateLight: 0xa3705a,
-  canvas: 0xc9b58c,
-  canvasLight: 0xe8dcb8,
-  hay: 0xa88b45,
-  hayLight: 0xd3b765,
-  shadow: 0x2b2320,
-  ember: 0xff8a2a,
-
+  cactus: 0x5d7d4a,
+  cactusLight: 0x8ea862,
+  stem: 0xb9ad98,
+  cap: 0x8a4a78,
+  capLight: 0xc474a4,
   grass: 0x4c8a30,
   grassLight: 0x86b544,
   reed: 0x7f9440,
   reedHead: 0x6e4526,
-  wheat: 0xb89a48,
-  wheatLight: 0xe0c66e,
-  cabbage: 0x4e9150,
-  cabbageLight: 0x8cc46a,
+  crop: 0x5f8a4a,
+  cropLight: 0xa9c766,
   flowerWarm: 0xf2c53d,
   flowerCool: 0x9a7be0,
   flowerPale: 0xf6efe4,
+
+  hull: 0xb4b2ab,
+  hullLight: 0xdedbd2,
+  hullDark: 0x5b5e66,
+  metal: 0x82868c,
+  metalLight: 0xa9adb1,
+  trim: 0xc8703a,
+  trimLight: 0xe8955a,
+  glass: 0x26384a,
+  solar: 0x24407a,
+  solarLight: 0x3f68b0,
+  cargo: 0x6d7552,
+  cargoLight: 0x979f74,
+  shadow: 0x24232a,
+  char: 0x3a3533,
+  charLight: 0x57504b,
+  obelisk: 0x2c2b38,
+  obeliskLight: 0x4a485c,
+
+  lamp: 0xffd890,
+  power: 0x4fd8ff,
+  warning: 0xff5a30,
+  glyph: 0x9a7dff,
+  spore: 0x5affc8,
+  magma: 0xff6414,
+  crystalCore: 0x8fd8ff,
 }
 export type PropColor = keyof typeof PROP_COLORS
+
+/** How brightly these colors shine by themselves, from 0 to 1 (see `GLOW`). */
+export const PROP_GLOW: Partial<Record<PropColor, number>> = {
+  lamp: 1,
+  power: 1,
+  warning: 1,
+  glyph: 1,
+  spore: 0.8,
+  magma: 1,
+  crystalCore: 0.45,
+}
 
 /** Ground paint, as sRGB hex. */
 export interface GroundColors {
   lowland: number
   highland: number
-  /** Under the trees. */
+  /** In forests and the rock fields that take their place on barren planets. */
   forest: number
-  /** Moderately steep slopes and trodden earth. */
+  /** Moderately steep slopes, and what is under the top layer where ground is worn. */
   dirt: number
   /** The steepest slopes. */
   rock: number
-  road: number
-  /** Turned earth and the ridges between furrows. */
+  /** Roads, landing pads and the floor of outposts, and the lines painted on them. */
+  paved: number
+  marking: number
+  /** Burnt ground around wrecks. */
+  scorch: number
+  /** The ditches and ridges of crop beds. */
   furrow: number
   ridge: number
   shore: number
@@ -495,268 +653,547 @@ export interface Scatter {
   shore?: number
 }
 
-export interface Biome {
+/** A moon or neighbouring planet low in the sky. */
+export interface Moon {
+  /** Radians it measures across; our own moon is 0.009. */
+  size: number
+  /** Radians to the side of the line from Blue's army to Red's, and above the horizon. */
+  heading: number
+  elevation: number
+  /** sRGB hex of its lit side, and of its craters or bands. */
+  color: number
+  shade: number
+  /** Striped like a gas giant instead of cratered. */
+  banded?: boolean
+  ringed?: boolean
+}
+
+export interface Planet {
   name: string
   /** Multiplies `TERRAIN.relief`. */
   relief: number
+  /** Metres of wind-blown dunes on top of the hills. */
+  dunes?: number
+  /** Metres the mountains beyond the map rise, in flat-topped steps of `terrace` metres if it is set. */
+  mountains: { height: number; terrace?: number }
+  /** A smoking cone among the mountains, facing the starting camera. */
+  volcano?: boolean
   /** Forests cover less land the higher this is, see `FOREST`. */
   forestThreshold: number
-  /** Chance from 0 to 1 that a map has a river. */
-  riverChance: number
-  /** A frozen river is ice soldiers walk on. */
-  frozen?: boolean
+  /** `chance` from 0 to 1 that a map has a river. */
+  river: { type: RiverTypeId; chance: number; color: number; foam: number }
+  /** What outposts have on their fields. */
+  fields: readonly PropId[]
 
   ground: GroundColors
+  /** Cracks in the ground, `size` metres apart, showing on this share (`cover`) of open land. */
+  cracks?: { size: number; cover: number; color: number; glow: number }
   /** Repaints of `PROP_COLORS`. */
   props: Partial<Record<PropColor, number>>
-  water: number
-  foam: number
 
+  /** Multiply `LIGHTING.sunIlluminance` and `LIGHTING.ambientBrightness`. */
+  sunlight: number
+  skylight: number
   sunColor: number
   ambientColor: number
   /** Sky overhead, and the haze that distant land fades into at the horizon. */
   sky: number
   haze: number
-  /** Share of the sky the clouds fill, from 0 to 1. */
+  /** Share of the sky the clouds fill, and how brightly stars shine through it, from 0 to 1. */
   clouds: number
+  stars?: number
+  moons: readonly Moon[]
 
   /** Placed in table order: earlier entries claim space first. */
   scatter: readonly Scatter[]
 }
 
-export const BiomeId = { Meadow: 0, Autumn: 1, Steppe: 2, Winter: 3 } as const
-export type BiomeId = (typeof BiomeId)[keyof typeof BiomeId]
+export const PlanetId = { Desert: 0, Ice: 1, Volcanic: 2, Forest: 3, Swamp: 4, Prairie: 5, Salt: 6 } as const
+export type PlanetId = (typeof PlanetId)[keyof typeof PlanetId]
 
-/** The land and season a map is set in, picked by its seed. */
-export const BIOMES: Record<BiomeId, Biome> = {
-  [BiomeId.Meadow]: {
-    name: 'Meadow',
-    relief: 1,
-    forestThreshold: 0.18,
-    riverChance: 0.8,
-
-    ground: {
-      lowland: 0x4d8a34,
-      highland: 0x92a046,
-      forest: 0x3f6330,
-      dirt: 0x92805c,
-      rock: 0x8a857a,
-      road: 0xa8946e,
-      furrow: 0x69573f,
-      ridge: 0x827050,
-      shore: 0xb3aa80,
-      riverbed: 0x4f7a6a,
-    },
-    props: {},
-    water: 0x4c869c,
-    foam: 0xd8f0ee,
-
-    sunColor: 0xffdcae,
-    ambientColor: 0xa9c2ff,
-    sky: 0x5c9ed8,
-    haze: 0xc3d9e2,
-    clouds: 0.5,
-
-    scatter: [
-      { prop: PropId.Boulder, spacing: 34, open: 0.2, forest: 0.12 },
-      { prop: PropId.Oak, spacing: 8, open: 0.025, forest: 0.36 },
-      { prop: PropId.Birch, spacing: 7, open: 0.01, forest: 0.14, shore: 0.1 },
-      { prop: PropId.Pine, spacing: 5, open: 0.004, forest: 0.3 },
-      { prop: PropId.Log, spacing: 22, open: 0.01, forest: 0.25 },
-      { prop: PropId.Stump, spacing: 14, open: 0.01, forest: 0.12 },
-      { prop: PropId.Rock, spacing: 13, open: 0.07, forest: 0.12, shore: 0.25 },
-      { prop: PropId.Bush, spacing: 8, open: 0.05, forest: 0.24, shore: 0.12 },
-      { prop: PropId.Reeds, spacing: 2.6, open: 0, forest: 0, shore: 0.4 },
-      { prop: PropId.Flowers, spacing: 6, open: 0.13, forest: 0.03 },
-      { prop: PropId.Grass, spacing: 4.2, open: 0.3, forest: 0.12, shore: 0.2 },
-      { prop: PropId.Pebbles, spacing: 11, open: 0.08, forest: 0.05, shore: 0.4 },
-    ],
-  },
-
-  [BiomeId.Autumn]: {
-    name: 'Autumn',
-    relief: 1.15,
-    forestThreshold: 0.08,
-    riverChance: 0.8,
+/** The world a map is set on, picked by its seed. */
+export const PLANETS: Record<PlanetId, Planet> = {
+  [PlanetId.Desert]: {
+    name: 'Desert planet',
+    relief: 0.7,
+    dunes: 5,
+    mountains: { height: 150, terrace: 34 },
+    forestThreshold: 0.3,
+    river: { type: RiverTypeId.Water, chance: 0, color: 0x4c9c9c, foam: 0xe9f2dc },
+    fields: [PropId.SolarPanel],
 
     ground: {
-      lowland: 0x72833e,
-      highland: 0x9f9654,
-      forest: 0x7c7048,
-      dirt: 0x86725a,
-      rock: 0x827b74,
-      road: 0x9c8868,
-      furrow: 0x5f4f3e,
-      ridge: 0x786650,
-      shore: 0xa69c78,
-      riverbed: 0x4b6c64,
-    },
-    props: {
-      leaves: 0x9e5a34,
-      leavesLight: 0xcb8446,
-      leavesDry: 0x9c8440,
-      leavesDryLight: 0xcfb45c,
-      leavesPale: 0xb39a48,
-      leavesPaleLight: 0xdcc870,
-      grass: 0x8f8a36,
-      grassLight: 0xc4b04e,
-      flowerCool: 0xc25a8a,
-      moss: 0x8a8050,
-    },
-    water: 0x47788a,
-    foam: 0xe2ecdf,
-
-    sunColor: 0xffd3a0,
-    ambientColor: 0xb4bcf0,
-    sky: 0x7aa6cc,
-    haze: 0xe6d3b8,
-    clouds: 0.6,
-
-    scatter: [
-      { prop: PropId.Boulder, spacing: 34, open: 0.2, forest: 0.12 },
-      { prop: PropId.Oak, spacing: 8, open: 0.035, forest: 0.42 },
-      { prop: PropId.Birch, spacing: 6, open: 0.012, forest: 0.26, shore: 0.1 },
-      { prop: PropId.Pine, spacing: 7, open: 0.003, forest: 0.1 },
-      { prop: PropId.Log, spacing: 20, open: 0.015, forest: 0.3 },
-      { prop: PropId.Stump, spacing: 13, open: 0.015, forest: 0.18 },
-      { prop: PropId.DeadTree, spacing: 20, open: 0.02, forest: 0.08 },
-      { prop: PropId.Rock, spacing: 13, open: 0.07, forest: 0.12, shore: 0.25 },
-      { prop: PropId.Bush, spacing: 8, open: 0.05, forest: 0.22, shore: 0.1 },
-      { prop: PropId.Reeds, spacing: 2.6, open: 0, forest: 0, shore: 0.4 },
-      { prop: PropId.Flowers, spacing: 9, open: 0.06, forest: 0.03 },
-      { prop: PropId.Grass, spacing: 4.2, open: 0.3, forest: 0.1, shore: 0.2 },
-      { prop: PropId.Pebbles, spacing: 11, open: 0.08, forest: 0.05, shore: 0.4 },
-    ],
-  },
-
-  [BiomeId.Steppe]: {
-    name: 'Steppe',
-    relief: 0.75,
-    forestThreshold: 0.42,
-    riverChance: 0.55,
-
-    ground: {
-      lowland: 0x959c58,
-      highland: 0xbdb27c,
-      forest: 0x7d8648,
-      dirt: 0xa88e6c,
-      rock: 0xa08c78,
-      road: 0xc0a884,
+      lowland: 0xc4a274,
+      highland: 0xdabf90,
+      forest: 0xb48c66,
+      dirt: 0xaa8058,
+      rock: 0xa06a4e,
+      paved: 0xa39885,
+      marking: 0xe2c469,
+      scorch: 0x6a5444,
       furrow: 0x7c664a,
       ridge: 0x9a825e,
       shore: 0xcabc94,
       riverbed: 0x5d8a78,
     },
     props: {
-      rock: 0xa07f62,
-      rockLight: 0xd0ae86,
-      leaves: 0x66803a,
-      leavesLight: 0x9aab4e,
-      leavesDry: 0x86863a,
-      leavesDryLight: 0xbdb355,
-      leavesPale: 0x7c9440,
-      leavesPaleLight: 0xb5bf60,
-      grass: 0x9e9850,
-      grassLight: 0xcfc47e,
-      moss: 0xa08a5c,
-      flowerCool: 0xd65a4a,
+      rock: 0x9c6448,
+      rockLight: 0xcf9a70,
+      strata: 0xb87f5c,
+      moss: 0xcf9a70,
+      leaves: 0x7d7a4a,
+      leavesLight: 0xaea468,
+      leavesDry: 0x8a7a48,
+      leavesDryLight: 0xbba868,
+      leavesPale: 0x8a8c5a,
+      leavesPaleLight: 0xb9b87c,
+      grass: 0xa8925a,
+      grassLight: 0xd2bc80,
+      hull: 0xb99a72,
+      hullLight: 0xe2c79c,
+      flowerCool: 0xd65a7a,
     },
-    water: 0x4c9c9c,
-    foam: 0xe9f2dc,
 
-    sunColor: 0xffddb0,
-    ambientColor: 0xb6c4f2,
-    sky: 0x4f9adb,
-    haze: 0xeadfc2,
-    clouds: 0.3,
+    sunlight: 1.05,
+    skylight: 1,
+    sunColor: 0xffdcae,
+    ambientColor: 0xb9c2ee,
+    sky: 0x5f9ccc,
+    haze: 0xe8d2ae,
+    clouds: 0.15,
+    moons: [
+      { size: 0.13, heading: -0.16, elevation: 0.13, color: 0xf0dcc0, shade: 0xc9a98c },
+      { size: 0.05, heading: 0.12, elevation: 0.17, color: 0xe8b8a0, shade: 0xb98878 },
+    ],
 
     scatter: [
-      { prop: PropId.Boulder, spacing: 28, open: 0.3, forest: 0.2 },
-      { prop: PropId.Poplar, spacing: 8, open: 0.006, forest: 0.3, shore: 0.12 },
-      { prop: PropId.Oak, spacing: 11, open: 0.012, forest: 0.25 },
-      { prop: PropId.DeadTree, spacing: 24, open: 0.08, forest: 0.1 },
-      { prop: PropId.Rock, spacing: 11, open: 0.13, forest: 0.12, shore: 0.25 },
-      { prop: PropId.Bush, spacing: 9, open: 0.09, forest: 0.2, shore: 0.2 },
-      { prop: PropId.Reeds, spacing: 2.6, open: 0, forest: 0, shore: 0.45 },
-      { prop: PropId.Flowers, spacing: 11, open: 0.06, forest: 0.03 },
-      { prop: PropId.Grass, spacing: 4, open: 0.34, forest: 0.25, shore: 0.25 },
-      { prop: PropId.Pebbles, spacing: 9, open: 0.14, forest: 0.1, shore: 0.4 },
+      { prop: PropId.Spire, spacing: 26, open: 0.08, forest: 0.4 },
+      { prop: PropId.Boulder, spacing: 28, open: 0.16, forest: 0.3 },
+      { prop: PropId.Bones, spacing: 90, open: 0.25, forest: 0.1 },
+      { prop: PropId.Cactus, spacing: 10, open: 0.025, forest: 0.16 },
+      { prop: PropId.DeadTree, spacing: 24, open: 0.05, forest: 0.08 },
+      { prop: PropId.Rock, spacing: 11, open: 0.1, forest: 0.22 },
+      { prop: PropId.Bush, spacing: 10, open: 0.05, forest: 0.12 },
+      { prop: PropId.Grass, spacing: 5, open: 0.12, forest: 0.12 },
+      { prop: PropId.Pebbles, spacing: 8, open: 0.14, forest: 0.25 },
     ],
   },
 
-  [BiomeId.Winter]: {
-    name: 'Winter',
-    relief: 1.2,
-    forestThreshold: 0.14,
-    riverChance: 0.8,
-    frozen: true,
+  [PlanetId.Ice]: {
+    name: 'Ice planet',
+    relief: 1.15,
+    mountains: { height: 200 },
+    forestThreshold: 0.2,
+    river: { type: RiverTypeId.Ice, chance: 0.8, color: 0x9cc8da, foam: 0xeef7fa },
+    fields: [PropId.SolarPanel],
 
     ground: {
       lowland: 0xb9c8d2,
       highland: 0xdde6ea,
-      forest: 0x9aa9a8,
-      dirt: 0x8d8984,
-      rock: 0x7b8088,
-      road: 0x8f8880,
+      forest: 0x9fb4c0,
+      dirt: 0x93a0aa,
+      rock: 0x6f7c8a,
+      paved: 0x8b929a,
+      marking: 0xe89a4a,
+      scorch: 0x5c5f66,
       furrow: 0x858280,
       ridge: 0xc6cfd4,
-      shore: 0xa9b4b6,
+      shore: 0xa9bcc6,
       riverbed: 0x86aabb,
     },
     props: {
-      needles: 0x3a665a,
-      needlesLight: 0x7fa39c,
-      needlesTip: 0xe6eef0,
-      rock: 0x7c8086,
+      rock: 0x74808c,
       rockLight: 0xe3ebef,
+      strata: 0x8496a4,
       moss: 0xe3ebef,
-      leaves: 0x6e6a50,
-      leavesLight: 0xd6e0e4,
-      leavesDry: 0x7c6a48,
-      leavesDryLight: 0xdfe6e6,
-      leavesPale: 0x8c8064,
-      leavesPaleLight: 0xe2e9ea,
-      woodLight: 0xccd2d2,
-      thatchLight: 0xe6edf0,
-      slateLight: 0xe6edf0,
-      canvasLight: 0xeef2f2,
-      hayLight: 0xe4e4d4,
-      grass: 0x9c9670,
-      grassLight: 0xc9c6a4,
-      wheat: 0xa3925c,
-      wheatLight: 0xd8d4b8,
-      cabbage: 0x7b9080,
-      cabbageLight: 0xdfe8e8,
-      reed: 0xa39a6c,
+      crystal: 0x7fb4d0,
+      crystalLight: 0xd8eef6,
+      crystalCore: 0x9fe0ff,
+      barkDead: 0x6c6a70,
+      leaves: 0x6f8f98,
+      leavesLight: 0xdce8ec,
+      leavesDry: 0x7a949a,
+      leavesDryLight: 0xdfe8ea,
+      leavesPale: 0x86a4aa,
+      leavesPaleLight: 0xe6eef0,
+      grass: 0x8fa6a8,
+      grassLight: 0xc4d4d4,
+      hull: 0xa8b0b6,
+      hullLight: 0xe9eff1,
+      metalLight: 0xdfe7ea,
+      cargoLight: 0xe0e7e8,
+      charLight: 0xc9d2d6,
+      solarLight: 0x5f86c0,
+      trimLight: 0xe6eaea,
+      boneLight: 0xe9eff1,
     },
-    water: 0x9cc8da,
-    foam: 0xeef7fa,
 
-    sunColor: 0xffe2c8,
+    sunlight: 1,
+    skylight: 1.05,
+    sunColor: 0xffe6d0,
     ambientColor: 0xa4baf2,
-    sky: 0x8fb4d2,
-    haze: 0xdce6ec,
-    clouds: 0.7,
+    sky: 0x7fa9cf,
+    haze: 0xd8e5ee,
+    clouds: 0.6,
+    moons: [{ size: 0.09, heading: 0.14, elevation: 0.15, color: 0xf4f8fa, shade: 0xb4c8d8 }],
 
     scatter: [
-      { prop: PropId.Boulder, spacing: 32, open: 0.22, forest: 0.12 },
-      { prop: PropId.Pine, spacing: 4.8, open: 0.01, forest: 0.42 },
-      { prop: PropId.Birch, spacing: 10, open: 0.008, forest: 0.12, shore: 0.1 },
-      { prop: PropId.DeadTree, spacing: 14, open: 0.03, forest: 0.12 },
-      { prop: PropId.Log, spacing: 22, open: 0.01, forest: 0.25 },
-      { prop: PropId.Stump, spacing: 13, open: 0.015, forest: 0.18 },
-      { prop: PropId.Rock, spacing: 12, open: 0.09, forest: 0.14, shore: 0.25 },
-      { prop: PropId.Bush, spacing: 10, open: 0.04, forest: 0.14, shore: 0.1 },
-      { prop: PropId.Reeds, spacing: 3, open: 0, forest: 0, shore: 0.35 },
-      { prop: PropId.Grass, spacing: 5.5, open: 0.14, forest: 0.06, shore: 0.1 },
-      { prop: PropId.Pebbles, spacing: 12, open: 0.05, forest: 0.03, shore: 0.2 },
+      { prop: PropId.Crystal, spacing: 9, open: 0.012, forest: 0.3, shore: 0.03 },
+      { prop: PropId.Spire, spacing: 22, open: 0.02, forest: 0.22 },
+      { prop: PropId.Boulder, spacing: 30, open: 0.2, forest: 0.16 },
+      { prop: PropId.Bones, spacing: 120, open: 0.12, forest: 0.05 },
+      { prop: PropId.DeadTree, spacing: 22, open: 0.02, forest: 0.05 },
+      { prop: PropId.Rock, spacing: 12, open: 0.09, forest: 0.16, shore: 0.25 },
+      { prop: PropId.Shards, spacing: 9, open: 0.05, forest: 0.4, shore: 0.1 },
+      { prop: PropId.Bush, spacing: 13, open: 0.03, forest: 0.05 },
+      { prop: PropId.Grass, spacing: 6, open: 0.07, forest: 0.03 },
+      { prop: PropId.Pebbles, spacing: 11, open: 0.07, forest: 0.07, shore: 0.25 },
+    ],
+  },
+
+  [PlanetId.Volcanic]: {
+    name: 'Volcanic planet',
+    relief: 1.1,
+    mountains: { height: 170 },
+    volcano: true,
+    forestThreshold: 0.16,
+    river: { type: RiverTypeId.Lava, chance: 1, color: 0x3a2c2c, foam: 0xff6414 },
+    fields: [PropId.SolarPanel],
+
+    ground: {
+      lowland: 0x504f56,
+      highland: 0x68646a,
+      forest: 0x3f3e46,
+      dirt: 0x5c4c48,
+      rock: 0x3f3a40,
+      paved: 0x7d7b80,
+      marking: 0xe8a03c,
+      scorch: 0x2e2a2c,
+      furrow: 0x4a3d38,
+      ridge: 0x6a5850,
+      shore: 0x403838,
+      riverbed: 0x5a3428,
+    },
+    cracks: { size: 15, cover: 0.3, color: 0xff6414, glow: 1 },
+    props: {
+      rock: 0x47424a,
+      rockLight: 0x6f686c,
+      strata: 0x5c4c4a,
+      moss: 0x6f686c,
+      barkDead: 0x3c3436,
+      bark: 0x3c3436,
+      leaves: 0x6a4a48,
+      leavesLight: 0x9a6a58,
+      leavesDry: 0x6e5040,
+      leavesDryLight: 0xa67c50,
+      leavesPale: 0x745a50,
+      leavesPaleLight: 0xa88468,
+      grass: 0x7a6248,
+      grassLight: 0xae8a58,
+      hull: 0x7a7678,
+      hullLight: 0xa8a29e,
+      power: 0xffb14a,
+      glyph: 0xff5a3a,
+    },
+
+    sunlight: 0.85,
+    skylight: 1.15,
+    sunColor: 0xffc09a,
+    ambientColor: 0xc4a8c8,
+    sky: 0x5a4452,
+    haze: 0xa06a58,
+    clouds: 0.75,
+    stars: 0.25,
+    moons: [{ size: 0.1, heading: -0.17, elevation: 0.15, color: 0xd88a6a, shade: 0x8a4a40 }],
+
+    scatter: [
+      { prop: PropId.Basalt, spacing: 12, open: 0.02, forest: 0.42, shore: 0.06 },
+      { prop: PropId.Vent, spacing: 26, open: 0.08, forest: 0.14, shore: 0.1 },
+      { prop: PropId.Boulder, spacing: 28, open: 0.2, forest: 0.2 },
+      { prop: PropId.DeadTree, spacing: 13, open: 0.03, forest: 0.18 },
+      { prop: PropId.Spire, spacing: 30, open: 0.03, forest: 0.12 },
+      { prop: PropId.Rock, spacing: 10, open: 0.13, forest: 0.2, shore: 0.3 },
+      { prop: PropId.Grass, spacing: 7, open: 0.07, forest: 0.1 },
+      { prop: PropId.Pebbles, spacing: 8, open: 0.14, forest: 0.2, shore: 0.4 },
+    ],
+  },
+
+  [PlanetId.Forest]: {
+    name: 'Forest moon',
+    relief: 1.15,
+    mountains: { height: 130 },
+    forestThreshold: 0.02,
+    river: { type: RiverTypeId.Water, chance: 0.8, color: 0x4c7f8c, foam: 0xd4ebe4 },
+    fields: [PropId.SolarPanel, PropId.Grain, PropId.Podplant],
+
+    ground: {
+      lowland: 0x41704a,
+      highland: 0x74875a,
+      forest: 0x4c5344,
+      dirt: 0x7a6549,
+      rock: 0x7b7a70,
+      paved: 0x8c8f8a,
+      marking: 0xe0b84c,
+      scorch: 0x463f34,
+      furrow: 0x5c4b38,
+      ridge: 0x756248,
+      shore: 0x9a9270,
+      riverbed: 0x466a5c,
+    },
+    props: {
+      bark: 0x74452f,
+      needles: 0x2c5c38,
+      needlesLight: 0x4a7f3e,
+      needlesTip: 0x6a9a48,
+      rockLight: 0x8f9c68,
+      cargo: 0x5f6a4a,
+      hull: 0xa2a796,
+      hullLight: 0xcdd0bc,
+    },
+
+    sunlight: 1,
+    skylight: 1,
+    sunColor: 0xffe0b4,
+    ambientColor: 0xa9c8f0,
+    sky: 0x6fa8cc,
+    haze: 0xbdd6cc,
+    clouds: 0.45,
+    moons: [
+      { size: 0.3, heading: -0.1, elevation: 0.1, color: 0xc8d8d4, shade: 0x8fb0b4, banded: true },
+      { size: 0.035, heading: 0.2, elevation: 0.18, color: 0xf0ece0, shade: 0xb8b4a8 },
+    ],
+
+    scatter: [
+      { prop: PropId.Redwood, spacing: 12, open: 0.012, forest: 0.36 },
+      { prop: PropId.Boulder, spacing: 32, open: 0.16, forest: 0.14 },
+      { prop: PropId.Pine, spacing: 7, open: 0.012, forest: 0.14 },
+      { prop: PropId.Log, spacing: 22, open: 0.02, forest: 0.3 },
+      { prop: PropId.Rock, spacing: 13, open: 0.07, forest: 0.12, shore: 0.25 },
+      { prop: PropId.Bush, spacing: 9, open: 0.05, forest: 0.16, shore: 0.12 },
+      { prop: PropId.Fern, spacing: 5, open: 0.05, forest: 0.36, shore: 0.15 },
+      { prop: PropId.Reeds, spacing: 2.8, open: 0, forest: 0, shore: 0.35 },
+      { prop: PropId.Flowers, spacing: 8, open: 0.08, forest: 0.05 },
+      { prop: PropId.Grass, spacing: 4.2, open: 0.26, forest: 0.12, shore: 0.2 },
+      { prop: PropId.Pebbles, spacing: 11, open: 0.06, forest: 0.05, shore: 0.35 },
+    ],
+  },
+
+  [PlanetId.Swamp]: {
+    name: 'Swamp planet',
+    relief: 0.55,
+    mountains: { height: 90 },
+    forestThreshold: 0.05,
+    river: { type: RiverTypeId.Water, chance: 1, color: 0x466b58, foam: 0x9fc8a0 },
+    fields: [PropId.Podplant, PropId.SolarPanel],
+
+    ground: {
+      lowland: 0x4c625c,
+      highland: 0x68786a,
+      forest: 0x48505c,
+      dirt: 0x5f5648,
+      rock: 0x5c6664,
+      paved: 0x7d8580,
+      marking: 0xd8b050,
+      scorch: 0x38383a,
+      furrow: 0x4a4238,
+      ridge: 0x685c48,
+      shore: 0x6c6a50,
+      riverbed: 0x3c5046,
+    },
+    props: {
+      bark: 0x5a4a48,
+      barkDead: 0x5e5650,
+      rock: 0x62706c,
+      rockLight: 0x7f9a7a,
+      strata: 0x566460,
+      leaves: 0x3f6c60,
+      leavesLight: 0x6a9a78,
+      leavesDry: 0x5a6a48,
+      leavesDryLight: 0x94a060,
+      leavesPale: 0x4f7c74,
+      leavesPaleLight: 0x86b094,
+      grass: 0x4f7a5c,
+      grassLight: 0x86a870,
+      reed: 0x6c8458,
+      crop: 0x5a6a80,
+      cropLight: 0x90a0b8,
+      cap: 0x8c4468,
+      capLight: 0xc8708c,
+      hull: 0x8f9a92,
+      hullLight: 0xbcc6ba,
+      flowerCool: 0xc070d0,
+    },
+
+    sunlight: 0.8,
+    skylight: 1.15,
+    sunColor: 0xffe6bc,
+    ambientColor: 0xa0d0d0,
+    sky: 0x7fa8a0,
+    haze: 0xa9c4b4,
+    clouds: 0.75,
+    moons: [{ size: 0.12, heading: 0.13, elevation: 0.14, color: 0xdce8d0, shade: 0xa0b89c }],
+
+    scatter: [
+      { prop: PropId.Gnarltree, spacing: 11, open: 0.02, forest: 0.34, shore: 0.12 },
+      { prop: PropId.Mushroom, spacing: 9, open: 0.025, forest: 0.26, shore: 0.08 },
+      { prop: PropId.Boulder, spacing: 36, open: 0.12, forest: 0.12 },
+      { prop: PropId.Log, spacing: 20, open: 0.03, forest: 0.24 },
+      { prop: PropId.DeadTree, spacing: 18, open: 0.05, forest: 0.12, shore: 0.1 },
+      { prop: PropId.Rock, spacing: 14, open: 0.05, forest: 0.08, shore: 0.2 },
+      { prop: PropId.GlowPod, spacing: 7, open: 0.05, forest: 0.28, shore: 0.16 },
+      { prop: PropId.Bush, spacing: 9, open: 0.07, forest: 0.16, shore: 0.15 },
+      { prop: PropId.Fern, spacing: 6, open: 0.06, forest: 0.26, shore: 0.15 },
+      { prop: PropId.Reeds, spacing: 2.4, open: 0.012, forest: 0.02, shore: 0.6 },
+      { prop: PropId.Grass, spacing: 4.4, open: 0.24, forest: 0.14, shore: 0.25 },
+    ],
+  },
+
+  [PlanetId.Prairie]: {
+    name: 'Prairie planet',
+    relief: 0.95,
+    mountains: { height: 160, terrace: 45 },
+    forestThreshold: 0.2,
+    river: { type: RiverTypeId.Water, chance: 0.8, color: 0x4c8fa8, foam: 0xe6f0f4 },
+    fields: [PropId.Grain, PropId.Podplant, PropId.SolarPanel],
+
+    ground: {
+      lowland: 0x4a8c86,
+      highland: 0x8fae88,
+      forest: 0x4c6c7c,
+      dirt: 0x8a7078,
+      rock: 0x7c7488,
+      paved: 0x96949c,
+      marking: 0xeac25c,
+      scorch: 0x4a4048,
+      furrow: 0x5e4c58,
+      ridge: 0x7c6674,
+      shore: 0xc2b4b0,
+      riverbed: 0x4c7a8c,
+    },
+    props: {
+      bark: 0x5c4450,
+      barkPale: 0xe2d6d8,
+      rock: 0x7f778c,
+      rockLight: 0xb4aab8,
+      strata: 0x6c6478,
+      moss: 0x74a096,
+      leaves: 0xa8485e,
+      leavesLight: 0xe08484,
+      leavesDry: 0x7c4c8a,
+      leavesDryLight: 0xb480b8,
+      leavesPale: 0xc07858,
+      leavesPaleLight: 0xf0b888,
+      grass: 0x3f8a88,
+      grassLight: 0x86c4ac,
+      reed: 0x5a8c84,
+      reedHead: 0xa8485e,
+      crop: 0xb08a4c,
+      cropLight: 0xe6c674,
+      flowerWarm: 0xffb070,
+      flowerCool: 0xe070a0,
+    },
+
+    sunlight: 1,
+    skylight: 1,
+    sunColor: 0xffdcc0,
+    ambientColor: 0xb8b8f4,
+    sky: 0x8a94d0,
+    haze: 0xeccfcc,
+    clouds: 0.4,
+    moons: [
+      { size: 0.17, heading: -0.12, elevation: 0.15, color: 0xf0d0b0, shade: 0xc08c90, banded: true, ringed: true },
+      { size: 0.045, heading: 0.17, elevation: 0.13, color: 0xe8e4f0, shade: 0xa8a0c0 },
+    ],
+
+    scatter: [
+      { prop: PropId.Boulder, spacing: 34, open: 0.2, forest: 0.12 },
+      { prop: PropId.Oak, spacing: 8, open: 0.022, forest: 0.34 },
+      { prop: PropId.Birch, spacing: 7, open: 0.01, forest: 0.2, shore: 0.1 },
+      { prop: PropId.Spire, spacing: 40, open: 0.08, forest: 0.04 },
+      { prop: PropId.Log, spacing: 22, open: 0.01, forest: 0.16 },
+      { prop: PropId.Rock, spacing: 13, open: 0.07, forest: 0.1, shore: 0.25 },
+      { prop: PropId.Bush, spacing: 8, open: 0.05, forest: 0.2, shore: 0.12 },
+      { prop: PropId.Reeds, spacing: 2.6, open: 0, forest: 0, shore: 0.4 },
+      { prop: PropId.Flowers, spacing: 6, open: 0.14, forest: 0.05 },
+      { prop: PropId.Grass, spacing: 4, open: 0.34, forest: 0.14, shore: 0.2 },
+      { prop: PropId.Pebbles, spacing: 11, open: 0.07, forest: 0.05, shore: 0.4 },
+    ],
+  },
+
+  [PlanetId.Salt]: {
+    name: 'Salt planet',
+    relief: 0.6,
+    mountains: { height: 210, terrace: 60 },
+    forestThreshold: 0.24,
+    river: { type: RiverTypeId.Water, chance: 0.35, color: 0xa85a50, foam: 0xf4e4e0 },
+    fields: [PropId.SolarPanel],
+
+    ground: {
+      lowland: 0xd3cec8,
+      highland: 0xe8e4de,
+      forest: 0xc4a49c,
+      dirt: 0xa04c40,
+      rock: 0x8a4038,
+      paved: 0x9a9698,
+      marking: 0xe0a050,
+      scorch: 0x5a3430,
+      furrow: 0x7c3c34,
+      ridge: 0xa85a4c,
+      shore: 0xc88c80,
+      riverbed: 0x8c4038,
+    },
+    cracks: { size: 19, cover: 0.55, color: 0xb87466, glow: 0 },
+    props: {
+      rock: 0x8e4a42,
+      rockLight: 0xe0d4cc,
+      strata: 0xb06a5c,
+      moss: 0xe0d4cc,
+      crystal: 0xa83c48,
+      crystalLight: 0xe88a88,
+      crystalCore: 0xff6a70,
+      barkDead: 0x7a5a54,
+      leaves: 0x9a5a50,
+      leavesLight: 0xd0988a,
+      leavesDry: 0xa07058,
+      leavesDryLight: 0xd8b098,
+      leavesPale: 0xb0807a,
+      leavesPaleLight: 0xe0bcb4,
+      grass: 0xb0685c,
+      grassLight: 0xdca898,
+      hull: 0xa8a4a4,
+      hullLight: 0xdedad8,
+      power: 0xff8a5a,
+      glyph: 0xff5a6a,
+    },
+
+    sunlight: 1,
+    skylight: 1,
+    sunColor: 0xffe8d4,
+    ambientColor: 0xb0c0f0,
+    sky: 0x74a4cc,
+    haze: 0xe6dcd8,
+    clouds: 0.35,
+    moons: [
+      { size: 0.08, heading: -0.14, elevation: 0.17, color: 0xf0e8e4, shade: 0xc0a8a4 },
+      { size: 0.16, heading: 0.16, elevation: 0.09, color: 0xe0a89c, shade: 0xb07468, banded: true },
+    ],
+
+    scatter: [
+      { prop: PropId.Crystal, spacing: 10, open: 0.012, forest: 0.32, shore: 0.05 },
+      { prop: PropId.Spire, spacing: 26, open: 0.035, forest: 0.2 },
+      { prop: PropId.Boulder, spacing: 32, open: 0.14, forest: 0.18 },
+      { prop: PropId.Bones, spacing: 100, open: 0.16, forest: 0.05 },
+      { prop: PropId.Rock, spacing: 12, open: 0.07, forest: 0.16, shore: 0.2 },
+      { prop: PropId.Shards, spacing: 9, open: 0.05, forest: 0.35, shore: 0.1 },
+      { prop: PropId.Grass, spacing: 8, open: 0.04, forest: 0.05 },
+      { prop: PropId.Pebbles, spacing: 11, open: 0.06, forest: 0.12, shore: 0.3 },
     ],
   },
 }
 
 export const CAMERA = {
-  /** Metres from the camera beyond which nothing is drawn; reaches the far end of the `BACKDROP`. */
-  viewDistance: 2600,
+  /** Metres from the camera beyond which nothing is drawn; reaches past the `BACKDROP` to the moons (`MOON_DISTANCE`). */
+  viewDistance: 3000,
 
   minDistance: 10,
   maxDistance: 250,
@@ -776,7 +1213,7 @@ export const CAMERA = {
 
 /** Sun, sky light and post-processing behind the miniature look (see docs/design/art-style.md). */
 export const LIGHTING = {
-  /** Lux. The colors of the sun, sky light and sky belong to each of the `BIOMES`. */
+  /** Lux. Each of the `PLANETS` has its own colors, and scales the brightness of its sun and sky. */
   sunIlluminance: 6500,
   /** Direction the sunlight travels; a fairly low sun casts long, readable shadows. */
   sunDirection: [-1, -1, -0.6] as const,
@@ -792,7 +1229,7 @@ export const LIGHTING = {
   occlusionRadius: 1.5,
 }
 
-/** Air between the camera and the land: far ground fades into the biome's `haze`, and cloud shadows drift over the field. */
+/** Air between the camera and the land: far ground fades into the planet's `haze`, and cloud shadows drift over the field. */
 export const ATMOSPHERE = {
   /** Metres from the camera where the haze starts, and where it is thickest. */
   haze: [320, 1300] as const,
@@ -807,11 +1244,20 @@ export const ATMOSPHERE = {
   cloudShade: 0.24,
 }
 
-/** Metres per second the river's ripples drift. */
-export const RIVER_FLOW = 1.3
+/** Metres from the map center to the moons in the sky, beyond every mountain. */
+export const MOON_DISTANCE = 2200
 
-/** Radians per second a windmill's sails turn. */
-export const WINDMILL_SPEED = 0.5
+/** Lava, crystals, lights and screens: paint that shines by itself, day or night. */
+export const GLOW = {
+  /** Brightness of a fully glowing color; above 1 it burns out towards white. */
+  brightness: 1.35,
+  /** Strength of the soft halo around glowing things, and how bright a pixel must be to get one; 0 saves its cost. */
+  bloom: 0.12,
+  bloomThreshold: 1,
+}
+
+/** Radians per second a radar dish turns. */
+export const RADAR_SPEED = 0.6
 
 /** Final-image grading; section vectors are [shadows, midtones, highlights]. */
 export const COLOR_GRADING = {

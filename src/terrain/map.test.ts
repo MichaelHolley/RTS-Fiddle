@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { BiomeId, BIOMES, OBSTACLE_GAP, PropId, SOLDIER_RADIUS } from '../config'
-import { biomeOf } from './biome'
+import { PlanetId, PLANETS, OBSTACLE_GAP, PropId, SOLDIER_RADIUS } from '../config'
+import { planetOf } from './planet'
 import { createObstacleField, gapBetween, isBlocked, obstacleAt, placeObstacle, pushOutOfObstacles } from './collision'
 import { nearDeployment, planMap } from './layout'
 import { placeObstacles } from './obstacles'
@@ -11,7 +11,7 @@ const TOLERANCE = 1e-6
 
 test('every map leaves soldiers a way between obstacles and open ground to deploy on', () => {
   for (const seed of SEEDS) {
-    const { list } = placeObstacles(planMap(seed, biomeOf(seed)))
+    const { list } = placeObstacles(planMap(seed, planetOf(seed)))
     expect(list.length).toBeGreaterThan(0)
 
     const tight = list.flatMap((a, i) => {
@@ -29,13 +29,13 @@ test('every map leaves soldiers a way between obstacles and open ground to deplo
   }
 })
 
-test('the first seeds cover every biome', () => {
-  expect(new Set(SEEDS.map(biomeOf)).size).toBe(Object.keys(BiomeId).length)
-  expect(Object.values(BIOMES)).toContain(biomeOf(1))
+test('the first seeds cover every planet', () => {
+  expect(new Set(SEEDS.map(planetOf)).size).toBe(Object.keys(PlanetId).length)
+  expect(Object.values(PLANETS)).toContain(planetOf(1))
 })
 
 test('soldiers pushed out of a long obstacle end up at its nearest edge', () => {
-  const wall = obstacleAt(PropId.Barn, 3, -4, 0.7, 1)
+  const wall = obstacleAt(PropId.Hangar, 3, -4, 0.7, 1)
   const field = createObstacleField()
   expect(placeObstacle(field, wall, OBSTACLE_GAP)).toBe(true)
   expect(placeObstacle(field, wall, OBSTACLE_GAP)).toBe(false)

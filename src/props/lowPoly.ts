@@ -30,6 +30,11 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[0] * b[1] - a[1] * b[0],
 ]
 
+const unit = (a: Vec3): Vec3 => {
+  const length = Math.hypot(...a) || 1
+  return [a[0] / length, a[1] / length, a[2] / length]
+}
+
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 
 /** Joins parts into one mesh. Flat-shaded: every triangle gets its own vertices and face normal, for a low-poly look. */
@@ -200,6 +205,136 @@ export function gable([x, y, z]: Vec3, [width, height, depth]: Vec3, color: Prop
       [a, c, e],
     ],
     inside: [x, y + height / 3, z],
+    color,
+    top,
+  }
+}
+
+/** A smooth half ball standing on `y`, `radius` across and `height` tall. */
+export function dome(
+  segments: number,
+  [x, y, z]: Vec3,
+  [radius, height]: readonly [number, number],
+  color: PropColor,
+  top?: PropColor,
+): Part {
+  const rings = [0, 0.5, 1].map((lift) => {
+    const angle = (lift * Math.PI) / 3
+    return ring(segments, Math.cos(angle) * radius, y + Math.sin(angle) * height)
+  })
+  const triangles = [...band(rings[0], rings[1]), ...band(rings[1], rings[2]), ...fan([0, y + height, 0], rings[2])]
+  return moved({ triangles, inside: [0, y + height / 4, 0], color, top }, [x, 0, z])
+}
+
+/** A half cylinder lying along x like a tunnel, standing on `y`. */
+export function vault(
+  [x, y, z]: Vec3,
+  [length, height, depth]: Vec3,
+  color: PropColor,
+  top?: PropColor,
+  segments = 6,
+): Part {
+  const arch = (at: number): Vec3[] =>
+    Array.from({ length: segments + 1 }, (_, i) => {
+      const angle = (i / segments) * Math.PI
+      return [at, y + Math.sin(angle) * height, z + (Math.cos(angle) * depth) / 2]
+    })
+  const left = arch(x - length / 2)
+  const right = arch(x + length / 2)
+  return {
+    triangles: [...band(left, right), ...fan([x - length / 2, y, z], left), ...fan([x + length / 2, y, z], right)],
+    inside: [x, y + height / 3, z],
+    color,
+    top,
+  }
+}
+
+/** A rectangle across the x axis: where it is, the height of its lower edge, and its size. */
+export interface Section {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** A hull stretched along x between two rectangles; `z` moves it sideways. */
+export function loft(from: Section, to: Section, color: PropColor, top?: PropColor, z = 0): Part {
+  const [a, b] = [from, to].map(({ x, y, width, height }): Vec3[] => [
+    [x, y, z - width / 2],
+    [x, y, z + width / 2],
+    [x, y + height, z + width / 2],
+    [x, y + height, z - width / 2],
+  ])
+  return {
+    triangles: [...band(a, b), [a[0], a[1], a[2]], [a[0], a[2], a[3]], [b[0], b[1], b[2]], [b[0], b[2], b[3]]],
+    inside: [(from.x + to.x) / 2, (from.y + to.y) / 2 + (from.height + to.height) / 4, z],
+    color,
+    top,
+  }
+}
+
+/** A box whose upper face has a size of its own, standing on `y` with its middle at `(x, z)`. */
+export function block(
+  [x, y, z]: Vec3,
+  height: number,
+  [width, depth]: readonly [number, number],
+  [topWidth, topDepth]: readonly [number, number],
+  color: PropColor,
+  top?: PropColor,
+): Part {
+  const corners = (level: number, w: number, d: number): Vec3[] => [
+    [x - w / 2, level, z - d / 2],
+    [x + w / 2, level, z - d / 2],
+    [x + w / 2, level, z + d / 2],
+    [x - w / 2, level, z + d / 2],
+  ]
+  const lower = corners(y, width, depth)
+  const upper = corners(y + height, topWidth, topDepth)
+  return {
+    triangles: [
+      ...band(lower, upper),
+      [upper[0], upper[1], upper[2]],
+      [upper[0], upper[2], upper[3]],
+      [lower[0], lower[1], lower[2]],
+      [lower[0], lower[2], lower[3]],
+    ],
+    inside: [x, y + height / 2, z],
+    color,
+    top,
+  }
+}
+
+/** A straight bar between two points, narrowing from one radius to the other. */
+export function strut(
+  from: Vec3,
+  to: Vec3,
+  [start, end]: readonly [number, number],
+  color: PropColor,
+  top?: PropColor,
+  segments = 4,
+): Part {
+  const along = sub(to, from)
+  // Any direction not in line with the bar gives two directions square to it.
+  const helper: Vec3 = Math.abs(along[1]) > Math.hypot(along[0], along[2]) ? [1, 0, 0] : [0, 1, 0]
+  const right = unit(cross(along, helper))
+  const up = unit(cross(right, along))
+
+  const end3 = (center: Vec3, radius: number): Vec3[] =>
+    Array.from({ length: segments }, (_, i) => {
+      const angle = ((i + 0.5) / segments) * Math.PI * 2
+      const [r, u] = [Math.cos(angle) * radius, Math.sin(angle) * radius]
+      return [
+        center[0] + right[0] * r + up[0] * u,
+        center[1] + right[1] * r + up[1] * u,
+        center[2] + right[2] * r + up[2] * u,
+      ]
+    })
+
+  const a = end3(from, start)
+  const b = end3(to, end)
+  return {
+    triangles: [...band(a, b), ...fan(from, a), ...fan(to, b)],
+    inside: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
     color,
     top,
   }
