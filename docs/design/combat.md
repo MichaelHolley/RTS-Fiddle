@@ -5,8 +5,8 @@ Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sid
 ## Health and casualties
 
 - Every soldier has its unit type's `health`. A soldier at zero health dies and is removed.
-- The survivors close ranks: the unit keeps its files and loses rear ranks, and its front rank holds its ground. Survivors keep their places; only the nearest soldiers, usually from the rear rank, step up to fill the gaps, so a unit under fire doesn't reshuffle.
-- A unit in melee doesn't close ranks until the fight around it ends, so survivors keep fighting where they stand instead of walking to new slots, as in Total War.
+- A unit in a fight doesn't rearrange when soldiers die: survivors keep their places and the gaps stay open. This holds for every unit type while the unit is in melee, firing, or targeted by a firing enemy unit, halted or marching. A new order still forms the unit up afresh.
+- Once the fight ends, the survivors close ranks: the unit keeps its files and loses rear ranks, and its front rank holds its ground. Survivors keep their places; only the nearest soldiers, usually from the rear rank, step up to fill the gaps.
 - A unit whose last soldier dies is gone, and drops out of selection and control groups.
 - Units fight to the last soldier; there is no morale yet.
 

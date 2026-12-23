@@ -5,7 +5,7 @@ import { gridLayout } from '../units/formation'
 import type { GridLayout, SlotOffset } from '../units/formation'
 import { MoveSystem } from '../units/movement'
 import { Melee } from './engagement'
-import { RangedSystem } from './ranged'
+import { Ranged, RangedSystem } from './ranged'
 
 const SOLDIERS = [Soldier, Combatant]
 const SLOT_EPSILON = 0.01
@@ -89,12 +89,13 @@ function closeRanks(world: World, unit: number, survivors: readonly number[]): v
 }
 
 /**
- * Removes soldiers out of health; a unit with no soldiers left is destroyed. Units in melee hold off closing ranks
- * until the fight around them ends, so survivors keep fighting where they stand instead of walking to new slots.
+ * Removes soldiers out of health; a unit with no soldiers left is destroyed. Units in melee, firing or under fire hold
+ * off closing ranks until that fight ends, so survivors keep fighting where they stand instead of walking to new slots.
  */
 function removeDead(world: World): void {
   const { depleted, survivors } = world.resource(Deaths)
   const { engaged, closing } = world.resource(Melee)
+  const { targets } = world.resource(Ranged)
   const soldiers = world.storage(Soldier)
   const { health } = world.storage(Combatant)
   const glows = world.storage(SoldierGlow)
@@ -112,12 +113,14 @@ function removeDead(world: World): void {
   for (const unit of depleted) survivors.set(unit, [])
   for (const eid of world.query(SOLDIERS)) survivors.get(soldiers.unit.get(eid))?.push(eid)
 
+  const inFight = new Set([...engaged, ...closing, ...targets.keys(), ...targets.values()])
+
   for (const [unit, members] of survivors) {
     if (!world.has(unit, Unit)) depleted.delete(unit)
     else if (members.length === 0) {
       world.destroy(unit)
       depleted.delete(unit)
-    } else if (!engaged.has(unit) && !closing.has(unit)) {
+    } else if (!inFight.has(unit)) {
       closeRanks(world, unit, members)
       depleted.delete(unit)
     }

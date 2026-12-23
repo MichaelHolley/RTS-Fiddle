@@ -12,7 +12,13 @@ import { cooldownAfter, Melee } from './engagement'
 const UNITS = [Unit]
 const SOLDIERS = [Soldier, Combatant]
 
-const RangedScratch: Resource<{ members: Map<number, number[]>; targets: Map<number, number> }> = {
+interface RangedState {
+  members: Map<number, number[]>
+  /** The enemy unit each halted ranged unit fires at this tick. */
+  targets: Map<number, number>
+}
+
+export const Ranged: Resource<RangedState> = {
   create: () => ({ members: new Map(), targets: new Map() }),
 }
 
@@ -100,7 +106,7 @@ function shoot(world: World, eid: number, target: number, ranged: RangedStats, f
 
 /** Each ready soldier of a halted ranged unit fires at a random soldier of its unit's target, if that one is in range. */
 function fire(world: World): void {
-  const { members, targets } = world.resource(RangedScratch)
+  const { members, targets } = world.resource(Ranged)
   const roll = world.resource(BattleRandom)
   const { fighting } = world.resource(Melee)
   const { faction } = world.storage(Unit)
