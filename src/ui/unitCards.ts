@@ -96,7 +96,7 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
   panel.id = 'unit-cards'
   const trays = Object.values(FACTIONS).map((faction) => {
     const side = part(panel, 'tray-side', 'div')
-    side.style.setProperty('--faction', cssColor(faction.laserColor))
+    side.style.setProperty('--faction', cssColor(faction.color))
     const caption = part(side, 'tray-caption', 'div')
     const tray = part(side, 'tray paint', 'div')
     return { caption, melee: createRow(tray, 'melee'), ranged: createRow(tray, 'ranged') }

@@ -1,6 +1,6 @@
 # Combat
 
-Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sides of the map center, front lines facing each other. Each army deploys melee units in front and ranged units behind, as in Total War; a role with more than `DEPLOY_LINE_UNITS` units deploys in several even lines, so a large army stands as a deep block rather than one line across the map. Blue starts in front of the camera. In the demo the player commands both sides. Soldiers are tinted in their faction's color so the sides read apart.
+Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sides of the map center, front lines facing each other. Each army deploys melee units in front and ranged units behind, as in Total War; a role with more than `DEPLOY_LINE_UNITS` units deploys in several even lines, so a large army stands as a deep block rather than one line across the map. Blue starts in front of the camera. In the demo the player commands both sides. Soldiers wear their faction's [team color](units.md#team-color) so the sides read apart.
 
 ## Health and casualties
 
@@ -12,7 +12,7 @@ Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sid
 
 ## Ranged fire
 
-- Unit types with `ranged` stats (the Trooper) fire laser bolts in their faction's `laserColor`: blue for Blue, red for Red.
+- Unit types with `ranged` stats (the Trooper) fire laser bolts in their faction's [team color](units.md#team-color).
 - A unit fires only while halted: at the unit it was ordered to attack (see [controls](controls.md#attack)) once that unit's center is within `range`, otherwise at the nearest enemy unit whose center is within `range`. Each soldier shoots once per `interval` (varied by `ATTACK_JITTER` so a unit doesn't fire in lockstep) at a random soldier of the target unit that is within its own `range`, turning to face it.
 - A shot hits with chance `accuracy`. A hit takes `damage` when the bolt arrives; a miss lands within `LASER_MISS_SPREAD` of the target. Bolts fly at `LASER_BOLT.speed`.
 - A soldier fighting in melee does not fire.

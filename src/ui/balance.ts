@@ -14,7 +14,7 @@ export function mountBalance(container: HTMLElement): (tally: Tally) => void {
   bar.className = 'balance-bar'
 
   const sides = Object.values(FACTIONS).map((faction, index) => {
-    const color = cssColor(faction.laserColor)
+    const color = cssColor(faction.color)
     const label = part(panel, 'balance-side paint', 'div')
     label.style.setProperty('--faction', color)
     part(label, 'balance-name').textContent = faction.name

@@ -13,3 +13,12 @@ A unit type (`UnitTypeId`) has its stats in `UNIT_TYPES`: name, full-strength si
 
 - **Trooper**: ranged line infantry with a long, heavy laser rifle with a rectangular shaft. Standing still, soldiers stand side-on with the stock in the right shoulder and aim down the sights; on the move they run leaning forward with the rifle held across the chest in both hands.
 - **Vanguard**: heavily armoured melee infantry with a lightning sword and a blue holo shield. Slower than troopers because of the armour, with fewer soldiers per unit, deployed in the front line ahead of them. Tougher and far deadlier in melee than troopers, with no ranged attack.
+
+## Team color
+
+Each faction has one `color` in `FACTIONS`, and any color works: its soldiers' accent armor, its laser bolts and its side of the HUD all follow it.
+
+- Every unit type wears the color on both pauldrons and on the helmet (the Trooper's crown, the Vanguard's crest), the parts seen best from a camera looking down. The rest of the armor stays white, so the accent stands out. A new unit type needs an accent of the same weight.
+- Beyond `SOLDIER_FAR_DISTANCE` those parts shrink to a few pixels, so the color washes over the whole soldier (`SOLDIER_FAR_WASH`).
+- Greens and yellow-greens work but blend into the grass, so they make poor team colors.
+- The Vanguard's holo shield and sword glow blue on every side: they show the unit type, not the team.

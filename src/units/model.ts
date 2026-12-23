@@ -1,14 +1,27 @@
 import { ImageFilterMode, Materials, Meshes, registerImage, StandardMaterial, Transform } from '@dylanebert/shallot'
 import type { MeshHandle, Resource, World } from '@dylanebert/shallot'
+import type { Image } from '@dylanebert/shallot/rendering'
 import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
-import { FACTIONS, SOLDIER_FAR_DISTANCE, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
+import {
+  FACTIONS,
+  SOLDIER_FAR_DISTANCE,
+  SOLDIER_FAR_WASH,
+  SOLDIER_LOD_DISTANCE,
+  UNIT_TYPES,
+  UnitTypeId,
+} from '../config'
 import type { UnitType } from '../config'
 import { celMaterial } from '../scene/celMaterial'
+import { linear } from '../scene/color'
 import { loadGlb } from '../scene/gltf'
+import { rgbaImage } from '../scene/image'
 import { RtsView } from '../scene/world'
 
 const LOD_DISTANCE_SQ = SOLDIER_LOD_DISTANCE * SOLDIER_LOD_DISTANCE
 const FAR_DISTANCE_SQ = SOLDIER_FAR_DISTANCE * SOLDIER_FAR_DISTANCE
+
+/** sRGB hex of the palette cell the models use for team-colored parts (`ACCENT` in their Blender build scripts). */
+const TEAM_MARKER = 0xff00ff
 
 export interface SoldierFrames {
   idle: MeshHandle
@@ -28,9 +41,12 @@ export interface SoldierModel {
   far: SoldierFrames
 
   glow: GlowModel | undefined
+  /** The palette as exported, with the team marker unpainted. */
   palette: number
-  /** Indexed by `FactionId`. */
+  /** Indexed by `FactionId`, each with the team-colored parts in the faction's color. */
   materials: MaterialHandle[]
+  /** The same with the color washed over the whole soldier, for the `far` frames. */
+  farMaterials: MaterialHandle[]
 }
 
 /** Indexed by `UnitTypeId`. */
@@ -49,6 +65,27 @@ function glowMaterial(world: World, palette: number): MaterialHandle {
   return world
     .resource(Materials)
     .add(StandardMaterial({ baseColorTexture: palette, unlit: true }), { alphaMode: { kind: 'add' }, cullMode: 'none' })
+}
+
+/** A copy of the palette with every `TEAM_MARKER` pixel in `color`, so painting a team costs nothing per frame. */
+function paintTeam(palette: Image, color: number, model: string): Image {
+  const pixels = palette.levels[0].slice()
+
+  let painted = false
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]) !== TEAM_MARKER) continue
+    pixels.set([color >> 16, (color >> 8) & 0xff, color & 0xff], i)
+    painted = true
+  }
+
+  if (!painted) throw new Error(`${model} has no team-colored parts`)
+  return rgbaImage(palette.width, palette.height, pixels)
+}
+
+/** Linear RGBA that multiplies white armor most of the way to `color`. */
+function farWash(color: number): [number, number, number, number] {
+  const wash = (shift: number): number => 1 - SOLDIER_FAR_WASH * (1 - linear(((color >> shift) & 0xff) / 255))
+  return [wash(16), wash(8), wash(0), 1]
 }
 
 interface Point3 {
@@ -91,9 +128,16 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
   })
 
   const nearest = ImageFilterMode.Nearest
-  const palette = registerImage(world, () => images[0], {
-    sampler: { magFilter: nearest, minFilter: nearest, mipmapFilter: nearest },
-  })
+  const register = (image: Image): number =>
+    registerImage(world, () => image, {
+      sampler: { magFilter: nearest, minFilter: nearest, mipmapFilter: nearest },
+    })
+
+  const palette = register(images[0])
+  const factions = Object.values(FACTIONS).map(({ color }) => ({
+    color,
+    palette: register(paintTeam(images[0], color, type.model)),
+  }))
 
   return {
     detail: frames(''),
@@ -102,7 +146,8 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
 
     glow: meshes.has('fx_idle') ? { frames: frames('fx_'), material: glowMaterial(world, palette) } : undefined,
     palette,
-    materials: Object.values(FACTIONS).map((faction) => soldierMaterial(world, palette, faction.tint)),
+    materials: factions.map((faction) => soldierMaterial(world, faction.palette)),
+    farMaterials: factions.map((faction) => soldierMaterial(world, faction.palette, farWash(faction.color))),
   }
 }
 

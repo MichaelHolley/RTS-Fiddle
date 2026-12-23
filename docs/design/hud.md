@@ -6,7 +6,7 @@ The battle HUD follows Total War's layout: army strength on top, game speed in a
 
 The HUD belongs to the same painted tabletop as the battlefield (see [art style](art-style.md)), so it uses the miniatures' own materials instead of dark glass panels:
 
-- **Army paint**: everything that belongs to a faction is a flat block of its color, derived from `laserColor`, with a lit and a shaded step like the cel shading.
+- **Army paint**: everything that belongs to a faction is a flat block of its color, derived from its [team color](units.md#team-color), with a lit and a shaded step like the cel shading.
 - **Bare plastic**: controls that belong to no faction are the grey of an unpainted miniature.
 - **Ink**: every block, and all text standing on the battlefield, has the soldiers' dark outline (`SOLDIER_OUTLINE`).
 - **Yellow means an order** and **white means selected**, on the cards as on the ground: order markers are yellow, and selection rings and selected cards are white.

@@ -99,7 +99,7 @@ function shoot(world: World, eid: number, target: number, ranged: RangedStats, f
   aim[1] = translation.y.get(target) + SOLDIER_CENTER_HEIGHT
   aim[2] = tz + Math.sin(angle) * spread
 
-  launchBolt(world, muzzle, aim, hit ? world.ref(target) : 0, ranged.damage, FACTIONS[faction].laserColor)
+  launchBolt(world, muzzle, aim, hit ? world.ref(target) : 0, ranged.damage, FACTIONS[faction].color)
   faceTarget(world, eid, x, z, Math.atan2(tx - x, tz - z))
   return true
 }

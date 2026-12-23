@@ -25,7 +25,7 @@ export const SoldierLod: Resource<{ highlight: boolean; lod: number; far: number
   create: () => ({ highlight: false, lod: 0, far: 0 }),
 }
 
-function updateLodDebug(world: World): void {
+function paintSoldiers(world: World): void {
   const state = world.resource(SoldierLod)
   if (anyKey(world.resource(Devices).keys.pressed, KEYS.lodDebug)) state.highlight = !state.highlight
 
@@ -45,15 +45,19 @@ function updateLodDebug(world: World): void {
 
     const unit = soldiers.unit.get(eid)
     const type = units.type.get(unit)
+    const model = models[type]
+    const paints = detail === 'far' ? model.farMaterials : model.materials
+
     const tinted = state.highlight && detail !== 'detail'
-    const wanted = (tinted ? tints[type][detail] : models[type].materials[units.faction.get(unit)]).material
+    const wanted = (tinted ? tints[type][detail] : paints[units.faction.get(unit)]).material
 
     if (material.get(eid) !== wanted) material.set(eid, wanted)
   }
 }
 
-export const LodDebugSystem: System = {
-  name: 'soldierLodDebug',
+/** Picks each soldier's material: its faction's paint for its distance, or the LOD debug tint. */
+export const PaintSystem: System = {
+  name: 'soldierPaint',
   group: 'simulation',
-  update: updateLodDebug,
+  update: paintSoldiers,
 }

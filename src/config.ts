@@ -73,10 +73,8 @@ export interface Faction {
   name: string
   /** Units deployed at start unless `BattleSetup` says otherwise, in deployment order: the front line first. */
   army: readonly UnitTypeId[]
-  /** Linear RGBA multiplied into the soldier texture so the sides read apart. */
-  tint: readonly [number, number, number, number]
-  /** sRGB hex color of the faction's laser bolts. */
-  laserColor: number
+  /** Team color as sRGB hex: the soldiers' accent armor, laser bolts and HUD. */
+  color: number
 }
 
 export const FactionId = { Blue: 0, Red: 1 } as const
@@ -84,8 +82,8 @@ export type FactionId = (typeof FactionId)[keyof typeof FactionId]
 
 /** The two sides; both are player-controlled in the demo. Blue deploys in front of the starting camera. */
 export const FACTIONS: Record<FactionId, Faction> = {
-  [FactionId.Blue]: { name: 'Blue', army: ARMY, tint: [0.6, 0.75, 1, 1], laserColor: 0x4da6ff },
-  [FactionId.Red]: { name: 'Red', army: ARMY, tint: [1, 0.5, 0.45, 1], laserColor: 0xff3b30 },
+  [FactionId.Blue]: { name: 'Blue', army: ARMY, color: 0x4da6ff },
+  [FactionId.Red]: { name: 'Red', army: ARMY, color: 0xff3b30 },
 }
 
 /** Metres between the two armies' centers at deployment. */
@@ -116,6 +114,9 @@ export const SOLDIER_CENTER_HEIGHT = 0.9
 export const SOLDIER_LOD_DISTANCE = 35
 /** Metres from the camera beyond which soldiers show the cheapest `far_` frames; a soldier there is ~30 px tall. */
 export const SOLDIER_FAR_DISTANCE = 80
+
+/** Share of the team color, 0 to 1, washed over a whole soldier beyond `SOLDIER_FAR_DISTANCE`, where its accents get tiny. */
+export const SOLDIER_FAR_WASH = 0.75
 
 export const RUN_CYCLE_LENGTH = 3
 export const RUN_CYCLE_JITTER = 0.15

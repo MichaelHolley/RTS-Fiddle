@@ -24,6 +24,7 @@ To change a model, edit it in Blender and run its export script. All rigs share 
 - The same set prefixed `far_`, baked from `<Type>_LOD` after the export script's decimation: a few hundred triangles.
 - Optionally the same set prefixed `fx_`, baked from `<Type>_FX`: glowing parts (the Vanguard's holo shield, blade aura and lightning arcs). The game draws these unlit and additively, so their palette colors set how much light they add.
 - All meshes share one embedded palette PNG that their UVs point into.
+- Team-colored parts (`ACCENT` in the build scripts) use a pure magenta palette cell. The game replaces exactly that color with each faction's `color` when it loads the model, and refuses a model without it. Use magenta for nothing else.
 - `src/scene/gltf.ts` only reads unstrided float POSITION/NORMAL/TEXCOORD_0 with one primitive per mesh.
 
 The Vanguard's lightning arcs move between run frames: a geometry nodes modifier (`Arcs`) offsets each arc by a random amount seeded by the frame number, so the baked frames flicker.
