@@ -35,15 +35,16 @@ function dressSoldiers(world: World): void {
   // Copied first: adding components and glow entities would change the query while it is walked.
   for (const soldier of Array.from(world.query(SOLDIERS))) {
     const unit = soldiers.unit.get(soldier)
+    const faction = units.faction.get(unit)
     const model = models[units.type.get(unit)]
 
     world.add(soldier, MeshInstance, { mesh: model.detail.idle })
-    world.add(soldier, MeshMaterial, model.materials[units.faction.get(unit)])
+    world.add(soldier, MeshMaterial, model.materials[faction])
 
     // Occlusion-aware, so the band doesn't draw through trees and hills.
     world.add(soldier, Outline, { ...SOLDIER_OUTLINE, occlude: 1 })
 
-    if (model.glow) world.add(soldier, SoldierGlow, { entity: spawnGlow(world, soldier, model.glow) })
+    if (model.glow) world.add(soldier, SoldierGlow, { entity: spawnGlow(world, soldier, model.glow, faction) })
   }
 }
 

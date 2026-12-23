@@ -29,13 +29,13 @@ function copyPlacement({ translation: t, rotation: r }: Placement, from: number,
 }
 
 /** Creates the entity drawing a soldier's glowing parts. Shallot has no transform hierarchy, so `GlowSystem` moves it. */
-export function spawnGlow(world: World, soldier: number, glow: GlowModel): number {
+export function spawnGlow(world: World, soldier: number, glow: GlowModel, faction: number): number {
   const eid = world.create()
   world.add(eid, Transform)
   copyPlacement(world.storage(Transform), soldier, eid)
 
   world.add(eid, MeshInstance, { mesh: glow.frames.idle })
-  world.add(eid, MeshMaterial, glow.material)
+  world.add(eid, MeshMaterial, glow.materials[faction])
   world.add(eid, NotShadowCaster)
 
   return eid

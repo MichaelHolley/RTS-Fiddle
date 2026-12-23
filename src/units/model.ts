@@ -31,7 +31,8 @@ export interface SoldierFrames {
 /** The `fx_` frames of a model's glowing parts, drawn on a second entity per soldier. */
 export interface GlowModel {
   frames: SoldierFrames
-  material: MaterialHandle
+  /** Indexed by `FactionId`. */
+  materials: MaterialHandle[]
 }
 
 /** One unit type's soldier meshes. */
@@ -60,11 +61,24 @@ export function soldierMaterial(
   return celMaterial(world, { baseColor, baseColorTexture: palette, perceptualRoughness: 0.6 })
 }
 
+/** Linear RGB, each channel 0 to 1. */
+function linearRgb(color: number): [number, number, number] {
+  return [linear((color >> 16) / 255), linear(((color >> 8) & 0xff) / 255), linear((color & 0xff) / 255)]
+}
+
 // Additive and unlit so the glow brightens whatever is behind it and stays bright in shadow.
-function glowMaterial(world: World, palette: number): MaterialHandle {
+function glowMaterial(world: World, palette: number, color: number): MaterialHandle {
+  const [r, g, b] = linearRgb(color)
+
+  // Scaled to full brightness, as a dark color would add next to no light.
+  const peak = Math.max(r, g, b) || 1
+
   return world
     .resource(Materials)
-    .add(StandardMaterial({ baseColorTexture: palette, unlit: true }), { alphaMode: { kind: 'add' }, cullMode: 'none' })
+    .add(StandardMaterial({ baseColor: [r / peak, g / peak, b / peak, 1], baseColorTexture: palette, unlit: true }), {
+      alphaMode: { kind: 'add' },
+      cullMode: 'none',
+    })
 }
 
 /** A copy of the palette with every `TEAM_MARKER` pixel in `color`, so painting a team costs nothing per frame. */
@@ -84,8 +98,8 @@ function paintTeam(palette: Image, color: number, model: string): Image {
 
 /** Linear RGBA that multiplies white armor most of the way to `color`. */
 function farWash(color: number): [number, number, number, number] {
-  const wash = (shift: number): number => 1 - SOLDIER_FAR_WASH * (1 - linear(((color >> shift) & 0xff) / 255))
-  return [wash(16), wash(8), wash(0), 1]
+  const [r, g, b] = linearRgb(color).map((channel) => 1 - SOLDIER_FAR_WASH * (1 - channel))
+  return [r, g, b, 1]
 }
 
 interface Point3 {
@@ -144,7 +158,9 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
     lod: frames('lod_'),
     far: frames('far_'),
 
-    glow: meshes.has('fx_idle') ? { frames: frames('fx_'), material: glowMaterial(world, palette) } : undefined,
+    glow: meshes.has('fx_idle')
+      ? { frames: frames('fx_'), materials: factions.map(({ color }) => glowMaterial(world, palette, color)) }
+      : undefined,
     palette,
     materials: factions.map((faction) => soldierMaterial(world, faction.palette)),
     farMaterials: factions.map((faction) => soldierMaterial(world, faction.palette, farWash(faction.color))),
