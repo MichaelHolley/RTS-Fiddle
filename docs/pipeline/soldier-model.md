@@ -13,9 +13,9 @@ Each unit type has a `.blend` in `assets/` holding the mesh, the rig, the `Run` 
 
 - `build_<type>.py` rebuilds the mesh, the rig and the palette.
 - `animate_trooper.py` generates the Trooper's `Run` and `Aim` actions: foot placement and the two-handed grip are solved with IK (inverse kinematics: joint angles worked out from where the feet and hands must be). Re-run it after `build_trooper.py`.
-- `export_<type>.py` bakes the frames and writes the GLB. It derives the far mesh itself by decimating `<Type>_LOD` to `FAR_DECIMATE` of its triangles (a symmetric collapse, which keeps the palette UVs clean), so rebuilding a mesh never leaves the far mesh stale.
+- `export_<type>.py` bakes the frames and writes the GLB. It derives the far mesh itself by decimating `<Type>_LOD` to `FAR_DECIMATE` of its triangles (a symmetric collapse, which keeps the palette UVs clean; the Trooper's rifle is left out of it, as its thin boxes would collapse into a spike), so rebuilding a mesh never leaves the far mesh stale.
 
-To change a model, edit it in Blender and run its export script. All rigs share the trooper's joints and bone names, so a new unit type can copy the `Run` action from `trooper.blend`. The Trooper's rig also has a `gun` bone (child of `chest`) that carries the carbine, so both hands can hold it.
+To change a model, edit it in Blender and run its export script. All rigs share the trooper's joints and bone names, so a new unit type can copy the `Run` action from `trooper.blend`. The Trooper's rig also has a `gun` bone (child of `chest`) that carries the rifle, so both hands can hold it.
 
 ## GLB layout
 

@@ -144,8 +144,8 @@ export const LASER_BOLT = {
   length: 2.5,
   /** Screen pixels. */
   width: 3,
-  /** Metres above the soldier's feet the bolt leaves the carbine. */
-  muzzleHeight: 1.35,
+  /** Metres above the soldier's feet the bolt leaves the rifle. */
+  muzzleHeight: 1.43,
 }
 
 export const MAP_SIZE = 800
