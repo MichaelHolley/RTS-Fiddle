@@ -6,6 +6,7 @@ import { CommandPlugin } from './input/commands'
 import { GameSpeedPlugin } from './input/gameSpeed'
 import { SelectionPlugin } from './input/selection'
 import { PropsPlugin } from './props/props'
+import { UnitActionPlugin } from './input/unitActions'
 import { TiltShiftPlugin } from './scene/tiltShift'
 import { WorldPlugin } from './scene/world'
 import { TerrainPlugin } from './terrain/terrain'
@@ -24,6 +25,7 @@ export const RtsPlugin: Plugin = {
     CombatPlugin,
     SelectionPlugin,
     CommandPlugin,
+    UnitActionPlugin,
     GameSpeedPlugin,
     MarkersPlugin,
     DiagnosticsOverlayPlugin,

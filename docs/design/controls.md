@@ -48,10 +48,14 @@ A unit fighting in melee holds where it is, whoever it fights. The order ends wh
 
 Right-drag past `FRONTAGE_DRAG_THRESHOLD_PX`: the drag line becomes the front rank. As in Total War, melee units take the front lines and ranged units the lines behind them, `UNIT_LINE_GAP` apart, so the melee screens the ranged. A line holds as many units as fit the drag at `UNIT_WRAP_FILES` files each; the rest stack into further lines behind, so a short drag gives a deep block of units and a long drag a single wide line. Lines of one role hold equally many units, give or take one, and the units already furthest forward take the front lines. In each line, units are placed in their current left-to-right order along the drag, each getting width in proportion to its soldier count, with `UNIT_GAP` between units and at least `UNIT_MIN_FILES` files. The drag direction is the units' right, so dragging left-to-right on screen faces away from the camera. Footprint outlines with a facing arrow preview the result while dragging; dragging back within the threshold cancels the frontage, so the release is a plain move or attack. The threshold is larger than the box-select one so a click with a slightly shaky mouse never turns units.
 
+## Unit actions
+
+Split and Join work by key or by the buttons of the HUD's action panel, which shows their keys (see [HUD](hud.md#unit-actions)). The keys are ignored while Ctrl is held.
+
 ## Split
 
-Each selected unit with at least `UNIT_SPLIT_MIN_SOLDIERS` soldiers splits into a left and a right half standing side by side on its front rank. The right half is a new unit that joins the original's control groups; both stay selected. Ignored while Ctrl is held. Deviation from Total War, see [total-war.md](total-war.md).
+Each selected unit with at least `UNIT_SPLIT_MIN_SOLDIERS` soldiers splits into a left and a right half standing side by side on its front rank. The right half is a new unit that joins the original's control groups; both stay selected. Deviation from Total War, see [total-war.md](total-war.md).
 
 ## Join
 
-Only units of the same type and faction merge. For each type and faction in the selection, the largest selected unit absorbs the others and reforms at their soldier-weighted center with their fronts combined. Absorbed units are destroyed and replaced in control groups by the absorbing unit. Ignored while Ctrl is held. Deviation from Total War, see [total-war.md](total-war.md).
+Only units of the same type and faction merge. For each type and faction in the selection, the largest selected unit absorbs the others and reforms at their soldier-weighted center with their fronts combined. Absorbed units are destroyed and replaced in control groups by the absorbing unit. Deviation from Total War, see [total-war.md](total-war.md).

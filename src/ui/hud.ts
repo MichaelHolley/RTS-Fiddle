@@ -4,8 +4,9 @@ import { blockBrowserShortcuts } from '../input/browserShortcuts'
 import { SelectionDrag } from '../input/selection'
 import { MapPlanet } from '../terrain/planet'
 import { SoldierLod } from '../units/lodDebug'
+import { mountActionPanel } from './actionPanel'
 import { mountBalance } from './balance'
-import { setText } from './dom'
+import { part, setText } from './dom'
 import { mountSpeedControls } from './speedControls'
 import { countArmies } from './tally'
 import { mountUnitCards } from './unitCards'
@@ -38,7 +39,12 @@ export function mountUi(container: HTMLElement, world: World): () => void {
 
   const updateBalance = mountBalance(container)
   const updateSpeed = mountSpeedControls(container, world)
-  const updateCards = mountUnitCards(container, world)
+
+  const bottom = part(container, '', 'div')
+  bottom.id = 'bottom'
+  const updateActions = mountActionPanel(bottom, world)
+  const updateCards = mountUnitCards(bottom, world)
+
   const tally = countArmies(world)
 
   let lastDebug = 0
@@ -57,6 +63,7 @@ export function mountUi(container: HTMLElement, world: World): () => void {
 
     updateBalance(tally)
     updateCards(tally)
+    updateActions()
     updateSpeed()
     updateDebug(now)
     positionBox(box, world)

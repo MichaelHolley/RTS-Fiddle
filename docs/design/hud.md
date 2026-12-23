@@ -1,6 +1,6 @@
 # HUD
 
-The battle HUD follows Total War's layout: army strength on top, game speed in a corner, a card per unit along the bottom.
+The battle HUD follows Total War's layout: army strength on top, game speed in a corner, a card per unit along the bottom, and what the selected units can do at the bottom left.
 
 ## Look
 
@@ -19,6 +19,12 @@ A bar at the top center splits between the factions by their share of the summed
 ## Game speed
 
 The top-right buttons pause and pick a speed from `GAME_SPEEDS`, the same as the speed keys (see [controls](controls.md#pause-and-game-speed)). Picking a speed while paused resumes the battle, as in Total War. While paused, the pause button turns into a yellow resume button, the chosen speed stays marked in grey, and "Paused" stands under the balance bar.
+
+## Unit actions
+
+While units are selected, a panel at the bottom left shows what they can be told to do, one button per entry of `UNIT_ACTIONS`, with its icon, name and hotkey: [Split](controls.md#split) and [Join](controls.md#join). The buttons are bare plastic, because the selection can mix factions, and do the same as the keys, also while paused.
+
+An action the selection can't take is greyed out instead of hidden, so buttons keep their places; hovering it says what it needs. The unit cards wrap rather than run into the panel, and in a narrow window it stands above them.
 
 ## Unit cards
 

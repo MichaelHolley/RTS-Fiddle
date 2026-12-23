@@ -1,14 +1,13 @@
 import { Devices, InputPlugin, Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
-import { FRONTAGE_DRAG_THRESHOLD_PX, KEYS, UNIT_SPLIT_MIN_SOLDIERS, UNIT_TYPES } from '../config'
+import { FRONTAGE_DRAG_THRESHOLD_PX, UNIT_TYPES } from '../config'
 import type { UnitTypeId } from '../config'
-import { AttackOrder, MarchSpeed, MoveTarget, Soldier, Unit } from '../units/components'
-import { assignSlots, gridLayout, planFrontage, planJoin, planMove, planSplit, slotToWorld } from '../units/formation'
+import { AttackOrder, MarchSpeed, Soldier, Unit } from '../units/components'
+import { assignSlots, gridLayout, planFrontage, planMove } from '../units/formation'
 import type { Placed, Point, UnitPlan, UnitPose } from '../units/formation'
 import { UnitsPlugin } from '../units/units'
 import { pickGround } from './ground'
-import { anyKey } from './keys'
-import { ControlGroups, pickUnit, selectedCount, selectedUnits, setSelection, SelectionPlugin } from './selection'
+import { pickUnit, selectedCount, selectedUnits, SelectionPlugin } from './selection'
 
 const SOLDIERS = [Soldier]
 
@@ -24,7 +23,7 @@ export const Commands: Resource<CommandState> = {
   create: () => ({ drag: null, preview: null, ping: null }),
 }
 
-function soldiersByUnit(world: World, units: readonly number[]): Map<number, Placed[]> {
+export function soldiersByUnit(world: World, units: readonly number[]): Map<number, Placed[]> {
   const byUnit = new Map(units.map((unit) => [unit, [] as Placed[]]))
   const soldiers = world.storage(Soldier)
   const { translation } = world.storage(Transform)
@@ -36,7 +35,7 @@ function soldiersByUnit(world: World, units: readonly number[]): Map<number, Pla
   return byUnit
 }
 
-function unitPose(world: World, unit: number, count: number): UnitPose {
+export function unitPose(world: World, unit: number, count: number): UnitPose {
   const { center, facing, files, type } = world.storage(Unit)
   const ranged = UNIT_TYPES[type.get(unit) as UnitTypeId].ranged !== undefined
 
@@ -51,7 +50,7 @@ function unitPose(world: World, unit: number, count: number): UnitPose {
   }
 }
 
-function selectedPoses(world: World): UnitPose[] {
+export function selectedPoses(world: World): UnitPose[] {
   const byUnit = soldiersByUnit(world, selectedUnits(world))
   return [...byUnit].map(([unit, soldiers]) => unitPose(world, unit, soldiers.length))
 }
@@ -87,7 +86,7 @@ function cancelDrag(state: CommandState): void {
   state.preview = null
 }
 
-function issueOrders(world: World, plans: readonly UnitPlan[]): void {
+export function issueOrders(world: World, plans: readonly UnitPlan[]): void {
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
 
@@ -146,105 +145,6 @@ export function orderAttack(world: World, units: readonly number[], target: numb
   return true
 }
 
-// Snaps unit centers to the plan so soldiers run straight to their new slots instead of the block marching there.
-function reformInPlace(world: World, plans: readonly UnitPlan[]): void {
-  issueOrders(world, plans)
-
-  const units = world.storage(Unit)
-  const soldiers = world.storage(Soldier)
-  const byUnit = new Map(plans.map((plan) => [plan.unit, plan]))
-
-  for (const { unit, center } of plans) {
-    units.center.x.set(unit, center.x)
-    units.center.z.set(unit, center.z)
-  }
-
-  const target = { x: 0, z: 0 }
-  for (const eid of world.query(SOLDIERS)) {
-    const plan = byUnit.get(soldiers.unit.get(eid))
-    if (!plan || world.has(eid, MoveTarget)) continue
-
-    slotToWorld(plan.center, plan.facing, { x: soldiers.slotX.get(eid), z: soldiers.slotZ.get(eid) }, target)
-    world.add(eid, MoveTarget, { ...target, heading: plan.facing })
-  }
-}
-
-function editControlGroups(world: World, edit: (units: number[]) => number[]): void {
-  const groups = world.resource(ControlGroups)
-  for (const [key, units] of groups) groups.set(key, [...new Set(edit(units))])
-}
-
-// The right half becomes a new unit; both halves stay selected and in the original's control groups.
-function splitSelected(world: World): void {
-  const soldiers = world.storage(Soldier)
-  const { type, faction } = world.storage(Unit)
-  const plans: UnitPlan[] = []
-  const halves = new Map<number, number>()
-
-  for (const [unit, members] of soldiersByUnit(world, selectedUnits(world))) {
-    if (members.length < UNIT_SPLIT_MIN_SOLDIERS) continue
-
-    const [left, right] = planSplit(unitPose(world, unit, members.length))
-    const half = world.create()
-    world.add(half, Unit, { type: type.get(unit), faction: faction.get(unit) })
-
-    const leftCount = left.layout.rows.reduce((sum, row) => sum + row.length, 0)
-    members.sort((a, b) => soldiers.slotX.get(a.eid) - soldiers.slotX.get(b.eid))
-    for (const { eid } of members.slice(leftCount)) soldiers.unit.set(eid, half)
-
-    plans.push({ unit, ...left }, { unit: half, ...right })
-    halves.set(unit, half)
-  }
-
-  reformInPlace(world, plans)
-  editControlGroups(world, (units) =>
-    units.flatMap((unit) => {
-      const half = halves.get(unit)
-      return half === undefined ? [unit] : [unit, half]
-    }),
-  )
-  setSelection(world, halves.values(), true)
-}
-
-// Total War merges only units of the same type: per type and faction, the largest selected unit absorbs the others, which are destroyed.
-function joinSelected(world: World): void {
-  const { type, faction } = world.storage(Unit)
-  const soldiers = world.storage(Soldier)
-  const survivors = new Map<number, number>()
-  const plans: UnitPlan[] = []
-  for (const poses of Map.groupBy(
-    selectedPoses(world),
-    (pose) => `${type.get(pose.unit)}:${faction.get(pose.unit)}`,
-  ).values()) {
-    if (poses.length < 2) continue
-
-    poses.sort((a, b) => b.count - a.count)
-    const survivor = poses[0].unit
-    for (const pose of poses.slice(1)) survivors.set(pose.unit, survivor)
-
-    plans.push({ unit: survivor, ...planJoin(poses) })
-  }
-
-  if (plans.length === 0) return
-
-  for (const eid of world.query(SOLDIERS)) {
-    const survivor = survivors.get(soldiers.unit.get(eid))
-    if (survivor !== undefined) soldiers.unit.set(eid, survivor)
-  }
-
-  for (const unit of survivors.keys()) world.destroy(unit)
-  reformInPlace(world, plans)
-  editControlGroups(world, (units) => units.map((unit) => survivors.get(unit) ?? unit))
-}
-
-function updateReorganize(world: World): void {
-  const { keys } = world.resource(Devices)
-
-  if (anyKey(keys.held, KEYS.ctrl)) return
-  if (anyKey(keys.pressed, KEYS.split)) splitSelected(world)
-  if (anyKey(keys.pressed, KEYS.join)) joinSelected(world)
-}
-
 function updateCommands(world: World): void {
   const { pointer } = world.resource(Devices)
   const state = world.resource(Commands)
@@ -276,13 +176,10 @@ function updateCommands(world: World): void {
   else cancelDrag(state)
 }
 
-const CommandSystem: System = {
+export const CommandSystem: System = {
   name: 'commands',
   group: 'setup',
-  update(world) {
-    updateCommands(world)
-    updateReorganize(world)
-  },
+  update: updateCommands,
 }
 
 export const CommandPlugin: Plugin = {

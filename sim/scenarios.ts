@@ -127,7 +127,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
 
   orders: {
-    description: 'Click selection, split, a frontage drag, join and an attack order',
+    description: 'Click selection, split and join by key and by button, a frontage drag and an attack order',
     armies: { [Blue]: [Trooper, Trooper], [Red]: [Vanguard] },
     async play(battle) {
       const [unit] = battle.units(Blue)
@@ -152,6 +152,11 @@ export const SCENARIOS: Record<string, Scenario> = {
 
       battle.key(join)
       battle.expect('join leaves one unit', battle.units(Blue).length === 1, `${battle.units(Blue).length} units`)
+
+      battle.clickAction('split')
+      battle.expect('the split button splits', battle.units(Blue).length === 2, `${battle.units(Blue).length} units`)
+      battle.clickAction('join')
+      battle.expect('the join button joins', battle.units(Blue).length === 1, `${battle.units(Blue).length} units`)
       battle.expect('no soldier is lost reorganizing', battle.strength()[Blue] === blue)
 
       await battle.run(20)

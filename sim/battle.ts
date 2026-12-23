@@ -11,6 +11,8 @@ import { CameraOrbit } from '../src/camera/rtsCamera'
 import { CAMERA, FactionId, SOLDIER_CENTER_HEIGHT } from '../src/config'
 import { orderAttack } from '../src/input/commands'
 import { SelectionRequest } from '../src/input/selection'
+import { UnitActionRequest } from '../src/input/unitActions'
+import type { UnitActionId } from '../src/input/unitActions'
 import { RtsView } from '../src/scene/world'
 import { Terrain, terrainHeight } from '../src/terrain/heightmap'
 import { AttackOrder, Combatant, Soldier, Unit } from '../src/units/components'
@@ -234,6 +236,12 @@ export class Battle {
   /** Selects units the way a click on their HUD cards does. */
   select(units: readonly number[]): void {
     this.world.resource(SelectionRequest).units = [...units]
+    this.frame()
+  }
+
+  /** Runs a unit action the way a click on its HUD button does. */
+  clickAction(action: UnitActionId): void {
+    this.world.resource(UnitActionRequest).action = action
     this.frame()
   }
 
