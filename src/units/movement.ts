@@ -11,8 +11,9 @@ import {
   UNIT_TYPES,
 } from '../config'
 import type { UnitTypeId } from '../config'
-import { findObstacles, isBlocked, Obstacles, pushOutOfObstacles } from '../terrain/obstacles'
-import type { ObstacleField } from '../terrain/obstacles'
+import { findObstacles, isBlocked, nearestOnLine, pushOutOfObstacles } from '../terrain/collision'
+import type { Obstacle, ObstacleField } from '../terrain/collision'
+import { Obstacles } from '../terrain/obstacles'
 import { MarchSpeed, MoveTarget, Soldier, Unit } from './components'
 import { slotToWorld } from './formation'
 import type { Point, SlotOffset } from './formation'
@@ -23,6 +24,11 @@ const ARRIVE_DISTANCE = 0.1
 const STEER_LOOKAHEAD = 2
 // Each pass bends past one more obstacle, enough to thread the gap between neighbouring trees.
 const STEER_PASSES = 3
+/**
+ * Ticks a soldier sticks to the side it chose, so it doesn't zigzag between two obstacles that disagree. Long enough to
+ * round a boulder, short enough not to circle a clump of trees.
+ */
+const STEER_COMMITMENT = 60
 
 const UNITS = [Unit]
 const SOLDIERS = [Soldier]
@@ -166,46 +172,125 @@ function updateUnits(world: World): void {
   }
 }
 
+/** The part of an obstacle in a soldier's way: how far off it is and how far to the side it lies. */
+interface Blocker {
+  obstacle: Obstacle | null
+  range: number
+  side: number
+  /** Whether the path crosses the obstacle's center line, rather than only brushing one of its ends. */
+  crossed: boolean
+}
+
+const blocker: Blocker = { obstacle: null, range: 0, side: 0, crossed: false }
+
+/** Finds the nearest obstacle a soldier walking along `heading` would bump into within `distance`. */
+function findBlocker(
+  field: ObstacleField,
+  count: number,
+  x: number,
+  z: number,
+  heading: number,
+  distance: number,
+): void {
+  const forwardX = Math.sin(heading)
+  const forwardZ = Math.cos(heading)
+  blocker.obstacle = null
+  blocker.range = Infinity
+
+  for (let i = 0; i < count; i++) {
+    const obstacle = field.found[i]
+    const clearance = obstacle.radius + SOLDIER_RADIUS
+    const ox = obstacle.x - x
+    const oz = obstacle.z - z
+
+    // How far to the side, and ahead, the obstacle's center line is where the soldier would meet it: where its path
+    // crosses the line, or else the end that comes nearest to the path.
+    const side = forwardX * oz - forwardZ * ox
+    const ahead = ox * forwardX + oz * forwardZ
+    const endSide = forwardX * obstacle.endZ - forwardZ * obstacle.endX
+    const endAhead = obstacle.endX * forwardX + obstacle.endZ * forwardZ
+    const at = endSide === 0 ? -Math.sign(endAhead) : Math.min(Math.max(-side / endSide, -1), 1)
+
+    const meetSide = side + endSide * at
+    const meetAhead = ahead + endAhead * at
+    if (meetAhead <= 0 || Math.abs(meetSide) >= clearance) continue
+
+    const range = Math.hypot(meetSide, meetAhead)
+    if (range - clearance > distance || range >= blocker.range) continue
+
+    blocker.obstacle = obstacle
+    blocker.range = range
+    blocker.side = meetSide
+    blocker.crossed = endSide !== 0 && Math.abs(at) < 1
+  }
+}
+
 /**
- * Heading toward the target `(dx, dz)` away, bent past obstacles in the way so the soldier walks around them, not into
- * them. It passes the first on the side the target lies on, so with unflattened slots a formation parts around both
- * sides; any obstacle blocking the bent heading is passed by turning further the same way, so it never zigzags.
+ * Which way to turn around a blocker: past the near side of an end the path only brushes, or, when a long obstacle lies
+ * across the path, round the end that makes the shorter detour. Each step along it shortens that detour, so nobody
+ * turns back halfway.
  */
-function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: number, distance: number): number {
+function chooseTurn(way: Blocker, x: number, z: number, targetX: number, targetZ: number): number {
+  const { obstacle, side, crossed } = way
+  if (!obstacle || !crossed) return side > 0 ? 1 : -1
+
+  const { x: cx, z: cz, endX, endZ } = obstacle
+  const detour = (end: number): number =>
+    Math.hypot(cx + endX * end - x, cz + endZ * end - z) +
+    Math.hypot(cx + endX * end - targetX, cz + endZ * end - targetZ)
+
+  const end = detour(1) < detour(-1) ? 1 : -1
+  // The end lies to the side of the line to the obstacle's other end that a turn towards it takes.
+  const towards = (cx + endX * end - x) * (cz - endZ * end - z) - (cz + endZ * end - z) * (cx - endX * end - x)
+  return towards > 0 ? 1 : -1
+}
+
+/** The heading that just clears an obstacle when turning `turn` (1 or -1) around it. */
+function headingAround(obstacle: Obstacle, x: number, z: number, turn: number): number {
+  const clearance = obstacle.radius + SOLDIER_RADIUS
+
+  // Seen from the nearest point of the center line both ends lie within a quarter turn, so their angles never wrap.
+  const at = nearestOnLine(obstacle, x, z)
+  const ahead = Math.atan2(obstacle.x + obstacle.endX * at - x, obstacle.z + obstacle.endZ * at - z)
+
+  let widest = -Infinity
+  for (let end = -1; end <= 1; end += 2) {
+    const ox = obstacle.x + obstacle.endX * end - x
+    const oz = obstacle.z + obstacle.endZ * end - z
+    const bearing = Math.atan2(ox, oz) - ahead
+    const offset = Math.asin(Math.min(clearance / Math.hypot(ox, oz), 1))
+    widest = Math.max(widest, Math.atan2(Math.sin(bearing), Math.cos(bearing)) * turn + offset)
+  }
+
+  return ahead + widest * turn
+}
+
+/** The heading a soldier walks along, and its `MoveTarget.turn`. */
+const course = { heading: 0, turn: 0 }
+
+/**
+ * Sets `course` toward the target `(dx, dz)` away, bent past obstacles in the way so the soldier walks around them, not
+ * into them. With unflattened slots a formation parts around both sides of one. Any further obstacle is passed by
+ * turning further the same way, and the chosen side holds for `STEER_COMMITMENT`, so the soldier never zigzags.
+ */
+function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: number, distance: number): void {
   const count = findObstacles(obstacles, x, z, SOLDIER_RADIUS + STEER_LOOKAHEAD)
 
   let heading = Math.atan2(dx, dz)
-  let turn = 0
+  let turn = Math.sign(course.turn)
+  let blocked = false
   for (let pass = 0; pass < STEER_PASSES; pass++) {
-    const forwardX = Math.sin(heading)
-    const forwardZ = Math.cos(heading)
+    findBlocker(obstacles, count, x, z, heading, distance)
+    if (!blocker.obstacle) break
 
-    let blocker = -1
-    let nearest = Infinity
-    let blockerSide = 0
-    for (let i = 0; i < count; i++) {
-      const obstacle = obstacles.found[i]
-      const ox = obstacle.x - x
-      const oz = obstacle.z - z
-      const range = Math.hypot(ox, oz)
-      const clearance = obstacle.radius + SOLDIER_RADIUS
-      const side = forwardX * oz - forwardZ * ox
-      const behind = ox * forwardX + oz * forwardZ <= 0
-      if (behind || range - clearance > distance || Math.abs(side) >= clearance || range >= nearest) continue
-      blocker = i
-      nearest = range
-      blockerSide = side
-    }
-
-    if (blocker === -1) break
-    if (turn === 0) turn = blockerSide > 0 ? 1 : -1
-
-    const obstacle = obstacles.found[blocker]
-    const offset = Math.asin(Math.min((obstacle.radius + SOLDIER_RADIUS) / nearest, 1))
-    heading = Math.atan2(obstacle.x - x, obstacle.z - z) + turn * offset
+    blocked = true
+    if (turn === 0) turn = chooseTurn(blocker, x, z, x + dx, z + dz)
+    heading = headingAround(blocker.obstacle, x, z, turn)
   }
 
-  return heading
+  if (!blocked) course.turn = 0
+  else course.turn = course.turn === 0 ? turn * STEER_COMMITMENT : course.turn - turn
+  course.heading = heading
 }
 
 function moveSoldiers(world: World): void {
@@ -233,7 +318,12 @@ function moveSoldiers(world: World): void {
     const x = translation.x.get(eid)
     const z = translation.z.get(eid)
 
-    const heading = steer(obstacles, x, z, dx, dz, distance)
+    const turn = targets.turn.get(eid)
+    course.turn = turn
+    steer(obstacles, x, z, dx, dz, distance)
+    if (course.turn !== turn) targets.turn.set(eid, course.turn)
+
+    const { heading } = course
     turnToward(rotation, eid, heading, maxTurn)
     translation.x.set(eid, x + Math.sin(heading) * step)
     translation.z.set(eid, z + Math.cos(heading) * step)

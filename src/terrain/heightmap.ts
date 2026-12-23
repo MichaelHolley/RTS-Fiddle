@@ -1,13 +1,14 @@
 import type { Resource } from '@dylanebert/shallot'
-import { BattleSetup } from '../battleSetup'
 import { MAP_SIZE, TERRAIN } from '../config'
-import { fbm } from './noise'
+import { landHeight, LandShape } from './land'
+import type { Land } from './land'
 
 const HALF_MAP = MAP_SIZE / 2
 const COLUMNS = Math.round(MAP_SIZE / TERRAIN.cellSize) + 1
 
 export interface Heightmap {
   seed: number
+  land: Land
   /** Samples per side; sample `(column, row)` sits at `(column, row) * cellSize - MAP_SIZE / 2`. */
   columns: number
   heights: Float32Array
@@ -15,7 +16,7 @@ export interface Heightmap {
   max: number
 }
 
-function generate(seed: number): Heightmap {
+function generate(land: Land): Heightmap {
   const heights = new Float32Array(COLUMNS * COLUMNS)
   let min = Infinity
   let max = -Infinity
@@ -24,23 +25,22 @@ function generate(seed: number): Heightmap {
       const x = column * TERRAIN.cellSize - HALF_MAP
       const z = row * TERRAIN.cellSize - HALF_MAP
 
-      const height = fbm(x / TERRAIN.wavelength, z / TERRAIN.wavelength, seed, TERRAIN.octaves) * TERRAIN.relief
-
+      const height = landHeight(land, x, z)
       heights[row * COLUMNS + column] = height
       min = Math.min(min, height)
       max = Math.max(max, height)
     }
   }
 
-  return { seed, columns: COLUMNS, heights, min, max }
+  return { seed: land.layout.seed, land, columns: COLUMNS, heights, min, max }
 }
 
-export const Terrain: Resource<Heightmap> = { create: (world) => generate(world.resource(BattleSetup).seed) }
+export const Terrain: Resource<Heightmap> = { create: (world) => generate(world.resource(LandShape)) }
 
 const toGrid = (coordinate: number): number =>
   Math.min(Math.max((coordinate + HALF_MAP) / TERRAIN.cellSize, 0), COLUMNS - 1)
 
-/** Ground height at a world position, bilinear between samples and clamped to the map edge. */
+/** Ground height at a position on the map, bilinear between samples; past the edge it stays at the edge's height. */
 export function terrainHeight({ heights }: Heightmap, x: number, z: number): number {
   const gx = toGrid(x)
   const gz = toGrid(z)
@@ -54,4 +54,10 @@ export function terrainHeight({ heights }: Heightmap, x: number, z: number): num
   const top = heights[i] + (heights[i + 1] - heights[i]) * fx
   const bottom = heights[i + COLUMNS] + (heights[i + COLUMNS + 1] - heights[i + COLUMNS]) * fx
   return top + (bottom - top) * fz
+}
+
+/** Ground height anywhere, the land beyond the map included; slower than `terrainHeight` out there. */
+export function groundHeight(map: Heightmap, x: number, z: number): number {
+  const onMap = Math.abs(x) <= HALF_MAP && Math.abs(z) <= HALF_MAP
+  return onMap ? terrainHeight(map, x, z) : landHeight(map.land, x, z)
 }

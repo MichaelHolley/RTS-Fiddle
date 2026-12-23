@@ -1,7 +1,7 @@
 import type { Resource } from '@dylanebert/shallot'
 import { BattleSetup } from './battleSetup'
 
-/** Keeps the battle's rolls from repeating the obstacle scatter's, which starts from the bare seed. */
+/** Keeps the battle's rolls from repeating the map layout's, which starts from the bare seed. */
 const BATTLE_SEED_OFFSET = 104729
 
 /** Seeded uniform random numbers in [0, 1) (mulberry32). */

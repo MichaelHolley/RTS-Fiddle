@@ -1,13 +1,14 @@
 import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
 import { startingSoldiers } from '../battleSetup'
-import { FORMATION_SPACING, SOLDIER_RADIUS } from '../config'
-import { isBlocked, Obstacles, pushOutOfObstacles } from '../terrain/obstacles'
-import type { ObstacleField } from '../terrain/obstacles'
+import { FORMATION_SPACING, SOLDIER_RADIUS, UNIT_REFORM_DISTANCE } from '../config'
+import { isBlocked, pushOutOfObstacles } from '../terrain/collision'
+import type { ObstacleField } from '../terrain/collision'
+import { Obstacles } from '../terrain/obstacles'
 import type { Point } from './formation'
 import { cellBucket, createCellGrid, fillCellGrid } from './cellGrid'
 import type { CellGrid } from './cellGrid'
-import { Soldier, Unit } from './components'
+import { MoveTarget, Soldier, Unit } from './components'
 import { MoveSystem, UnitScratch } from './movement'
 
 const MIN_SEPARATION = SOLDIER_RADIUS * 2
@@ -29,8 +30,10 @@ interface Grid {
   eids: Uint32Array
   units: Uint32Array
   factions: Uint32Array
-  /** March heading of the soldier's unit, NaN while the unit is idle. */
+  /** March heading of the soldier's unit, or a straggler's own; NaN for soldiers standing in formation. */
   headings: Float32Array
+  /** 1 for soldiers walking back to their place in a halted unit. */
+  stragglers: Uint8Array
 
   xs: Float32Array
   zs: Float32Array
@@ -47,6 +50,7 @@ const SeparationGrid: Resource<Grid> = {
       units: new Uint32Array(capacity),
       factions: new Uint32Array(capacity),
       headings: new Float32Array(capacity),
+      stragglers: new Uint8Array(capacity),
 
       xs: new Float32Array(capacity),
       zs: new Float32Array(capacity),
@@ -88,12 +92,13 @@ function stepAside({ headings, xs, zs }: Grid, obstacles: ObstacleField, leader:
   return true
 }
 
-// Friendly units pass through each other; soldiers of the same unit and enemies keep full body distance.
+// Friendly units pass through each other, and a halted unit lets its stragglers through to their places; otherwise
+// soldiers of the same unit, and enemies, keep full body distance.
 function separatePair(grid: Grid, obstacles: ObstacleField, i: number, j: number): void {
-  const { units, factions, xs, zs } = grid
+  const { units, factions, stragglers, xs, zs } = grid
   const dx = xs[j] - xs[i]
   const dz = zs[j] - zs[i]
-  const passing = units[i] !== units[j] && factions[i] === factions[j]
+  const passing = factions[i] === factions[j] && (units[i] !== units[j] || stragglers[i] !== stragglers[j])
   const minDistance = passing ? PASS_SEPARATION : MIN_SEPARATION
   const distance = Math.hypot(dx, dz)
   if (distance >= minDistance) return
@@ -113,17 +118,24 @@ function separatePair(grid: Grid, obstacles: ObstacleField, i: number, j: number
   zs[j] += nz * push
 }
 
+/** Whether a soldier still has a way to walk to its place. */
+function isStraggling(world: World, eid: number, x: number, z: number): boolean {
+  if (!world.has(eid, MoveTarget)) return false
+  const targets = world.storage(MoveTarget)
+  return Math.hypot(targets.x.get(eid) - x, targets.z.get(eid) - z) > UNIT_REFORM_DISTANCE
+}
+
 function separateSoldiers(world: World): void {
   const grid = world.resource(SeparationGrid)
   const obstacles = world.resource(Obstacles)
 
-  const { cells, eids, units, factions, headings, xs, zs } = grid
+  const { cells, eids, units, factions, headings, stragglers, xs, zs } = grid
   const { bucketHead, nextInBucket, columns, rows } = cells
   const { marching } = world.resource(UnitScratch)
 
   const soldiers = world.storage(Soldier)
   const { faction } = world.storage(Unit)
-  const { translation } = world.storage(Transform)
+  const { translation, rotation } = world.storage(Transform)
 
   let count = 0
   for (const eid of world.query(SOLDIERS)) {
@@ -131,9 +143,13 @@ function separateSoldiers(world: World): void {
     eids[count] = eid
     units[count] = unit
     factions[count] = faction.get(unit)
-    headings[count] = marching.get(unit) ?? NaN
     xs[count] = translation.x.get(eid)
     zs[count] = translation.z.get(eid)
+
+    const march = marching.get(unit)
+    const straggling = march === undefined && isStraggling(world, eid, xs[count], zs[count])
+    stragglers[count] = straggling ? 1 : 0
+    headings[count] = march ?? (straggling ? 2 * Math.atan2(rotation.y.get(eid), rotation.w.get(eid)) : NaN)
     count++
   }
 

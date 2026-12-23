@@ -1,6 +1,8 @@
-import { FactionId, KEYS, UnitTypeId } from '../src/config'
+import { FactionId, KEYS, SiteId, UnitTypeId } from '../src/config'
 import type { BattleSetup } from '../src/battleSetup'
-import { findObstacles, Obstacles } from '../src/terrain/obstacles'
+import { findObstacles } from '../src/terrain/collision'
+import { coursePoint, Layout } from '../src/terrain/layout'
+import { Obstacles } from '../src/terrain/obstacles'
 import type { Point } from '../src/units/formation'
 import type { Battle } from './battle'
 
@@ -35,6 +37,25 @@ function thickestForest(battle: Battle): Point {
   }
 
   return best
+}
+
+/** Marches from one point to another and leaves time for the check on soldiers that never reach their slot. */
+async function crossing(
+  battle: Battle,
+  units: readonly number[],
+  from: Point,
+  to: Point,
+  label: string,
+): Promise<void> {
+  await marchTo(battle, units, from, 240)
+
+  battle.select(units)
+  battle.move(to)
+  await battle.run(Math.hypot(to.x - from.x, to.z - from.z) / 8)
+  await battle.shot(label)
+
+  await battle.runUntil(`the march past the ${label} arrives`, 150, () => units.every((unit) => battle.halted(unit)))
+  await battle.run(20)
 }
 
 async function marchTo(battle: Battle, units: readonly number[], to: Point, limit: number): Promise<void> {
@@ -81,6 +102,26 @@ export const SCENARIOS: Record<string, Scenario> = {
       // Long enough for the check on soldiers that never reach their slot.
       await battle.run(20)
       await battle.shot('formed-up')
+    },
+  },
+
+  landmarks: {
+    description: 'Two units march through the hamlet, halt among its houses and wade the river, on maps that have them',
+    armies: { [Blue]: [Vanguard, Trooper], [Red]: [] },
+    async play(battle) {
+      const units = battle.units()
+      const { sites, river } = battle.world.resource(Layout)
+
+      const hamlet = sites.find(({ type }) => type === SiteId.Hamlet)
+      if (hamlet) {
+        const { x, z, radius } = hamlet
+        await crossing(battle, units, { x: x - radius - 15, z }, { x: x + radius + 15, z }, 'hamlet')
+        await marchTo(battle, units, { x, z }, 120)
+        await battle.run(20)
+        await battle.shot('garrison')
+      }
+
+      if (river) await crossing(battle, units, coursePoint(river, 0, -40), coursePoint(river, 0, 40), 'river')
     },
   },
 

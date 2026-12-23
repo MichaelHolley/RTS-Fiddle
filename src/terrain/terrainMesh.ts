@@ -1,31 +1,20 @@
 import type { Image } from '@dylanebert/shallot/rendering'
-import { MAP_SIZE, TERRAIN } from '../config'
+import { BACKDROP, MAP_SIZE, TERRAIN } from '../config'
 import type { Geometry } from '../scene/gltf'
 import { rgbaImage } from '../scene/image'
+import { groundPainter } from './groundPaint'
 import { terrainHeight } from './heightmap'
 import type { Heightmap } from './heightmap'
-import { noise } from './noise'
+import { landHeight } from './land'
 
 const HALF_MAP = MAP_SIZE / 2
 
-/** sRGB ground colors. */
-const LOWLAND = [72, 132, 48]
-const HIGHLAND = [146, 160, 70]
-const DIRT = [160, 118, 78]
+/** Metres from the map center to the far end of the land around it. */
+const BACKDROP_HALF = HALF_MAP + BACKDROP.reach
+/** Rings of triangles between the map edge and the horizon, each deeper than the last. */
+const BACKDROP_RINGS = 26
 
-/** Slope (rise over run) where grass starts giving way to dirt, and where it is all dirt. */
-const DIRT_SLOPE = [0.3, 0.65]
-
-const PATCH_SIZE = 14
-const PATCH_STRENGTH = 0.14
-
-/** Color steps from lowland to highland, grass to dirt, and dark to light patch; neighbouring steps are dithered. */
-const ALTITUDE_STEPS = 5
-const DIRT_STEPS = 3
-const PATCH_STEPS = 4
-
-/** 4×4 ordered-dither (Bayer) thresholds, centered on zero. */
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5)
+type HeightAt = (x: number, z: number) => number
 
 /** One vertex per heightmap sample, UVs spanning the whole map once. */
 export function terrainGeometry(map: Heightmap): Geometry {
@@ -64,50 +53,96 @@ export function terrainGeometry(map: Heightmap): Geometry {
   return { vertices, indices }
 }
 
-const smoothstep = (edge0: number, edge1: number, x: number): number => {
-  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1)
-  return t * t * (3 - 2 * t)
+/** The map's outermost heightmap samples in order around it, as offsets from its center. */
+function mapEdge(): [number, number][] {
+  const cells = Math.round(MAP_SIZE / TERRAIN.cellSize)
+  const side = Array.from({ length: cells }, (_, i) => (i / cells) * MAP_SIZE - HALF_MAP)
+  return [
+    ...side.map((at): [number, number] => [at, -HALF_MAP]),
+    ...side.map((at): [number, number] => [HALF_MAP, at]),
+    ...side.map((at): [number, number] => [-at, HALF_MAP]),
+    ...side.map((at): [number, number] => [-HALF_MAP, -at]),
+  ]
 }
 
-const dithered = (value: number, steps: number, threshold: number): number =>
-  Math.min(Math.max(Math.round(value * steps + threshold), 0), steps) / steps
+/**
+ * The land around the map: square rings growing outward from the map's own edge vertices, so there is no seam, with
+ * triangles that get larger towards the horizon.
+ */
+export function backdropGeometry(map: Heightmap): Geometry {
+  const edge = mapEdge()
+  const vertices = new Float32Array(edge.length * (BACKDROP_RINGS + 1) * 8)
 
-/** Grass shading from lush lowland to dry highland, dirt on steep slopes, with noise patches, in dithered pixel-art steps. */
-export function groundColors(map: Heightmap): Image {
-  const size = TERRAIN.textureSize
-  const texel = MAP_SIZE / size
+  for (let ring = 0; ring <= BACKDROP_RINGS; ring++) {
+    const reach = BACKDROP.reach * (ring / BACKDROP_RINGS) ** 1.6
+    const scale = 1 + reach / HALF_MAP
+    const probe = Math.max(TERRAIN.cellSize, reach / 25)
+
+    edge.forEach(([ex, ez], i) => {
+      const x = ex * scale
+      const z = ez * scale
+      const y = ring === 0 ? terrainHeight(map, x, z) : landHeight(map.land, x, z)
+
+      const nx = (landHeight(map.land, x - probe, z) - landHeight(map.land, x + probe, z)) / (2 * probe)
+      const nz = (landHeight(map.land, x, z - probe) - landHeight(map.land, x, z + probe)) / (2 * probe)
+      const length = Math.hypot(nx, 1, nz)
+
+      const u = (x / BACKDROP_HALF + 1) / 2
+      const v = (z / BACKDROP_HALF + 1) / 2
+      vertices.set([x, y, z, u, nx / length, 1 / length, nz / length, v], (ring * edge.length + i) * 8)
+    })
+  }
+
+  const indices = new Uint32Array(edge.length * BACKDROP_RINGS * 6)
+  for (let ring = 0; ring < BACKDROP_RINGS; ring++) {
+    for (let i = 0; i < edge.length; i++) {
+      const next = (i + 1) % edge.length
+      const a = ring * edge.length + i
+      const b = ring * edge.length + next
+      const c = a + edge.length
+      const e = b + edge.length
+      indices.set([a, b, c, b, e, c], (ring * edge.length + i) * 6)
+    }
+  }
+
+  return { vertices, indices }
+}
+
+/** Paints a square of ground reaching `half` metres from the map center. */
+function paintGround(map: Heightmap, size: number, half: number, skip: number, heightAt: HeightAt): Image {
+  const texel = (half * 2) / size
+  const paint = groundPainter(map.land.layout)
+  const color = [0, 0, 0]
 
   // Clamped, so colors round to the nearest byte instead of truncating.
   const pixels = new Uint8ClampedArray(size * size * 4)
-  const range = map.max - map.min || 1
 
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
-      const x = (px + 0.5) * texel - HALF_MAP
-      const z = (py + 0.5) * texel - HALF_MAP
-      const height = terrainHeight(map, x, z)
+      const x = (px + 0.5) * texel - half
+      const z = (py + 0.5) * texel - half
+      if (Math.max(Math.abs(x), Math.abs(z)) < skip) continue
 
-      const slope =
-        Math.hypot(
-          terrainHeight(map, x + texel, z) - terrainHeight(map, x - texel, z),
-          terrainHeight(map, x, z + texel) - terrainHeight(map, x, z - texel),
-        ) /
-        (2 * texel)
+      const height = heightAt(x, z)
+      const slope = Math.hypot(heightAt(x + texel, z) - height, heightAt(x, z + texel) - height) / texel
 
-      const threshold = BAYER[(py % 4) * 4 + (px % 4)]
-      const altitude = dithered((height - map.min) / range, ALTITUDE_STEPS, threshold)
-      const dirt = dithered(smoothstep(DIRT_SLOPE[0], DIRT_SLOPE[1], slope), DIRT_STEPS, threshold)
-      const patch = dithered((noise(x / PATCH_SIZE, z / PATCH_SIZE, map.seed + 31) + 1) / 2, PATCH_STEPS, threshold)
-      const shade = 1 + (patch * 2 - 1) * PATCH_STRENGTH
-
+      paint({ x, z, height, slope, px, py }, color)
       const i = (py * size + px) * 4
-      for (let channel = 0; channel < 3; channel++) {
-        const grass = LOWLAND[channel] + (HIGHLAND[channel] - LOWLAND[channel]) * altitude
-        pixels[i + channel] = (grass + (DIRT[channel] - grass) * dirt) * shade
-      }
+      pixels[i] = color[0]
+      pixels[i + 1] = color[1]
+      pixels[i + 2] = color[2]
       pixels[i + 3] = 255
     }
   }
 
   return rgbaImage(size, size, pixels)
+}
+
+export const groundColors = (map: Heightmap): Image =>
+  paintGround(map, TERRAIN.textureSize, HALF_MAP, 0, (x, z) => terrainHeight(map, x, z))
+
+/** The ground around the map; the part under the map itself is never seen and stays unpainted. */
+export function backdropColors(map: Heightmap): Image {
+  const skip = HALF_MAP - (BACKDROP_HALF * 8) / BACKDROP.textureSize
+  return paintGround(map, BACKDROP.textureSize, BACKDROP_HALF, skip, (x, z) => landHeight(map.land, x, z))
 }

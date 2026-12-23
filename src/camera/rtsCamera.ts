@@ -4,7 +4,7 @@ import { CAMERA, FactionId, KEYS, MAP_SIZE } from '../config'
 import { pickGround } from '../input/ground'
 import { anyKey } from '../input/keys'
 import { RtsView, WorldPlugin } from '../scene/world'
-import { type Heightmap, Terrain, terrainHeight } from '../terrain/heightmap'
+import { groundHeight, type Heightmap, Terrain, terrainHeight } from '../terrain/heightmap'
 import { deployment } from '../units/deployment'
 
 const HALF_MAP = MAP_SIZE / 2
@@ -81,7 +81,7 @@ function clearGround(
   panZ: number,
 ): number {
   const reach = distance * Math.cos(pitch)
-  const ground = terrainHeight(terrain, panX + reach * Math.sin(yaw), panZ + reach * Math.cos(yaw))
+  const ground = groundHeight(terrain, panX + reach * Math.sin(yaw), panZ + reach * Math.cos(yaw))
 
   const lift = (ground + CAMERA.groundClearance - panY) / distance
   return lift <= Math.sin(pitch) ? pitch : Math.asin(Math.min(lift, 1))

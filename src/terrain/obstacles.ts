@@ -1,116 +1,110 @@
 import type { Resource } from '@dylanebert/shallot'
-import { DEPLOY_CLEAR_RADIUS, FactionId, FOREST, MAP_SIZE, OBSTACLE_GAP, PROP_TYPES } from '../config'
+import { FIELD, MAP_SIZE, OBSTACLE_GAP, PROP_TYPES, ROAD, SITE_TYPES } from '../config'
+import type { PropId, SitePart } from '../config'
 import { random } from '../random'
-import { deployment } from '../units/deployment'
-import type { Point } from '../units/formation'
-import { Terrain } from './heightmap'
-import { fbm } from './noise'
+import { createObstacleField, obstacleAt, placeObstacle } from './collision'
+import type { ObstacleField } from './collision'
+import { besideCourse, Layout, localToWorld, nearDeployment } from './layout'
+import type { Field, MapLayout, Site } from './layout'
+import { scatterProp } from './scatter'
 
 const HALF_MAP = MAP_SIZE / 2
-const CELL_SIZE = 8
-const COLUMNS = Math.ceil(MAP_SIZE / CELL_SIZE)
+const SITE_SEED_OFFSET = 60_013
 
-const MAX_RADIUS = Math.max(...PROP_TYPES.map((type) => type.radius[1]))
-const FOREST_OCTAVES = 3
-const DEPLOY_ORIGINS = Object.values(FactionId).map((faction) => deployment(faction).origin)
+/** Tries per piece of a site before it is left out. */
+const PART_TRIES = 6
+/** Share of its slice of the circle a piece may stray from an even spread. */
+const PART_JITTER = 0.35
+/** Metres between the pieces of a site, wide enough for a few files of soldiers. */
+const SITE_PIECE_GAP = 2
 
-/** A circular obstacle soldiers cannot enter. `type` indexes `PROP_TYPES`. */
-export interface Obstacle extends Point {
-  type: number
-  radius: number
-  yaw: number
+const between = (rand: () => number, [min, max]: readonly [number, number]): number => min + (max - min) * rand()
+
+/** Adds a solid prop unless it would crowd another, block the road or stand where an army deploys. */
+function place(
+  field: ObstacleField,
+  layout: MapLayout,
+  type: PropId,
+  { x, z }: { x: number; z: number },
+  yaw: number,
+  scale: number,
+  gap: number,
+): boolean {
+  const obstacle = obstacleAt(type, x, z, yaw, scale)
+  const { radius, endX, endZ } = obstacle
+  if (nearDeployment(x, z, radius + Math.hypot(endX, endZ))) return false
+
+  const onRoad = [-1, 0, 1].some(
+    (end) => Math.abs(besideCourse(layout.road, x + endX * end, z + endZ * end)) < ROAD.halfWidth + radius,
+  )
+  return !onRoad && placeObstacle(field, obstacle, gap)
 }
 
-export interface ObstacleField {
-  list: Obstacle[]
-  /** Indices into `list`, bucketed by the grid cell holding each obstacle's center. */
-  cells: number[][]
-  /** Scratch filled by `findObstacles`. */
-  found: Obstacle[]
-}
+function buildPart(field: ObstacleField, layout: MapLayout, site: Site, part: SitePart, rand: () => number): void {
+  const { prop, distance, scattered = false } = part
+  const count = Math.round(between(rand, part.count))
+  const start = site.yaw + rand() * Math.PI * 2
 
-const cellOf = (coordinate: number): number =>
-  Math.min(Math.max(Math.floor((coordinate + HALF_MAP) / CELL_SIZE), 0), COLUMNS - 1)
-
-/** Fills `field.found` with every obstacle whose edge is closer than `reach` to `(x, z)` and returns how many. */
-export function findObstacles(field: ObstacleField, x: number, z: number, reach: number): number {
-  const { list, cells, found } = field
-  found.length = 0
-
-  const span = Math.ceil((reach + MAX_RADIUS) / CELL_SIZE)
-  const column = cellOf(x)
-  const row = cellOf(z)
-
-  for (let r = Math.max(row - span, 0); r <= Math.min(row + span, COLUMNS - 1); r++) {
-    for (let c = Math.max(column - span, 0); c <= Math.min(column + span, COLUMNS - 1); c++) {
-      for (const index of cells[r * COLUMNS + c]) {
-        const obstacle = list[index]
-        if (Math.hypot(obstacle.x - x, obstacle.z - z) - obstacle.radius < reach) found.push(obstacle)
-      }
-    }
-  }
-
-  return found.length
-}
-
-/** Whether a circle of `radius` around `(x, z)` overlaps any obstacle. */
-export function isBlocked(field: ObstacleField, x: number, z: number, radius: number): boolean {
-  return findObstacles(field, x, z, radius) > 0
-}
-
-/** Moves `point` to the nearest spot where a circle of `radius` around it touches no obstacle. */
-export function pushOutOfObstacles(field: ObstacleField, point: Point, radius: number): void {
-  const count = findObstacles(field, point.x, point.z, radius)
-
-  // OBSTACLE_GAP keeps obstacles a soldier apart, so leaving one never lands inside another.
   for (let i = 0; i < count; i++) {
-    const { x, z, radius: obstacleRadius } = field.found[i]
+    for (let attempt = 0; attempt < PART_TRIES; attempt++) {
+      const jitter = scattered || attempt > 0 ? (rand() - 0.5) * 2 * PART_JITTER : 0
+      const angle = start + ((i + jitter) / count) * Math.PI * 2
+      const at = localToWorld(site, angle, 0, between(rand, distance))
 
-    const dx = point.x - x
-    const dz = point.z - z
-    const distance = Math.hypot(dx, dz)
-    const clearance = obstacleRadius + radius
-    if (distance >= clearance) continue
-
-    const scale = distance > 1e-6 ? clearance / distance : 0
-    point.x = x + (scale === 0 ? clearance : dx * scale)
-    point.z = z + dz * scale
+      // A prop's front looks along its local z axis, so half a turn from outward faces the center.
+      const yaw = scattered ? rand() * Math.PI * 2 : angle + Math.PI
+      if (place(field, layout, prop, at, yaw, between(rand, PROP_TYPES[prop].scale), SITE_PIECE_GAP)) break
+    }
   }
 }
 
-function place(field: ObstacleField, obstacle: Obstacle): void {
-  field.cells[cellOf(obstacle.z) * COLUMNS + cellOf(obstacle.x)].push(field.list.length)
-  field.list.push(obstacle)
+/** Lines a field's edges with walls or fences, leaving gaps between the pieces. */
+function buildBorder(field: ObstacleField, layout: MapLayout, plot: Field, rand: () => number): void {
+  const prop = SITE_TYPES[plot.site.type].border
+  if (prop === undefined) return
+
+  const { solid } = PROP_TYPES[prop]
+  const step = ((solid?.halfLength ?? 0) + (solid?.radius ?? 0)) * 2 + FIELD.borderGap
+  const { halfLength, halfWidth, yaw } = plot
+  const sides = [
+    { along: halfLength, out: halfWidth, turn: 0 },
+    { along: halfLength, out: halfWidth, turn: Math.PI },
+    { along: halfWidth, out: halfLength, turn: Math.PI / 2 },
+    { along: halfWidth, out: halfLength, turn: -Math.PI / 2 },
+  ]
+
+  for (const { along, out, turn } of sides) {
+    const pieces = Math.floor((along * 2) / step)
+    for (let i = 0; i < pieces; i++) {
+      if (rand() >= FIELD.borderChance) continue
+
+      const at = localToWorld(plot, yaw + turn, (i + 0.5 - pieces / 2) * step, out + 0.8)
+      place(field, layout, prop, at, yaw + turn, 1, OBSTACLE_GAP)
+    }
+  }
 }
 
-// Jittered-grid scatter per prop type, with forests from a noise mask; candidates too close to placed obstacles are dropped.
-function scatter(seed: number): ObstacleField {
-  const field: ObstacleField = { list: [], cells: Array.from({ length: COLUMNS * COLUMNS }, () => []), found: [] }
-  const rand = random(seed)
-  const forestSeed = seed + 7919
+/** Builds the sites and field borders, then scatters the biome's trees and rocks around them. */
+export function placeObstacles(layout: MapLayout): ObstacleField {
+  const field = createObstacleField()
+  const rand = random(layout.seed + SITE_SEED_OFFSET)
 
-  PROP_TYPES.forEach((type, index) => {
-    const steps = Math.floor(MAP_SIZE / type.spacing)
-    for (let row = 0; row < steps; row++) {
-      for (let column = 0; column < steps; column++) {
-        const x = (column + rand()) * type.spacing - HALF_MAP
-        const z = (row + rand()) * type.spacing - HALF_MAP
-        const radius = type.radius[0] + (type.radius[1] - type.radius[0]) * rand()
-        const yaw = rand() * Math.PI * 2
+  for (const site of layout.sites) {
+    for (const part of SITE_TYPES[site.type].parts) buildPart(field, layout, site, part, rand)
+  }
+  for (const plot of layout.fields) buildBorder(field, layout, plot, rand)
 
-        const forest = fbm(x / FOREST.wavelength, z / FOREST.wavelength, forestSeed, FOREST_OCTAVES) > FOREST.threshold
-        if (rand() >= (forest ? type.forestDensity : type.density)) continue
-        if (DEPLOY_ORIGINS.some((origin) => Math.hypot(x - origin.x, z - origin.z) < DEPLOY_CLEAR_RADIUS + radius))
-          continue
-        if (findObstacles(field, x, z, radius + OBSTACLE_GAP) > 0) continue
+  for (const entry of layout.biome.scatter) {
+    const { solid, scale } = PROP_TYPES[entry.prop]
+    if (!solid) continue
 
-        place(field, { x, z, type: index, radius, yaw })
-      }
-    }
-  })
+    const reach = (solid.radius + (solid.halfLength ?? 0)) * scale[1]
+    scatterProp(layout, entry, HALF_MAP, reach, (x, z, roll) => {
+      place(field, layout, entry.prop, { x, z }, roll() * Math.PI * 2, between(roll, scale), OBSTACLE_GAP)
+    })
+  }
+
   return field
 }
 
-export const Obstacles: Resource<ObstacleField> = {
-  create: (world) => scatter(world.resource(Terrain).seed),
-}
+export const Obstacles: Resource<ObstacleField> = { create: (world) => placeObstacles(world.resource(Layout)) }

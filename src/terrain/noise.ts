@@ -8,7 +8,7 @@ function corner(ix: number, iz: number, seed: number, fx: number, fz: number): n
 }
 
 const fade = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10)
-const mix = (a: number, b: number, t: number): number => a + (b - a) * t
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t
 
 /** Gradient noise with features one unit apart, roughly in [-1, 1]. */
 export function noise(x: number, z: number, seed: number): number {
@@ -39,4 +39,10 @@ export function fbm(x: number, z: number, seed: number, octaves: number): number
   }
 
   return sum / total
+}
+
+/** 0 at `edge0`, 1 at `edge1` and beyond, easing in between. */
+export function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(Math.max((x - edge0) / (edge1 - edge0), 0), 1)
+  return t * t * (3 - 2 * t)
 }

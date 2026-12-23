@@ -7,7 +7,9 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). N
 - **Split** ([controls](controls.md#split)): Total War has no in-battle split.
 - **Join** ([controls](controls.md#join)): Total War only merges units in the campaign and caps the merged unit at full strength. Here units merge in battle with no cap.
 - **Trees block soldiers** ([terrain](terrain.md#obstacles)): in Total War soldiers walk through the trees of a forest. Here every trunk is solid, as requested.
-- **No pathfinding** ([terrain](terrain.md#moving-through-obstacles)): Total War routes units around impassable ground. Here units march straight and only their soldiers sidestep obstacles, which is enough while every obstacle is small and spaced apart.
+- **No pathfinding** ([terrain](terrain.md#moving-through-obstacles)): Total War routes units around impassable ground. Here units march straight and only their soldiers sidestep obstacles, which is enough while every obstacle is at most the size of a barn and spaced apart.
+- **Buildings are scenery** ([terrain](terrain.md#landmarks)): in Total War units can garrison some buildings and climb walls. Here they only block the way.
+- **River without penalty** ([terrain](terrain.md#river-and-road)): Total War slows and tires units in shallow water, and makes deep rivers passable only at crossings. Here soldiers wade anywhere at full speed, like slopes have no effect yet.
 - **Random maps** ([terrain](terrain.md#map)): Total War battle maps come from the campaign location. Here each load generates a new seeded map.
 - **Player controls both sides** ([combat](combat.md)): a demo convenience; Total War gives the enemy to the AI.
 - **No friendly fire or line of sight** ([combat](combat.md#ranged-fire)): bolts only damage their target and pass through hills, friends and obstacles.

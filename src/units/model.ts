@@ -5,7 +5,7 @@ import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
 import { FACTIONS, SOLDIER_FAR_DISTANCE, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
 import type { UnitType } from '../config'
 import { celMaterial } from '../scene/celMaterial'
-import { linear } from '../scene/color'
+import { linearColor } from '../scene/color'
 import { loadGlb } from '../scene/gltf'
 import { rgbaImage } from '../scene/image'
 import { RtsView } from '../scene/world'
@@ -52,14 +52,9 @@ export function soldierMaterial(
   return celMaterial(world, { baseColor, baseColorTexture: palette, perceptualRoughness: 0.6 })
 }
 
-/** Linear RGB, each channel 0 to 1. */
-function linearRgb(color: number): [number, number, number] {
-  return [linear((color >> 16) / 255), linear(((color >> 8) & 0xff) / 255), linear((color & 0xff) / 255)]
-}
-
 // Additive and unlit so the glow brightens whatever is behind it and stays bright in shadow.
 function glowMaterial(world: World, palette: number, color: number): MaterialHandle {
-  const [r, g, b] = linearRgb(color)
+  const [r, g, b] = linearColor(color)
 
   // Scaled to full brightness, as a dark color would add next to no light.
   const peak = Math.max(r, g, b) || 1

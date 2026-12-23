@@ -1,87 +1,49 @@
 import { ImageFilterMode, Meshes, MeshInstance, MeshMaterial, registerImage, Transform } from '@dylanebert/shallot'
 import type { Plugin, World } from '@dylanebert/shallot'
 import type { Image } from '@dylanebert/shallot/rendering'
-import { PROP_TYPES } from '../config'
+import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
 import { celMaterial, CelMaterialPlugin } from '../scene/celMaterial'
-import { rgbaImage } from '../scene/image'
-import { Terrain, terrainHeight } from './heightmap'
-import type { Heightmap } from './heightmap'
-import { Obstacles } from './obstacles'
-import { PROP_PALETTE, propMeshes } from './propMeshes'
-import { groundColors, terrainGeometry } from './terrainMesh'
+import type { Geometry } from '../scene/gltf'
+import { waterMaterial, WaterMaterialPlugin } from '../scene/waterMaterial'
+import { Terrain } from './heightmap'
+import { riverGeometry } from './river'
+import { backdropColors, backdropGeometry, groundColors, terrainGeometry } from './terrainMesh'
 
 const NEAREST = ImageFilterMode.Nearest
 const LINEAR = ImageFilterMode.Linear
 
-// The lowest ground under the footprint, so props on a slope don't float on their downhill side.
-function groundUnder(map: Heightmap, x: number, z: number, radius: number): number {
-  return Math.min(
-    terrainHeight(map, x, z),
-    terrainHeight(map, x + radius, z),
-    terrainHeight(map, x - radius, z),
-    terrainHeight(map, x, z + radius),
-    terrainHeight(map, x, z - radius),
-  )
+function spawnMesh(world: World, name: string, geometry: Geometry, material: MaterialHandle): void {
+  const entity = world.create()
+  world.add(entity, Transform)
+  world.add(entity, MeshInstance, { mesh: world.resource(Meshes).add({ name, ...geometry }) })
+  world.add(entity, MeshMaterial, material)
 }
 
-function paletteImage(): Image {
-  const pixels = PROP_PALETTE.flatMap((color) => {
-    const rgb = Number.parseInt(color.slice(1), 16)
-    return [rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff, 0xff]
+function groundMaterial(world: World, paint: () => Image): MaterialHandle {
+  // Nearest when magnified so ground pixels stay crisp squares up close; mipmapped when minified so they don't shimmer far away.
+  const texture = registerImage(world, paint, {
+    sampler: { magFilter: NEAREST, minFilter: LINEAR, mipmapFilter: LINEAR },
   })
-  return rgbaImage(PROP_PALETTE.length, 1, Uint8Array.from(pixels))
+  return celMaterial(world, { baseColorTexture: texture, perceptualRoughness: 0.95 })
 }
 
 function spawnGround(world: World): void {
   const map = world.resource(Terrain)
+  const { land } = map
 
-  // Nearest when magnified so ground pixels stay crisp squares up close; mipmapped when minified so they don't shimmer far away.
-  const texture = registerImage(world, () => groundColors(map), {
-    sampler: { magFilter: NEAREST, minFilter: LINEAR, mipmapFilter: LINEAR },
-  })
+  const ground = groundMaterial(world, () => groundColors(map))
+  spawnMesh(world, 'terrain', terrainGeometry(map), ground)
 
-  const ground = world.create()
-  world.add(ground, Transform)
-  world.add(ground, MeshInstance, { mesh: world.resource(Meshes).add({ name: 'terrain', ...terrainGeometry(map) }) })
-  world.add(ground, MeshMaterial, celMaterial(world, { baseColorTexture: texture, perceptualRoughness: 0.95 }))
+  const backdrop = groundMaterial(world, () => backdropColors(map))
+  spawnMesh(world, 'backdrop', backdropGeometry(map), backdrop)
+
+  const { river } = land.layout
+  if (river) spawnMesh(world, 'river', riverGeometry(river, land), waterMaterial(world))
 }
 
-function spawnProps(world: World): void {
-  const map = world.resource(Terrain)
-
-  const palette = registerImage(world, paletteImage, {
-    sampler: { magFilter: NEAREST, minFilter: NEAREST, mipmapFilter: NEAREST },
-  })
-  const material = celMaterial(world, { baseColorTexture: palette, perceptualRoughness: 0.85 })
-
-  const registry = world.resource(Meshes)
-  const shapes = propMeshes()
-  const meshes = PROP_TYPES.map((type) =>
-    shapes[type.shape].map((geometry, i) => registry.add({ name: `${type.name} ${i}`, ...geometry })),
-  )
-
-  world.resource(Obstacles).list.forEach((obstacle, i) => {
-    const variants = meshes[obstacle.type]
-    const { x, z, radius, yaw } = obstacle
-
-    const prop = world.create()
-    world.add(prop, Transform, {
-      translation: [x, groundUnder(map, x, z, radius), z],
-      rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)],
-      scale: [radius, radius, radius],
-    })
-    world.add(prop, MeshInstance, { mesh: variants[i % variants.length] })
-    world.add(prop, MeshMaterial, material)
-  })
-}
-
-/** The procedural map: heightmap ground and scattered obstacles, both from the map seed. */
+/** The procedural ground, its river and the land around the map, all from the map seed. */
 export const TerrainPlugin: Plugin = {
   name: 'RtsTerrain',
-  dependencies: [CelMaterialPlugin],
-
-  initialize(world) {
-    spawnGround(world)
-    spawnProps(world)
-  },
+  dependencies: [CelMaterialPlugin, WaterMaterialPlugin],
+  initialize: spawnGround,
 }

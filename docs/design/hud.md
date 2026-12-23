@@ -38,4 +38,4 @@ In a narrow window the cards shrink and wrap, and the balance bar moves left to 
 
 ## Debug
 
-F3 shows engine diagnostics (FPS, frame timings) at the top left. The map seed stands under the speed buttons; while L tints the LOD soldiers, their counts show there too.
+F3 shows engine diagnostics (FPS, frame timings) at the top left. The biome and map seed stand under the speed buttons; while L tints the LOD soldiers, their counts show there too.

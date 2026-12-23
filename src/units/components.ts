@@ -18,7 +18,8 @@ export const AttackOrder = component('AttackOrder', { target: entity })
 export const MarchSpeed = component('MarchSpeed', { speed: f32 })
 
 export const Soldier = component('Soldier', { unit: entity, slotX: f32, slotZ: f32 })
-export const MoveTarget = component('MoveTarget', { x: f32, z: f32, heading: f32 })
+/** `turn` counts down the ticks a soldier sticks to the side it is passing an obstacle on, its sign being that side. */
+export const MoveTarget = component('MoveTarget', { x: f32, z: f32, heading: f32, turn: i32 })
 
 /** `frame` is the shown run frame, or -1 while idle. */
 export const SoldierAnimation = component('SoldierAnimation', {
