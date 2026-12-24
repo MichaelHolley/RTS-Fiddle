@@ -22,10 +22,13 @@ The seed picks one of the `PLANETS`; seeds 1 to 7 show them in this order. A pla
 
 On planets where no trees grow, rock spires, basalt columns or crystals stand as densely as a forest and slow a march the same way.
 
-## River and road
+## River and roads
 
-- Many maps have a shallow river (`RIVER`) winding between the armies through a broad valley. The planet decides what flows in it (`RIVER_TYPES`): water, ice or lava. Soldiers cross it anywhere at their normal speed, so it never needs a bridge or pathfinding. Ice and lava have a crust that carries them, and lava does no harm.
-- A paved road (`ROAD`) with light posts runs from one army's side to the other. It leads through the outpost, if there is one, and crosses the river at a ford. Nothing but its posts stands beside it, but it gives no speed bonus.
+- Many maps have a shallow river (`RIVER`) winding through a broad valley. It takes one of four courses (`RIVER_COURSES`), so maps play and look different: across the battlefield between the armies, from corner to corner, down one flank, or lengthwise in a wide S around both armies. It never floods a deployment zone or a landmark.
+- The planet decides what flows in it (`RIVER_TYPES`): water, ice or lava. Soldiers cross it anywhere at their normal speed, so it never needs a bridge or pathfinding. Ice and lava have a crust that carries them, and lava does no harm.
+- On volcanic maps, a lava river that runs towards the volcano wells up at its foot.
+- Most maps have a paved road (`ROAD`) with light posts. It runs from one army to the other, from corner to corner or across the battlefield (`ROAD_COURSES`), and leads through the outpost, if there is one. On some maps a second road crosses it or forks off it, close to the outpost; a few maps have no road at all.
+- Roads cross the river at a ford and never run along in it. Nothing but light posts stands beside them, but they give no speed bonus.
 
 ## Landmarks
 

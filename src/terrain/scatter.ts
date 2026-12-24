@@ -1,18 +1,18 @@
-import { ROAD } from '../config'
 import type { Scatter } from '../config'
 import { random } from '../random'
-import { bankDistance, besideCourse, fieldAt, forestDepth, siteDistance } from './layout'
+import { bankDistance, roadDistance } from './course'
+import { fieldAt, forestDepth, siteDistance } from './layout'
 import type { MapLayout } from './layout'
 
 /** Metres of the river bank that count as shore, into the water and up the bank. */
 const SHORE = [2, 5] as const
-/** Metres of clear verge beside the road and around fields. */
+/** Metres of clear verge beside roads and around fields. */
 const VERGE = 1
 
 /** Chance that a prop reaching `radius` metres around it grows at a position. */
 function chanceAt(layout: MapLayout, entry: Scatter, x: number, z: number, radius: number): number {
-  const { river, road, sites, fields } = layout
-  if (Math.abs(besideCourse(road, x, z)) < ROAD.halfWidth + VERGE + radius) return 0
+  const { river, roads, sites, fields } = layout
+  if (roadDistance(roads, x, z) < VERGE + radius) return 0
   if (siteDistance(sites, x, z) < radius) return 0
   if (fieldAt(fields, x, z, VERGE + radius)) return 0
 

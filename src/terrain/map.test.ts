@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test'
-import { PlanetId, PLANETS, OBSTACLE_GAP, PropId, SOLDIER_RADIUS } from '../config'
+import { MAP_SIZE, PlanetId, PLANETS, OBSTACLE_GAP, PropId, RIVER, SOLDIER_RADIUS } from '../config'
+import { nearDeployment } from '../units/deployment'
 import { planetOf } from './planet'
 import { createObstacleField, gapBetween, isBlocked, obstacleAt, placeObstacle, pushOutOfObstacles } from './collision'
-import { nearDeployment, planMap } from './layout'
+import { coursePoint } from './course'
+import { planMap, siteDistance } from './layout'
 import { placeObstacles } from './obstacles'
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => i + 1)
@@ -26,6 +28,21 @@ test('every map leaves soldiers a way between obstacles and open ground to deplo
 
     const inTheWay = list.filter(({ x, z, radius }) => nearDeployment(x, z, radius))
     expect(inTheWay).toEqual([])
+  }
+})
+
+test('no river runs where an army deploys or through a landmark', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const { river, sites } = planMap(seed, planetOf(seed))
+    if (!river) continue
+
+    for (let along = -MAP_SIZE; along <= MAP_SIZE; along += 4) {
+      const { x, z } = coursePoint(river, along, 0)
+      if (Math.max(Math.abs(x), Math.abs(z)) > MAP_SIZE / 2) continue
+
+      const flooded = nearDeployment(x, z, RIVER.halfWidth) || siteDistance(sites, x, z) < RIVER.halfWidth
+      expect({ seed, along, flooded }).toEqual({ seed, along, flooded: false })
+    }
   }
 })
 

@@ -1,8 +1,8 @@
 import { BACKDROP, MAP_SIZE, RIVER } from '../config'
 import type { Geometry } from '../scene/gltf'
+import { coursePoint } from './course'
+import type { Course } from './course'
 import type { Land } from './land'
-import { coursePoint } from './layout'
-import type { Course } from './layout'
 
 /** Metres along the river per strip of triangles. */
 const STEP = 5

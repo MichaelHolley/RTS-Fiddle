@@ -9,7 +9,7 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). N
 - **Trees block soldiers** ([terrain](terrain.md#obstacles)): in Total War soldiers walk through the trees of a forest. Here every trunk is solid, as requested.
 - **No pathfinding** ([terrain](terrain.md#moving-through-obstacles)): Total War routes units around impassable ground. Here units march straight and only their soldiers sidestep obstacles, which is enough while every obstacle is at most the size of a crashed shuttle and spaced apart.
 - **Buildings are scenery** ([terrain](terrain.md#landmarks)): in Total War units can garrison some buildings and climb walls. Here they only block the way, and so do turrets and barricades.
-- **River without penalty** ([terrain](terrain.md#river-and-road)): Total War slows and tires units in shallow water, and makes deep rivers passable only at crossings. Here soldiers cross anywhere at full speed, even over ice and crusted lava, like slopes have no effect yet.
+- **River without penalty** ([terrain](terrain.md#river-and-roads)): Total War slows and tires units in shallow water, and makes deep rivers passable only at crossings. Here soldiers cross anywhere at full speed, even over ice and crusted lava, like slopes have no effect yet.
 - **Random maps** ([terrain](terrain.md#map)): Total War battle maps come from the campaign location. Here each load generates a new seeded map.
 - **Player controls both sides** ([combat](combat.md)): a demo convenience; Total War gives the enemy to the AI.
 - **No friendly fire or line of sight** ([combat](combat.md#ranged-fire)): bolts only damage their target and pass through hills, friends and obstacles.

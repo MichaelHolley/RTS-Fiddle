@@ -2,9 +2,12 @@ import type { Resource } from '@dylanebert/shallot'
 import { FIELD, MAP_SIZE, OBSTACLE_GAP, PROP_TYPES, PropId, ROAD, SITE_TYPES } from '../config'
 import type { SitePart } from '../config'
 import { random } from '../random'
+import { nearDeployment } from '../units/deployment'
 import { createObstacleField, obstacleAt, placeObstacle } from './collision'
 import type { ObstacleField } from './collision'
-import { bankDistance, besideCourse, coursePoint, Layout, localToWorld, nearDeployment } from './layout'
+import { bankDistance, coursePoint, roadDistance } from './course'
+import type { Road } from './course'
+import { Layout, localToWorld } from './layout'
 import type { Field, MapLayout, Site } from './layout'
 import { scatterProp } from './scatter'
 
@@ -22,7 +25,7 @@ const SITE_PIECE_GAP = 2
 
 const between = (rand: () => number, [min, max]: readonly [number, number]): number => min + (max - min) * rand()
 
-/** Adds a solid prop unless it would crowd another, block the road or stand where an army deploys. */
+/** Adds a solid prop unless it would crowd another, block a road or stand where an army deploys. */
 function place(
   field: ObstacleField,
   layout: MapLayout,
@@ -36,9 +39,7 @@ function place(
   const { radius, endX, endZ } = obstacle
   if (nearDeployment(x, z, radius + Math.hypot(endX, endZ))) return false
 
-  const onRoad = [-1, 0, 1].some(
-    (end) => Math.abs(besideCourse(layout.road, x + endX * end, z + endZ * end)) < ROAD.halfWidth + radius,
-  )
+  const onRoad = [-1, 0, 1].some((end) => roadDistance(layout.roads, x + endX * end, z + endZ * end) < radius)
   return !onRoad && placeObstacle(field, obstacle, gap)
 }
 
@@ -84,14 +85,18 @@ function buildArray(field: ObstacleField, layout: MapLayout, plot: Field): void 
   }
 }
 
-/** Sets light posts along the road, on alternating sides. */
-function lightRoad(field: ObstacleField, layout: MapLayout): void {
-  const { road, river } = layout
-  const posts = Math.floor(MAP_SIZE / ROAD.beaconSpacing)
+/** Sets light posts along a road, on alternating sides. */
+function lightRoad(field: ObstacleField, layout: MapLayout, road: Road): void {
+  const { river } = layout
+  // Enough to reach the corners of the map.
+  const posts = Math.floor((MAP_SIZE * Math.SQRT2) / ROAD.beaconSpacing)
 
   for (let i = 0; i < posts; i++) {
     const side = i % 2 === 0 ? 1 : -1
-    const at = coursePoint(road, (i + 0.5 - posts / 2) * ROAD.beaconSpacing, side * (ROAD.halfWidth + BEACON_VERGE))
+    const along = (i + 0.5 - posts / 2) * ROAD.beaconSpacing
+    if (along < road.from) continue
+
+    const at = coursePoint(road, along, side * (ROAD.halfWidth + BEACON_VERGE))
     if (Math.max(Math.abs(at.x), Math.abs(at.z)) > HALF_MAP - BEACON_VERGE) continue
     if (river && bankDistance(river, at.x, at.z) < BEACON_VERGE) continue
 
@@ -137,7 +142,7 @@ export function placeObstacles(layout: MapLayout): ObstacleField {
     buildBorder(field, layout, plot, rand)
     buildArray(field, layout, plot)
   }
-  lightRoad(field, layout)
+  for (const road of layout.roads) lightRoad(field, layout, road)
 
   for (const entry of layout.planet.scatter) {
     const { solid, scale } = PROP_TYPES[entry.prop]

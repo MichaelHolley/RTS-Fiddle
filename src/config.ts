@@ -179,7 +179,21 @@ export const BACKDROP = {
   textureSize: 512,
 }
 
-/** A shallow river soldiers cross anywhere; the road crosses it at a ford. */
+/** One way a river or road can run across the map. Every map mirrors it at random. */
+export interface CourseType {
+  /** How often it is picked, relative to the others. */
+  weight: number
+  /** Radians it is turned away from the line between the armies. */
+  turn: readonly [number, number]
+  /** Metres it passes beside the map center. */
+  offset: readonly [number, number]
+  /** Metres it bends to either side. */
+  meander: readonly [number, number]
+  /** Metres it swings out around the armies, passing one on its left and the other on its right. */
+  swing?: readonly [number, number]
+}
+
+/** A shallow river soldiers cross anywhere; roads cross it at a ford. */
 export const RIVER = {
   /** Metres from the middle of the river to its bank, and the share it widens and narrows by. */
   halfWidth: 7,
@@ -188,12 +202,21 @@ export const RIVER = {
   fordDepth: 0.2,
   /** Metres from the bank over which the valley climbs back to the surrounding hills. */
   valley: 90,
-  /** Metres it bends to either side over `wavelength` metres. */
-  meander: 34,
+  /** Metres from one bend to the next. */
   wavelength: 240,
-  /** Farthest it passes from the map center, between the armies. */
-  maxOffset: 45,
 }
+
+/** A river that would flood a deployment zone is rolled again, so wide ranges are safe here. */
+export const RIVER_COURSES: readonly CourseType[] = [
+  // Across the battlefield, between the armies.
+  { weight: 3, turn: [1.25, 1.57], offset: [0, 50], meander: [20, 80] },
+  // From corner to corner, still between the armies.
+  { weight: 3, turn: [0.8, 1.1], offset: [0, 20], meander: [15, 50] },
+  // Down one flank.
+  { weight: 2, turn: [0, 0.2], offset: [170, 250], meander: [20, 60] },
+  // Lengthwise, winding around both armies and through the middle.
+  { weight: 2, turn: [0, 0.1], offset: [0, 15], meander: [10, 30], swing: [145, 175] },
+]
 
 export interface RiverType {
   /** Metres from the surface to the bed in the middle; soldiers walk on the bed, or on the crust of ice and lava. */
@@ -218,11 +241,30 @@ export const RIVER_TYPES: Record<RiverTypeId, RiverType> = {
 
 export const ROAD = {
   halfWidth: 2.6,
-  meander: 26,
+  /** Metres from one bend to the next. */
   wavelength: 260,
   /** Metres between the light posts along it. */
   beaconSpacing: 38,
+
+  /** Chance from 0 to 1 that a map has a road, that a second one meets it, and that the second ends where they meet. */
+  chance: 0.88,
+  junctionChance: 0.45,
+  forkChance: 0.5,
+  /** Metres the second road bends to either side. */
+  branchMeander: [10, 40] as const,
+  /** Most metres of a road that may lie in the river. */
+  maxFord: 50,
 }
+
+/** A road that would run along in the river is rolled again. With an outpost on the map, it leads there instead of `offset`. */
+export const ROAD_COURSES: readonly CourseType[] = [
+  // From one army to the other.
+  { weight: 2, turn: [0, 0.2], offset: [0, 70], meander: [10, 45] },
+  // From corner to corner.
+  { weight: 3, turn: [0.4, 1.1], offset: [0, 70], meander: [10, 45] },
+  // Across the battlefield, between the armies.
+  { weight: 2, turn: [1.25, 1.57], offset: [0, 70], meander: [10, 45] },
+]
 
 /** Solar arrays and crop beds around a site that has them. */
 export const FIELD = {

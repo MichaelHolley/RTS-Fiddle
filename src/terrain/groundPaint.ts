@@ -1,16 +1,9 @@
-import { FIELD, PROP_TYPES, ROAD, SITE_TYPES } from '../config'
+import { FIELD, PROP_TYPES, SITE_TYPES } from '../config'
 import { glowAlpha } from '../scene/color'
-import { volcanoDistance } from './land'
-import {
-  alongCourse,
-  bankDistance,
-  besideCourse,
-  fieldAt,
-  forestDepth,
-  nearDeployment,
-  siteDistance,
-  worldToLocal,
-} from './layout'
+import { nearDeployment } from '../units/deployment'
+import { alongCourse, bankDistance, besideCourse, roadDistance } from './course'
+import { riverBank, volcanoDistance } from './land'
+import { fieldAt, forestDepth, siteDistance, worldToLocal } from './layout'
 import type { MapLayout, Site } from './layout'
 import { noise, smoothstep } from './noise'
 
@@ -39,7 +32,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 /** Share of a color step that is dithered; the rest is flat color, so only edges between steps look checkered. */
 const DITHER_WIDTH = 0.5
 
-/** Metres of the dashes and gaps painted down the middle of the road, and their width. */
+/** Metres of the dashes and gaps painted down the middle of a road, and their width. */
 const DASH_LENGTH = 7
 const DASH_WIDTH = 1.1
 
@@ -128,7 +121,7 @@ export interface GroundSample {
  * much the ground glows as the fourth (see `glowAlpha`). `texel` is the size of a ground pixel in metres.
  */
 export function groundPainter(layout: MapLayout, texel: number): (sample: GroundSample, out: number[]) => void {
-  const { planet, river, road, sites, fields, seed } = layout
+  const { planet, river, roads, sites, fields, seed } = layout
   const { ground, cracks, dunes } = planet
   const paint = Object.fromEntries(
     Object.entries(ground).map(([name, hex]) => [name, rgb(hex as number)]),
@@ -145,10 +138,19 @@ export function groundPainter(layout: MapLayout, texel: number): (sample: Ground
   /** Whether a site, road, field, river bank or deployment zone lies here. */
   const builtOn = (x: number, z: number): boolean =>
     siteDistance(sites, x, z) < CLEARANCE ||
-    Math.abs(besideCourse(road, x, z)) < ROAD.halfWidth + CLEARANCE ||
+    roadDistance(roads, x, z) < CLEARANCE ||
     (river !== null && bankDistance(river, x, z) < CLEARANCE) ||
     nearDeployment(x, z, -CRACKED_DEPLOYMENT) ||
     fieldAt(fields, x, z, CLEARANCE) !== undefined
+
+  /** Whether a position on a road lies on the dashed line down its middle, which stops where two roads meet. */
+  const onDash = (x: number, z: number): boolean => {
+    const here = roads.filter((road) => roadDistance([road], x, z) < 1)
+    if (here.length !== 1 || Math.abs(besideCourse(here[0], x, z)) > DASH_WIDTH / 2) return false
+
+    const along = alongCourse(here[0], x, z) / DASH_LENGTH
+    return along - Math.floor(along) < 0.5
+  }
 
   /** Paints a site's floor and markings; returns the shade of its slabs. */
   const paintSite = (site: Site, { x, z, px, py }: GroundSample, tufts: number, step: Step, out: number[]): number => {
@@ -239,20 +241,17 @@ export function groundPainter(layout: MapLayout, texel: number): (sample: Ground
       shade = 1 + (shade - 1) * 0.5
     }
 
-    // The road crosses everything but the river, blown over with soil at its edges and a dashed line down its middle.
-    const beside = besideCourse(road, x, z)
-    const offRoad = Math.abs(beside) + tufts * 1.2
-    if (offRoad < ROAD.halfWidth + 1) {
-      const paved = step(smoothstep(ROAD.halfWidth + 1, ROAD.halfWidth - 0.2, offRoad))
-      blend(out, paint.paved, paved)
+    // Roads cross everything but the river, blown over with soil at their edges.
+    const offRoad = roadDistance(roads, x, z) + tufts * 1.2
+    if (offRoad < 1) {
+      blend(out, paint.paved, step(smoothstep(1, -0.2, offRoad)))
 
-      const along = alongCourse(road, x, z) / DASH_LENGTH
-      if (Math.abs(beside) < DASH_WIDTH / 2 && along - Math.floor(along) < 0.5) blend(out, paint.marking, 1)
+      if (onDash(x, z)) blend(out, paint.marking, 1)
       else shade = 1 + (shade - 1) * 0.5
     }
 
     if (river) {
-      const bank = bankDistance(river, x, z) + tufts * 2.5
+      const bank = riverBank(layout, river, x, z) + tufts * 2.5
       blend(out, paint.shore, step(smoothstep(4.5, 1.5, bank)))
       blend(out, paint.riverbed, step(smoothstep(-0.5, -2.5, bank)))
     }

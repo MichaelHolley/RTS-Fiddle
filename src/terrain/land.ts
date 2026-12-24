@@ -1,7 +1,9 @@
 import type { Resource } from '@dylanebert/shallot'
 import { BACKDROP, CAMERA, FactionId, MAP_SIZE, RIVER, RIVER_TYPES, TERRAIN } from '../config'
 import { deployment } from '../units/deployment'
-import { bankDistance, besideCourse, coursePoint, Layout } from './layout'
+import { bankDistance, coursePoint, roadDistance } from './course'
+import type { Course } from './course'
+import { Layout } from './layout'
 import type { MapLayout } from './layout'
 import { fbm, mix, noise, smoothstep } from './noise'
 
@@ -22,6 +24,9 @@ const PLAIN_ROUNDING = 6
 /** Metres above the water where the river bank ends, and metres it takes to get there. */
 const BANK_HEIGHT = 1.2
 const BANK_WIDTH = 10
+
+/** Metres from the road's edge where a ford starts to deepen, and where the river has its full depth. */
+const FORD_EDGE = [2.5, 11.5] as const
 
 const MOUNTAIN_WAVELENGTH = 520
 const MOUNTAIN_OCTAVES = 2
@@ -87,6 +92,12 @@ function volcano(x: number, z: number): number {
   return VOLCANO.height * flank ** 1.7 - Math.max(VOLCANO.crater - distance, 0) * 0.5
 }
 
+/** Metres from the river's bank. Counts up quickly on the volcano, so lava wells up at its foot instead of cutting it in two. */
+export function riverBank({ planet }: MapLayout, river: Course, x: number, z: number): number {
+  const bank = bankDistance(river, x, z)
+  return planet.volcano ? bank + Math.max(volcano(x, z), 0) * 2 : bank
+}
+
 /** The hills before anything is built on them, with mountains past the map edge. */
 function hills({ seed, planet }: MapLayout, x: number, z: number): number {
   const { wavelength, octaves, warp, relief } = TERRAIN
@@ -117,14 +128,14 @@ function valley({ layout, water }: Land, x: number, z: number): number {
   const above = height - water - PLAIN_ABOVE_WATER
   const plain = water + PLAIN_ABOVE_WATER + (above + Math.sqrt(above * above + PLAIN_ROUNDING * PLAIN_ROUNDING)) / 2
 
-  const bank = bankDistance(layout.river, x, z)
+  const bank = riverBank(layout, layout.river, x, z)
   return mix(water + BANK_HEIGHT, plain, smoothstep(0, RIVER.valley, bank))
 }
 
-/** Metres of water at the river's middle: shallower where the road fords it. */
-function riverDepth({ planet, road }: MapLayout, x: number, z: number): number {
+/** Metres of water at the river's middle: shallower where a road fords it. */
+function riverDepth({ planet, roads }: MapLayout, x: number, z: number): number {
   const { depth } = RIVER_TYPES[planet.river.type]
-  return mix(RIVER.fordDepth, depth, smoothstep(5, 14, Math.abs(besideCourse(road, x, z))))
+  return mix(RIVER.fordDepth, depth, smoothstep(FORD_EDGE[0], FORD_EDGE[1], roadDistance(roads, x, z)))
 }
 
 /** Height of the ground anywhere, on the map or beyond it. */
@@ -139,7 +150,7 @@ export function landHeight(land: Land, x: number, z: number): number {
   const { river } = land.layout
   if (!river) return height
 
-  const bank = bankDistance(river, x, z)
+  const bank = riverBank(land.layout, river, x, z)
   if (bank >= BANK_WIDTH) return height
 
   const across = Math.max(1 + bank / RIVER.halfWidth, 0)
