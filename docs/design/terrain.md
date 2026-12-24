@@ -58,7 +58,7 @@ The land goes on past the map edge (`BACKDROP`), with more woods and then mounta
 ## Moving through obstacles
 
 - Units march in a straight line to their destination; there is no pathfinding. Soldiers walk around obstacles in their way and rejoin their slot past them, so formations flow around rocks and through forests.
-- Each soldier passes an obstacle on the side its slot lies on, so a formation parts around both sides of a rock instead of funnelling past one side in single file. If another obstacle blocks that way round, it turns further the same way, so it threads between trees instead of zigzagging against them.
+- Each soldier passes an obstacle on the side its slot lies on, so a formation parts around both sides of a rock instead of funnelling past one side in single file. If another obstacle blocks that way round, it turns further the same way, so it threads between trees instead of zigzagging against them. If that would mean turning back, it takes the other side.
 - While a unit marches, soldiers whose slot is inside an obstacle don't hold the unit up: they walk around and rejoin once their slot comes out the other side. A few other stragglers don't hold it up either (see [formation](formation.md)).
 - A long obstacle across a soldier's path is passed round whichever end makes the shorter way. A soldier sticks to the side it chose for a moment, so it doesn't dither between two obstacles.
 - When a unit halts with slots inside an obstacle, those soldiers stand at the obstacle's edge nearest their slot.

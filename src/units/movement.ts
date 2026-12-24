@@ -268,28 +268,63 @@ function headingAround(obstacle: Obstacle, x: number, z: number, turn: number): 
 /** The heading a soldier walks along, and its `MoveTarget.turn`. */
 const course = { heading: 0, turn: 0 }
 
+/** `heading` bent past everything in the way by turning `turn` around each obstacle, further the same way each time. */
+function bendAround(
+  field: ObstacleField,
+  count: number,
+  x: number,
+  z: number,
+  heading: number,
+  distance: number,
+  turn: number,
+): number {
+  let bent = heading
+  for (let pass = 0; pass < STEER_PASSES; pass++) {
+    findBlocker(field, count, x, z, bent, distance)
+    if (!blocker.obstacle) break
+    bent = headingAround(blocker.obstacle, x, z, turn)
+  }
+
+  return bent
+}
+
 /**
  * Sets `course` toward the target `(dx, dz)` away, bent past obstacles in the way so the soldier walks around them, not
- * into them. With unflattened slots a formation parts around both sides of one. Any further obstacle is passed by
- * turning further the same way, and the chosen side holds for `STEER_COMMITMENT`, so the soldier never zigzags.
+ * into them. With unflattened slots a formation parts around both sides of one. The chosen side holds for
+ * `STEER_COMMITMENT`, so the soldier never zigzags.
  */
 function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: number, distance: number): void {
   const count = findObstacles(obstacles, x, z, SOLDIER_RADIUS + STEER_LOOKAHEAD)
+  const direct = Math.atan2(dx, dz)
 
-  let heading = Math.atan2(dx, dz)
-  let turn = Math.sign(course.turn)
-  let blocked = false
-  for (let pass = 0; pass < STEER_PASSES; pass++) {
-    findBlocker(obstacles, count, x, z, heading, distance)
-    if (!blocker.obstacle) break
-
-    blocked = true
-    if (turn === 0) turn = chooseTurn(blocker, x, z, x + dx, z + dz)
-    heading = headingAround(blocker.obstacle, x, z, turn)
+  findBlocker(obstacles, count, x, z, direct, distance)
+  if (!blocker.obstacle) {
+    course.turn = 0
+    course.heading = direct
+    return
   }
 
-  if (!blocked) course.turn = 0
-  else course.turn = course.turn === 0 ? turn * STEER_COMMITMENT : course.turn - turn
+  if (course.turn !== 0) {
+    const turn = Math.sign(course.turn)
+    course.turn -= turn
+    course.heading = bendAround(obstacles, count, x, z, direct, distance, turn)
+    return
+  }
+
+  let turn = chooseTurn(blocker, x, z, x + dx, z + dz)
+  let heading = bendAround(obstacles, count, x, z, direct, distance, turn)
+
+  // A neighbouring obstacle can block that side. Turning back would lose sight of the first obstacle and start over,
+  // forever, so take the other side if it leads on.
+  if (Math.cos(heading - direct) < 0) {
+    const other = bendAround(obstacles, count, x, z, direct, distance, -turn)
+    if (Math.cos(other - direct) >= 0) {
+      turn = -turn
+      heading = other
+    }
+  }
+
+  course.turn = turn * STEER_COMMITMENT
   course.heading = heading
 }
 

@@ -3,7 +3,10 @@ import { Transform, World } from '@dylanebert/shallot'
 import { createChecks } from '../sim/checks'
 import { BattleSetup, startingSoldiers } from './battleSetup'
 import { CombatPlugin } from './combat/combat'
-import { FactionId, UnitTypeId } from './config'
+import { FactionId, FIELD, OBSTACLE_GAP, PROP_TYPES, PropId, UnitTypeId } from './config'
+import { createObstacleField, obstacleAt, placeObstacle } from './terrain/collision'
+import { localToWorld } from './terrain/layout'
+import { Obstacles } from './terrain/obstacles'
 import { AnimationSystem } from './units/animation'
 import { AttackOrder, Combatant, Soldier, Unit } from './units/components'
 import { spawnArmy } from './units/spawn'
@@ -20,6 +23,8 @@ const SMALL_ARMY = [UnitTypeId.Vanguard, UnitTypeId.Trooper]
 const REPLAY_TICKS = 4000
 /** Far more than a battle needs; reaching it means the armies never fought it out. */
 const MAX_SECONDS = 300
+/** Enough to march through a field, and for the check on soldiers that never reach their slot. */
+const MARCH_SECONDS = 70
 const TICKS_PER_SECOND = 60
 /** Bun's default 5 seconds is tight for whole battles on a slow machine. */
 const TIMEOUT_MS = 30_000
@@ -112,6 +117,47 @@ test(
     expect(first.length).toBeLessThan(startingSoldiers(startBattle(1, SMALL_ARMY)))
     expect(play(1)).toEqual(first)
     expect(play(2)).not.toEqual(first)
+  },
+  TIMEOUT_MS,
+)
+
+test(
+  'a unit marches along rows of solar panels without leaving anyone behind',
+  () => {
+    const { radius, halfLength = 0 } = PROP_TYPES[PropId.SolarPanel].solid!
+    const step = (halfLength + radius) * 2 + FIELD.panelGap
+
+    // Askew by the angles at which the panel beside a soldier blocks its way round the next one.
+    for (const askew of [0.24, 0.26, 0.28, 0.3, 0.32]) {
+      const world = startBattle(1, [UnitTypeId.Trooper])
+      const [unit] = world.query(UNITS)
+      const { center, destination, facing } = world.storage(Unit)
+      const start = { x: center.x.get(unit), z: center.z.get(unit) }
+      const ahead = facing.get(unit) - Math.PI / 2
+
+      const panels = createObstacleField()
+      for (let row = -5; row <= 5; row++) {
+        for (let column = 0; column < 6; column++) {
+          const { x, z } = localToWorld(start, ahead + askew, 30 + column * step, row * FIELD.panelRowSpacing)
+          placeObstacle(panels, obstacleAt(PropId.SolarPanel, x, z, ahead + askew, 1), OBSTACLE_GAP)
+        }
+      }
+      Object.assign(world.resource(Obstacles), panels)
+
+      const goal = localToWorld(start, ahead, 130, 0)
+      destination.x.set(unit, goal.x)
+      destination.z.set(unit, goal.z)
+
+      const problems: string[] = []
+      const check = createChecks(world, (rule, detail) => problems.push(`${askew} askew, ${rule}: ${detail}`))
+      for (let second = 1; second <= MARCH_SECONDS; second++) {
+        runTicks(world, TICKS_PER_SECOND)
+        check(second)
+      }
+
+      expect(problems).toEqual([])
+      expect(center.x.get(unit)).toBe(destination.x.get(unit))
+    }
   },
   TIMEOUT_MS,
 )
