@@ -62,6 +62,12 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). W
 - Check `KEYS` for clashes before adding a binding. Ctrl+letter is reserved for commands, so systems reading plain-letter keys skip them while Ctrl is held.
 - Never bind Ctrl+W/T/N/Tab: no page can block them.
 
+## Action panel
+
+- A command or toggle for the selected units that isn't aimed with the mouse gets an action panel button: add an entry to `UNIT_ACTIONS` in `src/input/unitActions.ts`, which makes both its hotkey and its button. Give toggles an `active`, so the button lights up while they are on.
+- Orders aimed at the battlefield (move, attack, frontage) stay on the mouse alone. Controls that work without a selection (game speed, camera pan, debug) belong elsewhere in the HUD or on a key alone.
+- List a new button in `docs/design/hud.md`.
+
 ## Assets
 
 - Never hand-edit exported files in `public/`. Change the source in `assets/` and re-export, as described in `docs/pipeline/`.

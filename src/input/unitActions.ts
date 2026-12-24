@@ -1,10 +1,12 @@
 import { Devices, InputPlugin } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
+import { isFollowing, toggleFollowing } from '../camera/follow'
 import { KEYS, UNIT_SPLIT_MIN_SOLDIERS } from '../config'
 import { ICONS } from '../ui/pixelArt'
 import { CommandPlugin, CommandSystem } from './commands'
 import { anyKey } from './keys'
 import { canJoin, canSplit, joinSelected, splitSelected } from './reorganize'
+import { selectedCount } from './selection'
 
 export interface UnitAction {
   label: string
@@ -14,6 +16,8 @@ export interface UnitAction {
   /** What the selection lacks, shown while the action isn't available. */
   requirement: string
   run(world: World): void
+  /** For an action that stays on until picked again: whether it is on, which lights up its button. */
+  active?(world: World): boolean
 }
 
 /** What selected units can be told to do. An entry here gets both its hotkey and its button in the action panel. */
@@ -33,6 +37,15 @@ export const UNIT_ACTIONS = {
     available: canJoin,
     requirement: 'Needs two units of the same type and faction',
     run: joinSelected,
+  },
+  follow: {
+    label: 'Follow',
+    icon: ICONS.camera,
+    keys: KEYS.follow,
+    available: (world) => selectedCount(world) > 0,
+    requirement: 'Needs a selected unit',
+    run: toggleFollowing,
+    active: isFollowing,
   },
 } satisfies Record<string, UnitAction>
 

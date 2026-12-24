@@ -190,6 +190,7 @@ body {
 }
 
 /* Pressed in: the lit edge disappears and the button takes the color of an order. */
+.action-buttons .action.active,
 #speed button.active,
 #speed.paused .speed-pause {
   background: var(--order);
@@ -298,7 +299,7 @@ body {
   background: var(--plastic);
 }
 
-.action-buttons .action:hover {
+.action-buttons .action:hover:not(.active) {
   background: var(--plastic-light);
 }
 

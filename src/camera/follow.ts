@@ -1,7 +1,5 @@
-import { Devices, Transform } from '@dylanebert/shallot'
+import { Transform } from '@dylanebert/shallot'
 import type { Resource, World } from '@dylanebert/shallot'
-import { KEYS } from '../config'
-import { anyKey } from '../input/keys'
 import { Selected, Soldier } from '../units/components'
 import type { Point } from '../units/formation'
 
@@ -10,20 +8,25 @@ const SOLDIERS = [Soldier]
 /** Whether the camera keeps the selected units in the middle of the screen. */
 const CameraFollow: Resource<{ active: boolean }> = { create: () => ({ active: false }) }
 
+export function isFollowing(world: World): boolean {
+  return world.resource(CameraFollow).active
+}
+
+export function toggleFollowing(world: World): void {
+  const follow = world.resource(CameraFollow)
+  follow.active = !follow.active
+}
+
 export function stopFollowing(world: World): void {
   world.resource(CameraFollow).active = false
 }
 
-/** Toggles following by key and returns the point to follow, or null while the camera is free. */
-export function updateFollow(world: World): Point | null {
-  const { keys } = world.resource(Devices)
-  const follow = world.resource(CameraFollow)
-
-  if (anyKey(keys.pressed, KEYS.follow) && !anyKey(keys.held, KEYS.ctrl)) follow.active = !follow.active
-  if (!follow.active) return null
+/** The point to follow, or null while the camera is free. Following ends once nothing is selected. */
+export function followedPoint(world: World): Point | null {
+  if (!isFollowing(world)) return null
 
   const target = selectionCenter(world)
-  if (!target) follow.active = false
+  if (!target) stopFollowing(world)
   return target
 }
 

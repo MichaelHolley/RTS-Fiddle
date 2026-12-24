@@ -6,7 +6,7 @@ import { anyKey } from '../input/keys'
 import { RtsView, WorldPlugin } from '../scene/world'
 import { groundHeight, type Heightmap, Terrain, terrainHeight } from '../terrain/heightmap'
 import { deployment } from '../units/deployment'
-import { stopFollowing, updateFollow } from './follow'
+import { followedPoint, stopFollowing } from './follow'
 
 const HALF_MAP = MAP_SIZE / 2
 const ZOOM_STEP = 0.1
@@ -114,7 +114,7 @@ function updateCamera(world: World): void {
 
   let { x: panX, z: panZ } = orbit.pan
   const zoomPan = world.resource(ZoomPan)
-  const followed = updateFollow(world)
+  const followed = followedPoint(world)
 
   if (pointer.scroll !== 0) {
     const before = orbit.distance

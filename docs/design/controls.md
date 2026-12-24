@@ -54,7 +54,7 @@ Right-drag past `FRONTAGE_DRAG_THRESHOLD_PX`: the drag line becomes the front ra
 
 ## Unit actions
 
-Split and Join work by key or by the buttons of the HUD's action panel, which shows their keys (see [HUD](hud.md#unit-actions)). The keys are ignored while Ctrl is held.
+Split, Join and [Follow](#follow) work by key or by the buttons of the HUD's action panel, which shows their keys (see [HUD](hud.md#unit-actions)). The keys are ignored while Ctrl is held.
 
 ## Split
 

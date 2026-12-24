@@ -38,6 +38,12 @@ export function mountActionPanel(container: HTMLElement, world: World): () => vo
 
       // Not `disabled`: browsers drop hover and pointer events on disabled buttons inconsistently.
       button.ariaDisabled = String(!available)
+      if (action.active) {
+        const active = action.active(world)
+        button.ariaPressed = String(active)
+        button.classList.toggle('active', active)
+      }
+
       setLabel(button, available ? name : `${name}. ${action.requirement}`)
       if (!available && button.matches(':hover')) hint = action.requirement
     }

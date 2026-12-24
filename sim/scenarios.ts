@@ -183,6 +183,10 @@ export const SCENARIOS: Record<string, Scenario> = {
       const later = battle.settledView()
       battle.expect('panning ends following', Math.hypot(later.x - free.x, later.z - free.z) < 0.01)
 
+      battle.clickAction('follow')
+      const again = battle.settledView()
+      battle.expect('the follow button follows', Math.hypot(again.x - later.x, again.z - later.z) > 0.01)
+
       await battle.runUntil('the attack order is carried out', 200, () => battle.strength()[Red] === 0)
     },
   },
