@@ -6,6 +6,7 @@ import { anyKey } from '../input/keys'
 import { RtsView, WorldPlugin } from '../scene/world'
 import { groundHeight, type Heightmap, Terrain, terrainHeight } from '../terrain/heightmap'
 import { deployment } from '../units/deployment'
+import { stopFollowing, updateFollow } from './follow'
 
 const HALF_MAP = MAP_SIZE / 2
 const ZOOM_STEP = 0.1
@@ -113,6 +114,7 @@ function updateCamera(world: World): void {
 
   let { x: panX, z: panZ } = orbit.pan
   const zoomPan = world.resource(ZoomPan)
+  const followed = updateFollow(world)
 
   if (pointer.scroll !== 0) {
     const before = orbit.distance
@@ -122,7 +124,8 @@ function updateCamera(world: World): void {
     // Zoom toward (or away from) the ground under the cursor, as in Total War: a camera at the
     // same pitch that shrinks its distance by `after / before` keeps that point on screen if
     // its target moves toward the point by the remaining fraction.
-    const focus = pointer.hover ? pickGround(world, pointer.x, pointer.y) : null
+    // While following, the zoom stays on the followed units instead.
+    const focus = pointer.hover && !followed ? pickGround(world, pointer.x, pointer.y) : null
     if (focus) {
       const pull = 1 - after / before
       zoomPan.x += (focus.x - panX - zoomPan.x) * pull
@@ -135,6 +138,12 @@ function updateCamera(world: World): void {
   panZ += zoomPan.z * ease
   zoomPan.x -= zoomPan.x * ease
   zoomPan.z -= zoomPan.z * ease
+
+  if (followed) {
+    const followEase = 1 - Math.exp(-CAMERA.followRate * dt)
+    panX += (followed.x - panX) * followEase
+    panZ += (followed.z - panZ) * followEase
+  }
 
   const view = pointer.hover && !pointer.middle ? world.resource(Viewports).get(0) : undefined
   const forwardAmount = axis(
@@ -153,6 +162,8 @@ function updateCamera(world: World): void {
   )
 
   if (forwardAmount !== 0 || rightAmount !== 0) {
+    stopFollowing(world)
+
     const sin = Math.sin(yaw)
     const cos = Math.cos(yaw)
 

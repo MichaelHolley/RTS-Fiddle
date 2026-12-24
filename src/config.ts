@@ -1209,6 +1209,8 @@ export const CAMERA = {
   panSpeed: 1.2,
   rotateSpeed: 2,
   edgePanPx: 12,
+  /** Per second, how quickly the camera closes in on the units it follows; lower glides more softly but trails further behind. */
+  followRate: 5,
 }
 
 /** Sun, sky light and post-processing behind the miniature look (see docs/design/art-style.md). */
@@ -1312,6 +1314,7 @@ export const KEYS = {
   panRight: ['KeyD', 'ArrowRight'],
   rotateLeft: ['KeyQ'],
   rotateRight: ['KeyE'],
+  follow: ['KeyF', 'Delete'],
 
   selectAll: ['KeyA'],
   split: ['KeyX'],

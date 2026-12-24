@@ -35,6 +35,9 @@ const FIT_MIN_DISTANCE = 40
 /** Close enough that neighbouring soldiers are well apart on screen, so a click hits the one it is aimed at. */
 const CLICK_DISTANCE = 40
 
+/** Two seconds, long enough for the camera to glide across the map. */
+const CAMERA_SETTLE_FRAMES = 120
+
 const UNITS = [Unit]
 const SOLDIERS = [Soldier, Combatant]
 
@@ -330,6 +333,14 @@ export class Battle {
     // Away from the edges, where the pointer would pan the camera.
     pointerMove(this.world, VIEW.width / 2, VIEW.height / 2)
     this.frame()
+  }
+
+  /** Where the camera looks once it has had time to finish gliding. */
+  settledView(): Point {
+    for (let i = 0; i < CAMERA_SETTLE_FRAMES; i++) this.frame()
+
+    const { x, z } = this.world.resource(CameraOrbit).pan
+    return { x, z }
   }
 
   /** Frames every soldier of `units`. */

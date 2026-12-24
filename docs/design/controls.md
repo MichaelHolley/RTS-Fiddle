@@ -6,6 +6,10 @@ Key bindings are listed in `KEYS`; this file describes what each control does.
 
 WASD/arrows or screen-edge pan, Q/E or middle-drag rotate, wheel zoom. As in Total War, the wheel zooms toward the ground under the cursor and away from it when zooming out, so the spot being pointed at stays under the cursor; scrolling with the cursor on a fight dives straight onto it. Pan speed scales with zoom distance. As in Total War, the camera tilts as it zooms: zoomed in it looks nearly level across the ground (`CAMERA.nearPitch`), as if standing among the soldiers, and zoomed out it looks steeply down over the whole battlefield (`CAMERA.farPitch`). Every wheel step tilts by the same angle. Over hills the camera tilts up just enough to stay `CAMERA.groundClearance` above the ground instead of sinking into it. The camera ignores every key while Ctrl is held, so A pans left and Ctrl+A selects all.
 
+### Follow
+
+F (or Delete, as in Total War) makes the camera follow the selected units, and pressing it again lets go. The camera glides to the middle of the selected soldiers and stays with them as they march, fight, split or join. It follows whatever is selected, so selecting another unit moves on to that one. Rotating and zooming still work, but the wheel zooms on the followed units instead of the cursor. Panning by key or screen edge ends following, and so does losing or clearing the selection. An order never starts it, since players often give an order and look elsewhere.
+
 ## Pause and game speed
 
 Space (or P, or Pause) pauses and resumes the battle. +/- step the game speed through `GAME_SPEEDS`, from slow motion to fast-forward; the speed is kept across a pause. The HUD's speed buttons do the same by mouse and show the current speed and when the game is paused (see [HUD](hud.md#game-speed)). Both are ignored while Ctrl is held.

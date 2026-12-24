@@ -127,13 +127,16 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
 
   orders: {
-    description: 'Click selection, split and join by key and by button, a frontage drag and an attack order',
+    description:
+      'Click selection, split and join by key and by button, a frontage drag, an attack order and the follow camera',
     armies: { [Blue]: [Trooper, Trooper], [Red]: [Vanguard] },
     async play(battle) {
       const [unit] = battle.units(Blue)
       const [enemy] = battle.units(Red)
       const [split] = KEYS.split
       const [join] = KEYS.join
+      const [follow] = KEYS.follow
+      const [pan] = KEYS.panForward
       const blue = battle.strength()[Blue]
 
       battle.clickUnit(unit)
@@ -163,6 +166,23 @@ export const SCENARIOS: Record<string, Scenario> = {
       await battle.shot('join')
 
       battle.attack(enemy)
+
+      battle.key(follow)
+      await battle.run(5)
+      const before = battle.settledView()
+      await battle.run(5)
+      const after = battle.settledView()
+      const { x: unitX, z: unitZ } = battle.center(battle.units(Blue)[0])
+      const offset = Math.hypot(after.x - unitX, after.z - unitZ)
+      battle.expect('the followed unit moves the camera', Math.hypot(after.x - before.x, after.z - before.z) > 5)
+      battle.expect('the camera stays on the followed unit', offset < 10, `${offset.toFixed(1)} m away`)
+
+      battle.key(pan)
+      const free = battle.settledView()
+      await battle.run(5)
+      const later = battle.settledView()
+      battle.expect('panning ends following', Math.hypot(later.x - free.x, later.z - free.z) < 0.01)
+
       await battle.runUntil('the attack order is carried out', 200, () => battle.strength()[Red] === 0)
     },
   },
