@@ -28,8 +28,9 @@ The battlefield should look like a painted tabletop miniature: bright, warm and 
 - Faces that point up take a lighter, sunlit colour and the rest a darker one, so each rock, canopy and roof reads as two tones. On the ice planet the lighter colour is snow.
 - All props share one small set of paints (`PROP_COLORS`), so buildings, trees and rocks look like one set of miniatures.
 - Buildings and machines are worn, practical sci-fi: domes, vaults and sloped armor in one pale hull color with dark frames and an orange stripe, recognisable from the highest zoom. The hull takes on the planet's dust, so an outpost looks as if it belongs there.
+- Bridges are low stone arches paved like the planet's roads and built of its rock (`propMeshes.ts`), so they belong to the land around them instead of standing out as machinery.
 - Designs are our own. Films and games are a reference for mood, not for ships or buildings to copy.
-- The river is flat colour in the ground's pixel size, with drifting light streaks on water and a net of cracks on ice and lava. It and the turning radar dishes stop while the battle is paused.
+- The river is flat colour in the ground's pixel size, with drifting light streaks on water and a net of cracks on ice and lava. A ford is still the same river: its colour pales gradually and in ragged steps, with more ripples and stones, or fewer cracks. It never looks cut in two. It and the turning radar dishes stop while the battle is paused.
 - Moons are pixel art too, lit from one side, with the dark side lost in the sky.
 - Broadleaf trees have round canopies built from a few overlapping blobs; one in three is a drier, yellower green so woods don't look uniform.
 - Every soldier has a thin dark outline (`SOLDIER_OUTLINE`), so units read against the ground at any zoom. Trees and hills in front of a soldier hide its outline too.

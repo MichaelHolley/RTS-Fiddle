@@ -193,13 +193,19 @@ export interface CourseType {
   swing?: readonly [number, number]
 }
 
-/** A shallow river soldiers cross anywhere; roads cross it at a ford. */
+/** A river soldiers wade through anywhere, but faster at its fords. */
 export const RIVER = {
   /** Metres from the middle of the river to its bank, and the share it widens and narrows by. */
   halfWidth: 7,
   widthVariation: 0.4,
-  /** Metres of water in the middle at the ford. */
+  /** Metres of water in the middle of a ford. */
   fordDepth: 0.2,
+  /** Metres from the middle of a ford to its sides, wide enough for a unit at its `startFiles`. */
+  fordHalfWidth: 9,
+  /** Share of the river's slowdown left at a ford (see `RiverType.pace`). */
+  fordDrag: 0.35,
+  /** Farthest any part of the river lies from a ford or bridge, in metres. */
+  fordSpacing: 210,
   /** Metres from the bank over which the valley climbs back to the surrounding hills. */
   valley: 90,
   /** Metres from one bend to the next. */
@@ -221,9 +227,13 @@ export const RIVER_COURSES: readonly CourseType[] = [
 export interface RiverType {
   /** Metres from the surface to the bed in the middle; soldiers walk on the bed, or on the crust of ice and lava. */
   depth: number
+  /** Share of their speed soldiers keep crossing it away from fords and bridges. */
+  pace: number
   /** Metres per second its surface drifts. */
   flow: number
   opacity: number
+  /** How far its color turns into that of its bed at a ford, from 0 to 1: enough to find it, but still the same river. */
+  clarity: number
   /** A crust split by cracks in the `foam` color, instead of open water with streaks of foam. */
   cracked: boolean
   /** How brightly the `foam` color glows, from 0 to 1. */
@@ -234,9 +244,9 @@ export const RiverTypeId = { Water: 0, Ice: 1, Lava: 2 } as const
 export type RiverTypeId = (typeof RiverTypeId)[keyof typeof RiverTypeId]
 
 export const RIVER_TYPES: Record<RiverTypeId, RiverType> = {
-  [RiverTypeId.Water]: { depth: 0.75, flow: 1.3, opacity: 0.72, cracked: false, glow: 0 },
-  [RiverTypeId.Ice]: { depth: 0.2, flow: 0, opacity: 0.9, cracked: true, glow: 0 },
-  [RiverTypeId.Lava]: { depth: 0.2, flow: 0.15, opacity: 1, cracked: true, glow: 1 },
+  [RiverTypeId.Water]: { depth: 0.75, pace: 0.5, flow: 1.3, opacity: 0.72, clarity: 0.22, cracked: false, glow: 0 },
+  [RiverTypeId.Ice]: { depth: 0.2, pace: 0.7, flow: 0, opacity: 0.9, clarity: 0.5, cracked: true, glow: 0 },
+  [RiverTypeId.Lava]: { depth: 0.2, pace: 0.6, flow: 0.15, opacity: 1, clarity: 0.5, cracked: true, glow: 1 },
 }
 
 export const ROAD = {
@@ -265,6 +275,21 @@ export const ROAD_COURSES: readonly CourseType[] = [
   // Across the battlefield, between the armies.
   { weight: 2, turn: [1.25, 1.57], offset: [0, 70], meander: [10, 45] },
 ]
+
+/** Bridges that carry a road over the river; units cross them at full speed. */
+export const BRIDGE = {
+  /** Chance from 0 to 1 that a place where a road crosses the river gets one instead of a ford. */
+  chance: 0.5,
+  /** Metres from the middle of the deck to its sides, wide enough for a unit at its `startFiles`. */
+  halfWidth: 7.75,
+  /** Metres of raised ground that lead up to the deck at each end. */
+  ramp: 16,
+  /** Metres from one end to the other, ramps included; a longer way over the river stays a ford. */
+  maxLength: 76,
+  /** Metres the ends of the deck lie above the water, and its middle above its ends. */
+  clearance: 2.3,
+  rise: 0.5,
+}
 
 /** Solar arrays and crop beds around a site that has them. */
 export const FIELD = {
@@ -636,6 +661,15 @@ export const PROP_COLORS = {
   cargo: 0x6d7552,
   cargoLight: 0x979f74,
   shadow: 0x24232a,
+
+  // Bridges; every planet mixes these from the paint of its own roads and rock, see `propMeshes.ts`.
+  paving: 0x8c8f8a,
+  pavingLight: 0x9d9f9a,
+  pavingDark: 0x7a7d78,
+  marking: 0xe0b84c,
+  masonry: 0x7b7a70,
+  masonryLight: 0x9a998e,
+
   char: 0x3a3533,
   charLight: 0x57504b,
   obelisk: 0x2c2b38,

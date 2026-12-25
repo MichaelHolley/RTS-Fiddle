@@ -1,8 +1,10 @@
 import type { Resource } from '@dylanebert/shallot'
-import { BACKDROP, CAMERA, FactionId, MAP_SIZE, RIVER, RIVER_TYPES, TERRAIN } from '../config'
+import { BACKDROP, BRIDGE, CAMERA, FactionId, MAP_SIZE, RIVER, RIVER_TYPES, TERRAIN } from '../config'
 import { deployment } from '../units/deployment'
-import { bankDistance, coursePoint, roadDistance } from './course'
+import { bankDistance, coursePoint } from './course'
 import type { Course } from './course'
+import { alongCrossing, besideCrossing, fordShare, isOnCrossing } from './crossings'
+import { DECK_OVERLAP } from './deck'
 import { Layout } from './layout'
 import type { MapLayout } from './layout'
 import { fbm, mix, noise, smoothstep } from './noise'
@@ -25,8 +27,10 @@ const PLAIN_ROUNDING = 6
 const BANK_HEIGHT = 1.2
 const BANK_WIDTH = 10
 
-/** Metres from the road's edge where a ford starts to deepen, and where the river has its full depth. */
-const FORD_EDGE = [2.5, 11.5] as const
+/** Metres over which the sides of a bridge's embankment slope down. */
+const EMBANKMENT_SLOPE = 7
+/** Metres from the river where an embankment has its full height. */
+const ABUTMENT_BANK = 1.2
 
 const MOUNTAIN_WAVELENGTH = 520
 const MOUNTAIN_OCTAVES = 2
@@ -132,10 +136,40 @@ function valley({ layout, water }: Land, x: number, z: number): number {
   return mix(water + BANK_HEIGHT, plain, smoothstep(0, RIVER.valley, bank))
 }
 
-/** Metres of water at the river's middle: shallower where a road fords it. */
-function riverDepth({ planet, roads }: MapLayout, x: number, z: number): number {
+/** Metres of water at the river's middle: shallower at a ford. */
+function riverDepth({ planet, crossings }: MapLayout, x: number, z: number): number {
   const { depth } = RIVER_TYPES[planet.river.type]
-  return mix(RIVER.fordDepth, depth, smoothstep(FORD_EDGE[0], FORD_EDGE[1], roadDistance(roads, x, z)))
+  return mix(depth, RIVER.fordDepth, fordShare(crossings, x, z))
+}
+
+/** Share of their speed soldiers keep at a position: less in the river, unless they are on a bridge. */
+export function paceAt(layout: MapLayout, x: number, z: number): number {
+  const { river, planet, crossings } = layout
+  if (!river || riverBank(layout, river, x, z) >= 0) return 1
+  if (crossings.some((crossing) => crossing.bridge && isOnCrossing(crossing, x, z))) return 1
+
+  const drag = 1 - RIVER_TYPES[planet.river.type].pace
+  return 1 - drag * mix(1, RIVER.fordDrag, fordShare(crossings, x, z))
+}
+
+/** The ground at a height, or the embankment that leads up to a bridge there. */
+function embanked({ layout, water }: Land, x: number, z: number, height: number, bank: number): number {
+  let raised = height
+  for (const crossing of layout.crossings) {
+    if (!crossing.bridge) continue
+
+    const { halfLength, halfWidth } = crossing
+    const along = Math.abs(alongCrossing(crossing, x, z))
+    const beside = Math.abs(besideCrossing(crossing, x, z))
+    const deckEnd = halfLength - BRIDGE.ramp
+    if (along < deckEnd || along > halfLength || beside > halfWidth + EMBANKMENT_SLOPE) continue
+
+    const ramp = 1 - smoothstep(deckEnd + DECK_OVERLAP, halfLength, along)
+    const side = 1 - smoothstep(halfWidth + 1, halfWidth + EMBANKMENT_SLOPE, beside)
+    raised = Math.max(raised, mix(height, water + BRIDGE.clearance, ramp * side * smoothstep(0, ABUTMENT_BANK, bank)))
+  }
+
+  return raised
 }
 
 /** Height of the ground anywhere, on the map or beyond it. */
@@ -151,14 +185,14 @@ export function landHeight(land: Land, x: number, z: number): number {
   if (!river) return height
 
   const bank = riverBank(land.layout, river, x, z)
-  if (bank >= BANK_WIDTH) return height
+  if (bank >= BANK_WIDTH) return embanked(land, x, z, height, bank)
 
   const across = Math.max(1 + bank / RIVER.halfWidth, 0)
   const channel =
     bank < 0
       ? land.water - riverDepth(land.layout, x, z) * (1 - across * across)
       : land.water + BANK_HEIGHT * smoothstep(0, BANK_WIDTH / 2, bank)
-  return mix(channel, height, smoothstep(0, BANK_WIDTH, bank))
+  return embanked(land, x, z, mix(channel, height, smoothstep(0, BANK_WIDTH, bank)), bank)
 }
 
 function shapeLand(layout: MapLayout): Land {

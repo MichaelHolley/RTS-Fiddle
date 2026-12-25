@@ -3,7 +3,7 @@ import { drawLine, LinesPlugin } from '@dylanebert/shallot/extras'
 import { UNIT_TYPES } from '../config'
 import type { UnitTypeId } from '../config'
 import { Commands, CommandPlugin } from '../input/commands'
-import { Terrain, terrainHeight } from '../terrain/heightmap'
+import { surfaceHeight, Terrain } from '../terrain/heightmap'
 import type { Heightmap } from '../terrain/heightmap'
 import { AttackOrder, Selected, Unit } from '../units/components'
 import { footprint, slotToWorld } from '../units/formation'
@@ -65,7 +65,7 @@ function setCorner(corner: Point, center: Point, facing: number, x: number, z: n
 
 function groundPoint(map: Heightmap, x: number, z: number, out: [number, number, number]): void {
   out[0] = x
-  out[1] = terrainHeight(map, x, z) + LIFT
+  out[1] = surfaceHeight(map, x, z) + LIFT
   out[2] = z
 }
 

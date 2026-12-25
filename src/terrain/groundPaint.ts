@@ -1,11 +1,13 @@
-import { FIELD, PROP_TYPES, SITE_TYPES } from '../config'
+import { BRIDGE, FIELD, PROP_TYPES, ROAD, SITE_TYPES } from '../config'
 import { glowAlpha } from '../scene/color'
 import { nearDeployment } from '../units/deployment'
 import { alongCourse, bankDistance, besideCourse, roadDistance } from './course'
+import { alongCrossing, besideCrossing, FORD_APPROACH, fordShare } from './crossings'
+import { DECK_OVERLAP } from './deck'
 import { riverBank, volcanoDistance } from './land'
 import { fieldAt, forestDepth, siteDistance, worldToLocal } from './layout'
 import type { MapLayout, Site } from './layout'
-import { noise, smoothstep } from './noise'
+import { mix, noise, smoothstep } from './noise'
 
 type Rgb = readonly [number, number, number]
 /** Turns a share from 0 to 1 into dithered steps. */
@@ -65,6 +67,10 @@ const FINE_TEXEL = 1.5
 const LAVA_POOL = 50
 const LAVA_REACH = 270
 
+/** Metres from the middle to the edge of the track worn into the banks at a ford, and how far it leads away from them. */
+const TRACK_HALF_WIDTH = 3.5
+const TRACK_LENGTH = 26
+
 /** One grass pixel in this many is a lighter or darker fleck. */
 const FLECK_CHANCE = 0.03
 const FLECK_STRENGTH = 0.12
@@ -121,7 +127,7 @@ export interface GroundSample {
  * much the ground glows as the fourth (see `glowAlpha`). `texel` is the size of a ground pixel in metres.
  */
 export function groundPainter(layout: MapLayout, texel: number): (sample: GroundSample, out: number[]) => void {
-  const { planet, river, roads, sites, fields, seed } = layout
+  const { planet, river, roads, crossings, sites, fields, seed } = layout
   const { ground, cracks, dunes } = planet
   const paint = Object.fromEntries(
     Object.entries(ground).map(([name, hex]) => [name, rgb(hex as number)]),
@@ -241,8 +247,28 @@ export function groundPainter(layout: MapLayout, texel: number): (sample: Ground
       shade = 1 + (shade - 1) * 0.5
     }
 
+    // Tracks worn by everyone who used a ford before, and roads widening to meet their bridge.
+    let offRoad = roadDistance(roads, x, z)
+    for (const crossing of crossings) {
+      const { bridge, halfLength, halfWidth } = crossing
+      const along = Math.abs(alongCrossing(crossing, x, z))
+      const beside = Math.abs(besideCrossing(crossing, x, z))
+
+      if (bridge) {
+        const flare = 1 - smoothstep(halfLength - BRIDGE.ramp + DECK_OVERLAP, halfLength, along)
+        if (flare > 0) offRoad = Math.min(offRoad, beside - mix(ROAD.halfWidth, halfWidth, flare))
+        continue
+      }
+
+      const worn = 1 - smoothstep(0, TRACK_LENGTH, along - halfLength + FORD_APPROACH)
+      if (worn > 0) {
+        const edge = beside + (patches + tufts) * 5
+        blend(out, paint.dirt, step(worn * smoothstep(TRACK_HALF_WIDTH + 2, TRACK_HALF_WIDTH - 2, edge)) * 0.65)
+      }
+    }
+
     // Roads cross everything but the river, blown over with soil at their edges.
-    const offRoad = roadDistance(roads, x, z) + tufts * 1.2
+    offRoad += tufts * 1.2
     if (offRoad < 1) {
       blend(out, paint.paved, step(smoothstep(1, -0.2, offRoad)))
 
@@ -253,7 +279,9 @@ export function groundPainter(layout: MapLayout, texel: number): (sample: Ground
     if (river) {
       const bank = riverBank(layout, river, x, z) + tufts * 2.5
       blend(out, paint.shore, step(smoothstep(4.5, 1.5, bank)))
-      blend(out, paint.riverbed, step(smoothstep(-0.5, -2.5, bank)))
+      // A ford's bed is strewn with the shore's pale gravel.
+      const open = 1 - fordShare(crossings, x, z) * 0.55
+      blend(out, paint.riverbed, step(smoothstep(-0.5, -2.5, bank) * Math.min(Math.max(open + tufts * 0.8, 0), 1)))
     }
 
     if (planet.volcano) {

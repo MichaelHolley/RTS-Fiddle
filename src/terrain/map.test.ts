@@ -1,11 +1,24 @@
 import { expect, test } from 'bun:test'
-import { MAP_SIZE, PlanetId, PLANETS, OBSTACLE_GAP, PropId, RIVER, SOLDIER_RADIUS } from '../config'
+import {
+  BRIDGE,
+  FORMATION_SPACING,
+  MAP_SIZE,
+  OBSTACLE_GAP,
+  PlanetId,
+  PLANETS,
+  PropId,
+  RIVER,
+  SOLDIER_RADIUS,
+  UNIT_TYPES,
+} from '../config'
 import { nearDeployment } from '../units/deployment'
 import { planetOf } from './planet'
 import { createObstacleField, gapBetween, isBlocked, obstacleAt, placeObstacle, pushOutOfObstacles } from './collision'
-import { coursePoint } from './course'
+import { bankDistance, coursePoint } from './course'
+import { crossingDistance } from './crossings'
 import { planMap, siteDistance } from './layout'
 import { placeObstacles } from './obstacles'
+import { pointsOnMap } from './routes'
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => i + 1)
 /** Metres lost to rounding. */
@@ -13,7 +26,8 @@ const TOLERANCE = 1e-6
 
 test('every map leaves soldiers a way between obstacles and open ground to deploy on', () => {
   for (const seed of SEEDS) {
-    const { list } = placeObstacles(planMap(seed, planetOf(seed)))
+    const map = planMap(seed, planetOf(seed))
+    const { list } = placeObstacles(map)
     expect(list.length).toBeGreaterThan(0)
 
     const tight = list.flatMap((a, i) => {
@@ -28,6 +42,9 @@ test('every map leaves soldiers a way between obstacles and open ground to deplo
 
     const inTheWay = list.filter(({ x, z, radius }) => nearDeployment(x, z, radius))
     expect(inTheWay).toEqual([])
+
+    const onCrossing = list.filter(({ x, z, radius }) => crossingDistance(map.crossings, x, z) < radius)
+    expect(onCrossing).toEqual([])
   }
 })
 
@@ -43,6 +60,27 @@ test('no river runs where an army deploys or through a landmark', () => {
       const flooded = nearDeployment(x, z, RIVER.halfWidth) || siteDistance(sites, x, z) < RIVER.halfWidth
       expect({ seed, along, flooded }).toEqual({ seed, along, flooded: false })
     }
+  }
+})
+
+test('every river has a ford, and every road crosses it at a ford or bridge a whole unit fits on', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const { river, roads, crossings } = planMap(seed, planetOf(seed))
+    if (!river) {
+      expect(crossings).toEqual([])
+      continue
+    }
+    expect(crossings.some(({ bridge }) => !bridge)).toBe(true)
+
+    const drowned = roads
+      .flatMap((road) => pointsOnMap(road, road.from))
+      .filter(({ x, z }) => bankDistance(river, x, z) < 0 && crossingDistance(crossings, x, z) > 0)
+    expect({ seed, drowned }).toEqual({ seed, drowned: [] })
+  }
+
+  for (const { startFiles } of Object.values(UNIT_TYPES)) {
+    const width = (startFiles - 1) * FORMATION_SPACING + SOLDIER_RADIUS * 2
+    expect(Math.min(RIVER.fordHalfWidth, BRIDGE.halfWidth) * 2).toBeGreaterThanOrEqual(width)
   }
 })
 

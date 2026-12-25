@@ -5,7 +5,7 @@
 - The battlefield is a square `MAP_SIZE` metres across. The two armies deploy on opposite sides of the center (see [combat](combat.md)).
 - Every load rolls a new map. The seed shows in the HUD beside the planet's name; open the page with `?seed=<number>` to replay a map. The seed also decides every random roll in the battle, so the same orders at the same moments play out the same way.
 - Rolling hills (`TERRAIN`) alternate with flatter stretches, so a map has both high ground and open fields. The ground is levelled where the armies deploy and where buildings stand.
-- Soldiers stand on the ground and march over hills at their normal speed. Slopes have no gameplay effect yet.
+- Soldiers stand on the ground, or on a bridge, and march over hills at their normal speed. Slopes have no gameplay effect yet.
 - The camera pans to the map edge, zooms out to `CAMERA.maxDistance`, and rises and falls with the ground under it. Clicks and drags land on the terrain surface under the pointer.
 
 ## Planets
@@ -25,10 +25,14 @@ On planets where no trees grow, rock spires, basalt columns or crystals stand as
 ## River and roads
 
 - Many maps have a shallow river (`RIVER`) winding through a broad valley. It takes one of four courses (`RIVER_COURSES`), so maps play and look different: across the battlefield between the armies, from corner to corner, down one flank, or lengthwise in a wide S around both armies. It never floods a deployment zone or a landmark.
-- The planet decides what flows in it (`RIVER_TYPES`): water, ice or lava. Soldiers cross it anywhere at their normal speed, so it never needs a bridge or pathfinding. Ice and lava have a crust that carries them, and lava does no harm.
+- The planet decides what flows in it (`RIVER_TYPES`): water, ice or lava. Ice and lava have a crust that carries soldiers, and lava does no harm.
+- Soldiers can cross a river anywhere, but wading slows them to its `pace`: water the most, then lava, then ice. That makes a river a line worth defending, since units in it stay under fire longer. How a whole unit slows down is described in [formation](formation.md).
+- **Fords** are shallow places where the river costs only `RIVER.fordDrag` of its usual slowdown. Every river has at least one, wherever it runs, and no part of it on the map is far from a crossing (`RIVER.fordSpacing`). The river runs on through them, but it is paler there and breaks into rapids between stones, or carries a smoother crust on ice and lava. A worn track leads down to the water on both banks.
+- **Bridges** (`BRIDGE`) carry some roads over the river. Units cross them at full speed, standing on the deck; soldiers beside the bridge wade. The ground rises to meet the deck and the road widens onto it. The sides of the deck don't block anyone, so soldiers can climb onto it or drop off it.
+- Fords and bridges are wide enough for a unit at its starting width, and no obstacle stands on them or at their ends. A wider unit crosses with its outer files in the deep river. Units don't look for a crossing by themselves: the player sends them there.
 - On volcanic maps, a lava river that runs towards the volcano wells up at its foot.
 - Most maps have a paved road (`ROAD`) with light posts. It runs from one army to the other, from corner to corner or across the battlefield (`ROAD_COURSES`), and leads through the outpost, if there is one. On some maps a second road crosses it or forks off it, close to the outpost; a few maps have no road at all.
-- Roads cross the river at a ford and never run along in it. Nothing but light posts stands beside them, but they give no speed bonus.
+- Roads cross the river at a ford or on a bridge and never run along in it. Nothing but light posts stands beside them, but they give no speed bonus.
 
 ## Landmarks
 

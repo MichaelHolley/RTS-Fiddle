@@ -1,5 +1,5 @@
 import { PROP_COLORS, PROP_GLOW, PropId } from '../config'
-import type { Planet } from '../config'
+import type { Planet, PropColor } from '../config'
 import type { Image } from '@dylanebert/shallot/rendering'
 import { glowAlpha } from '../scene/color'
 import type { Geometry } from '../scene/gltf'
@@ -65,12 +65,26 @@ export const PROP_MESHES: Record<PropId, () => Geometry[]> = {
   [PropId.Podplant]: plants.podplants,
 }
 
+/** Multiplies the brightness of an sRGB color. */
+const shaded = (color: number, by: number): number =>
+  [16, 8, 0].reduce((sum, shift) => sum | (Math.min(Math.round(((color >> shift) & 0xff) * by), 255) << shift), 0)
+
+/** Bridges are paved like the planet's roads and built of its rock, so they belong to the land around them. */
+const bridgeColors = ({ ground }: Planet): Partial<Record<PropColor, number>> => ({
+  paving: ground.paved,
+  pavingLight: shaded(ground.paved, 1.08),
+  pavingDark: shaded(ground.paved, 0.92),
+  marking: ground.marking,
+  masonry: shaded(ground.rock, 1.05),
+  masonryLight: shaded(ground.rock, 1.35),
+})
+
 /**
  * The texture every prop mesh takes its colors from: one pixel per color, repainted for the planet. Glowing colors are
  * see-through by as much as they glow, which `celMaterial.ts` turns into light.
  */
 export function paletteImage(planet: Planet): Image {
-  const colors = { ...PROP_COLORS, ...planet.props }
+  const colors = { ...PROP_COLORS, ...bridgeColors(planet), ...planet.props }
   const pixels = PALETTE_ORDER.flatMap((name) => {
     const color = colors[name]
     return [color >> 16, (color >> 8) & 0xff, color & 0xff, glowAlpha(PROP_GLOW[name] ?? 0)]

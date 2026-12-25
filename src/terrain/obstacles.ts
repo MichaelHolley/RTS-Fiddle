@@ -7,6 +7,7 @@ import { createObstacleField, obstacleAt, placeObstacle } from './collision'
 import type { ObstacleField } from './collision'
 import { bankDistance, coursePoint, roadDistance } from './course'
 import type { Road } from './course'
+import { crossingDistance } from './crossings'
 import { Layout, localToWorld } from './layout'
 import type { Field, MapLayout, Site } from './layout'
 import { scatterProp } from './scatter'
@@ -25,7 +26,7 @@ const SITE_PIECE_GAP = 2
 
 const between = (rand: () => number, [min, max]: readonly [number, number]): number => min + (max - min) * rand()
 
-/** Adds a solid prop unless it would crowd another, block a road or stand where an army deploys. */
+/** Adds a solid prop unless it would crowd another, block a road or crossing, or stand where an army deploys. */
 function place(
   field: ObstacleField,
   layout: MapLayout,
@@ -39,8 +40,11 @@ function place(
   const { radius, endX, endZ } = obstacle
   if (nearDeployment(x, z, radius + Math.hypot(endX, endZ))) return false
 
-  const onRoad = [-1, 0, 1].some((end) => roadDistance(layout.roads, x + endX * end, z + endZ * end) < radius)
-  return !onRoad && placeObstacle(field, obstacle, gap)
+  const inTheWay = [-1, 0, 1].some((end) => {
+    const [px, pz] = [x + endX * end, z + endZ * end]
+    return roadDistance(layout.roads, px, pz) < radius || crossingDistance(layout.crossings, px, pz) < radius
+  })
+  return !inTheWay && placeObstacle(field, obstacle, gap)
 }
 
 /** Which way a piece standing at `angle` around its site turns. A prop's front looks along its local z axis. */

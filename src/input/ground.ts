@@ -2,14 +2,14 @@ import type { World } from '@dylanebert/shallot'
 import { viewportToWorld } from '@dylanebert/shallot/rendering'
 import { MAP_SIZE, TERRAIN } from '../config'
 import { RtsView } from '../scene/world'
-import { Terrain, terrainHeight } from '../terrain/heightmap'
+import { surfaceHeight, Terrain } from '../terrain/heightmap'
 import type { Point } from '../units/formation'
 
 const HALF_MAP = MAP_SIZE / 2
 const MARCH_STEP = TERRAIN.cellSize / 2
 const REFINE_STEPS = 8
 
-/** Where the pointer ray first hits the terrain, found by stepping along the ray between the highest and lowest ground. */
+/** Where the pointer ray first hits the ground or a bridge, found by stepping along the ray between the highest and lowest ground. */
 export function pickGround(world: World, x: number, y: number): Point | null {
   const ray = viewportToWorld(world, world.resource(RtsView).camera, x, y)
   if (!ray || ray.dir[1] >= 0) return null
@@ -17,7 +17,7 @@ export function pickGround(world: World, x: number, y: number): Point | null {
   const map = world.resource(Terrain)
   const [ox, oy, oz] = ray.origin
   const [dx, dy, dz] = ray.dir
-  const above = (t: number): number => oy + dy * t - terrainHeight(map, ox + dx * t, oz + dz * t)
+  const above = (t: number): number => oy + dy * t - surfaceHeight(map, ox + dx * t, oz + dz * t)
 
   const end = (map.min - oy) / dy
   let near = Math.max((map.max - oy) / dy, 0)

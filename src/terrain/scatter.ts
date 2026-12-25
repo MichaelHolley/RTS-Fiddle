@@ -1,6 +1,7 @@
 import type { Scatter } from '../config'
 import { random } from '../random'
 import { bankDistance, roadDistance } from './course'
+import { crossingDistance } from './crossings'
 import { fieldAt, forestDepth, siteDistance } from './layout'
 import type { MapLayout } from './layout'
 
@@ -11,12 +12,15 @@ const VERGE = 1
 
 /** Chance that a prop reaching `radius` metres around it grows at a position. */
 function chanceAt(layout: MapLayout, entry: Scatter, x: number, z: number, radius: number): number {
-  const { river, roads, sites, fields } = layout
+  const { river, roads, crossings, sites, fields } = layout
   if (roadDistance(roads, x, z) < VERGE + radius) return 0
   if (siteDistance(sites, x, z) < radius) return 0
   if (fieldAt(fields, x, z, VERGE + radius)) return 0
 
   if (river) {
+    // Nothing grows through a bridge or hides a ford.
+    if (crossingDistance(crossings, x, z) <= radius) return 0
+
     const bank = bankDistance(river, x, z)
     // Only plants thin enough to wade through stand in the water.
     if (bank < (radius > 0 ? radius : -SHORE[0])) return 0

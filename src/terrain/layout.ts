@@ -7,6 +7,8 @@ import { nearDeployment } from '../units/deployment'
 import type { Point } from '../units/formation'
 import { besideCourse, roadDistance } from './course'
 import type { Course, Road } from './course'
+import { crossingDistance, planCrossings } from './crossings'
+import type { Crossing } from './crossings'
 import { fbm } from './noise'
 import { MapPlanet } from './planet'
 import { planRiver, planRoads } from './routes'
@@ -16,6 +18,7 @@ const FOREST_OCTAVES = 3
 const FOREST_SEED_OFFSET = 7919
 const RIVER_SEED_OFFSET = 101
 const ROAD_SEED_OFFSET = 211
+const CROSSING_SEED_OFFSET = 307
 
 /** Attempts at finding room for a site or field before the map goes without it. */
 const SITE_TRIES = 80
@@ -50,6 +53,8 @@ export interface MapLayout {
   river: Course | null
   /** None, one, or two that meet. */
   roads: Road[]
+  /** None on a map without a river. */
+  crossings: Crossing[]
   sites: Site[]
   fields: Field[]
 }
@@ -93,11 +98,11 @@ export function fieldAt(fields: readonly Field[], x: number, z: number, margin: 
 const between = (rand: () => number, [min, max]: readonly [number, number]): number => min + (max - min) * rand()
 const either = (rand: () => number, limit: number): number => (rand() * 2 - 1) * limit
 
-function siteRoom({ river, roads, sites }: MapLayout, x: number, z: number, radius: number): boolean {
+function siteRoom({ river, roads, crossings, sites }: MapLayout, x: number, z: number, radius: number): boolean {
   if (Math.max(Math.abs(x), Math.abs(z)) > HALF_MAP - radius - SITE_GAP) return false
   if (nearDeployment(x, z, radius)) return false
   if (river && Math.abs(besideCourse(river, x, z)) < RIVER.halfWidth + radius + SITE_GAP) return false
-  if (roadDistance(roads, x, z) < radius) return false
+  if (roadDistance(roads, x, z) < radius || crossingDistance(crossings, x, z) < radius) return false
 
   return siteDistance(sites, x, z) > radius + SITE_GAP
 }
@@ -173,9 +178,20 @@ export function planMap(seed: number, planet: Planet): MapLayout {
   const hasRiver = rand() < planet.river.chance
   const river = planRiver(seed + RIVER_SEED_OFFSET, rand)
 
-  const layout: MapLayout = { seed, planet, river: hasRiver ? river : null, roads: [], sites: [], fields: [] }
+  const layout: MapLayout = {
+    seed,
+    planet,
+    river: hasRiver ? river : null,
+    roads: [],
+    crossings: [],
+    sites: [],
+    fields: [],
+  }
   placeSite(layout, SiteId.Outpost, rand)
   layout.roads = planRoads(seed + ROAD_SEED_OFFSET, layout.river, layout.sites[0], rand)
+
+  // Rolls of their own, so changing the crossings doesn't move everything else.
+  layout.crossings = planCrossings(layout.river, layout.roads, layout.sites, random(seed + CROSSING_SEED_OFFSET))
 
   for (const type of Object.values(SiteId)) if (type !== SiteId.Outpost) placeSite(layout, type, rand)
 

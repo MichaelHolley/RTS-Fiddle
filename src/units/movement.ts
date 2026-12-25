@@ -13,6 +13,8 @@ import {
 import type { UnitTypeId } from '../config'
 import { findObstacles, isBlocked, nearestOnLine, pushOutOfObstacles } from '../terrain/collision'
 import type { Obstacle, ObstacleField } from '../terrain/collision'
+import { paceAt } from '../terrain/land'
+import { Layout } from '../terrain/layout'
 import { Obstacles } from '../terrain/obstacles'
 import { MarchSpeed, MoveTarget, Soldier, Unit } from './components'
 import { slotToWorld } from './formation'
@@ -37,6 +39,9 @@ const MOVERS = [Soldier, MoveTarget]
 export const UnitScratch: Resource<{
   sizes: Map<number, number>
   stragglers: Map<number, number>
+  /** Soldiers of each unit in the river, and the sum of the paces they keep there (see `paceAt`). */
+  wading: Map<number, number>
+  wadingPace: Map<number, number>
   marching: Map<number, number>
 
   center: Point
@@ -46,6 +51,8 @@ export const UnitScratch: Resource<{
   create: () => ({
     sizes: new Map(),
     stragglers: new Map(),
+    wading: new Map(),
+    wadingPace: new Map(),
     marching: new Map(),
 
     center: { x: 0, z: 0 },
@@ -107,6 +114,16 @@ function setMoveTarget(world: World, eid: number, slot: Point, heading: number):
 }
 
 /**
+ * Share of its speed a unit marches at. While more than `UNIT_STRAGGLER_SHARE` of its soldiers wade through a river, the
+ * whole unit slows down with them, so it stays together until its last ranks are across.
+ */
+function unitPace(world: World, unit: number): number {
+  const { sizes, wading, wadingPace } = world.resource(UnitScratch)
+  const count = wading.get(unit) ?? 0
+  return count > (sizes.get(unit) ?? 0) * UNIT_STRAGGLER_SHARE ? (wadingPace.get(unit) ?? 0) / count : 1
+}
+
+/**
  * A unit's center only advances while no more than `UNIT_STRAGGLER_SHARE` of its soldiers are beyond reform distance of
  * their slot, so the block stays whole without one soldier caught on a rock or a friend halting everyone.
  * Soldiers whose slot is inside an obstacle don't count: they walk around it and rejoin once the slot comes out.
@@ -115,18 +132,27 @@ function setMoveTarget(world: World, eid: number, slot: Point, heading: number):
  */
 function updateUnits(world: World): void {
   const obstacles = world.resource(Obstacles)
-  const { sizes, stragglers, marching } = world.resource(UnitScratch)
+  const layout = world.resource(Layout)
+  const { sizes, stragglers, wading, wadingPace, marching } = world.resource(UnitScratch)
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
   const { translation } = world.storage(Transform)
 
   sizes.clear()
   stragglers.clear()
+  wading.clear()
+  wadingPace.clear()
   marching.clear()
 
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
     sizes.set(unit, (sizes.get(unit) ?? 0) + 1)
+
+    const pace = paceAt(layout, translation.x.get(eid), translation.z.get(eid))
+    if (pace < 1) {
+      wading.set(unit, (wading.get(unit) ?? 0) + 1)
+      wadingPace.set(unit, (wadingPace.get(unit) ?? 0) + pace)
+    }
 
     const slot = soldierSlot(world, eid, unit)
     if (isBlocked(obstacles, slot.x, slot.z, SOLDIER_RADIUS)) continue
@@ -142,7 +168,7 @@ function updateUnits(world: World): void {
     if (remaining === 0) continue
 
     if ((stragglers.get(unit) ?? 0) <= (sizes.get(unit) ?? 0) * UNIT_STRAGGLER_SHARE) {
-      const step = unitSpeed(world, unit) * world.time.deltaTime
+      const step = unitSpeed(world, unit) * unitPace(world, unit) * world.time.deltaTime
       if (remaining <= step) {
         center.x.set(unit, destination.x.get(unit))
         center.z.set(unit, destination.z.get(unit))
@@ -329,6 +355,7 @@ function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: n
 }
 
 function moveSoldiers(world: World): void {
+  const layout = world.resource(Layout)
   const obstacles = world.resource(Obstacles)
   const maxTurn = SOLDIER_TURN_SPEED * world.time.deltaTime
   const { translation, rotation } = world.storage(Transform)
@@ -336,11 +363,13 @@ function moveSoldiers(world: World): void {
   const soldiers = world.storage(Soldier)
 
   for (const eid of world.query(MOVERS)) {
-    const dx = targets.x.get(eid) - translation.x.get(eid)
-    const dz = targets.z.get(eid) - translation.z.get(eid)
+    const x = translation.x.get(eid)
+    const z = translation.z.get(eid)
+    const dx = targets.x.get(eid) - x
+    const dz = targets.z.get(eid) - z
     const distance = Math.hypot(dx, dz)
 
-    const pace = distance > UNIT_REFORM_DISTANCE ? SOLDIER_SPRINT : SOLDIER_CATCH_UP
+    const pace = (distance > UNIT_REFORM_DISTANCE ? SOLDIER_SPRINT : SOLDIER_CATCH_UP) * paceAt(layout, x, z)
     const step = unitSpeed(world, soldiers.unit.get(eid)) * pace * world.time.deltaTime
     if (distance <= ARRIVE_DISTANCE || distance <= step) {
       if (dx !== 0) translation.x.set(eid, targets.x.get(eid))
@@ -349,9 +378,6 @@ function moveSoldiers(world: World): void {
       if (facing && isIdle(world, soldiers.unit.get(eid))) world.remove(eid, MoveTarget)
       continue
     }
-
-    const x = translation.x.get(eid)
-    const z = translation.z.get(eid)
 
     const turn = targets.turn.get(eid)
     course.turn = turn

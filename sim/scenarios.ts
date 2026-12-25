@@ -1,7 +1,12 @@
+import { Transform } from '@dylanebert/shallot'
 import { FactionId, KEYS, SiteId, UnitTypeId } from '../src/config'
 import type { BattleSetup } from '../src/battleSetup'
 import { findObstacles } from '../src/terrain/collision'
 import { coursePoint } from '../src/terrain/course'
+import { crossingPoint, isOnCrossing } from '../src/terrain/crossings'
+import type { Crossing } from '../src/terrain/crossings'
+import { deckHeight } from '../src/terrain/deck'
+import { Terrain } from '../src/terrain/heightmap'
 import { Layout } from '../src/terrain/layout'
 import { Obstacles } from '../src/terrain/obstacles'
 import type { Point } from '../src/units/formation'
@@ -67,6 +72,49 @@ async function marchTo(battle: Battle, units: readonly number[], to: Point, limi
   await battle.runUntil('the march arrives', limit, () => units.every((unit) => battle.halted(unit)))
 }
 
+/** Metres from the middle of a ford or bridge where a unit forms up to cross it, and forms up again behind it. */
+const CROSSING_APPROACH = 45
+/** Metres a frontage drag spans, for about the starting width of a unit. */
+const CROSSING_FRONTAGE = 13.5
+/** Metres from the camera that show a whole ford or bridge with the unit on it. */
+const CROSSING_VIEW = 70
+
+/** Forms a unit up square to a ford or bridge and marches it across. */
+async function marchAcross(battle: Battle, unit: number, over: Crossing, label: string): Promise<void> {
+  const { bridge, dirX, dirZ } = over
+  battle.select([unit])
+
+  for (const along of [-CROSSING_APPROACH, CROSSING_APPROACH]) {
+    const half = CROSSING_FRONTAGE / 2
+    battle.dragFrontage(crossingPoint(over, along, -half), crossingPoint(over, along, half))
+
+    if (along > 0) {
+      const toMiddle = (): number => {
+        const { x, z } = battle.center(unit)
+        return (over.x - x) * dirX + (over.z - z) * dirZ
+      }
+      await battle.runUntil(`the unit reaches the ${label}`, 60, () => toMiddle() <= 0)
+      if (bridge) expectOnDeck(battle, unit, over)
+      await battle.shot(label, { at: over, distance: CROSSING_VIEW })
+    }
+
+    await battle.runUntil(`the march over the ${label} arrives`, 240, () => battle.halted(unit))
+    await battle.run(20)
+  }
+}
+
+/** The whole unit fits on the bridge, so nobody may be left wading beside or under it. */
+function expectOnDeck(battle: Battle, unit: number, bridge: Crossing): void {
+  const { decks } = battle.world.resource(Terrain)
+  const { translation } = battle.world.storage(Transform)
+
+  const wading = battle.soldiers(unit).filter((eid) => {
+    const [x, z] = [translation.x.get(eid), translation.z.get(eid)]
+    return !isOnCrossing(bridge, x, z) || translation.y.get(eid) < deckHeight(decks, x, z) - 0.1
+  })
+  battle.expect('the whole unit walks on the bridge', wading.length === 0, `${wading.length} soldiers do not`)
+}
+
 export const SCENARIOS: Record<string, Scenario> = {
   battle: {
     description: 'Both starting armies attack until one is wiped out',
@@ -108,11 +156,11 @@ export const SCENARIOS: Record<string, Scenario> = {
 
   landmarks: {
     description:
-      'Two units march through the outpost, halt among its buildings and cross the river, on maps that have them',
+      'Two units march through the outpost, halt among its buildings and cross the river, a ford and a bridge, on maps that have them',
     armies: { [Blue]: [Vanguard, Trooper], [Red]: [] },
     async play(battle) {
       const units = battle.units()
-      const { sites, river } = battle.world.resource(Layout)
+      const { sites, river, crossings } = battle.world.resource(Layout)
 
       const outpost = sites.find(({ type }) => type === SiteId.Outpost)
       if (outpost) {
@@ -124,6 +172,11 @@ export const SCENARIOS: Record<string, Scenario> = {
       }
 
       if (river) await crossing(battle, units, coursePoint(river, 0, -40), coursePoint(river, 0, 40), 'river')
+
+      const ford = crossings.find(({ bridge }) => !bridge)
+      if (ford) await marchAcross(battle, units[1], ford, 'ford')
+      const bridge = crossings.find(({ bridge: bridged }) => bridged)
+      if (bridge) await marchAcross(battle, units[1], bridge, 'bridge')
     },
   },
 

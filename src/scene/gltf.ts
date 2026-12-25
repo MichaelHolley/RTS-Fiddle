@@ -3,6 +3,8 @@ import { decodePng } from './image'
 
 export interface Geometry {
   vertices: Float32Array
+  /** A second pair of texture coordinates per vertex, for materials that read one. */
+  uv1?: Float32Array
   indices: Uint32Array
 }
 

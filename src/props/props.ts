@@ -17,6 +17,7 @@ import { groundHeight, Terrain } from '../terrain/heightmap'
 import type { Heightmap } from '../terrain/heightmap'
 import { Layout } from '../terrain/layout'
 import { Obstacles } from '../terrain/obstacles'
+import { bridgeMesh } from './bridge'
 import { radarDish } from './buildings'
 import { paletteImage, PROP_MESHES } from './propMeshes'
 import { RadarSystem, spawnDish } from './radar'
@@ -76,6 +77,21 @@ function spawnProps(world: World): void {
     if (dishMesh === -1) dishMesh = registry.add({ name: 'Radar dish', ...radarDish() })
     spawnDish(world, { x, y, z, yaw, scale }, dishMesh, material)
   }
+
+  // Every bridge has a length of its own, so each gets its own mesh.
+  const { water } = map.land
+  map.decks.forEach((deck, i) => {
+    const { x, z, dirX, dirZ } = deck
+    const yaw = Math.atan2(-dirZ, dirX)
+
+    const bridge = world.create()
+    world.add(bridge, Transform, {
+      translation: [x, water, z],
+      rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)],
+    })
+    world.add(bridge, MeshInstance, { mesh: registry.add({ name: `Bridge ${i}`, ...bridgeMesh(deck, water) }) })
+    world.add(bridge, MeshMaterial, material)
+  })
 
   obstacles.list.forEach(spawn)
   placeGroundCover(world.resource(Layout), obstacles).forEach(spawn)

@@ -1,14 +1,19 @@
-import { BACKDROP, FIELD, MAP_SIZE, PROP_TYPES } from '../config'
-import type { PropId } from '../config'
+import { BACKDROP, FIELD, MAP_SIZE, PROP_TYPES, PropId } from '../config'
 import { random } from '../random'
 import { isBlocked } from './collision'
 import type { Obstacle, ObstacleField } from './collision'
+import { bankDistance } from './course'
+import { crossingPoint } from './crossings'
 import { localToWorld } from './layout'
 import type { MapLayout } from './layout'
 import { scatterProp } from './scatter'
 
 const HALF_MAP = MAP_SIZE / 2
 const CROP_SEED_OFFSET = 80_021
+const FORD_SEED_OFFSET = 90_007
+
+/** Heaps of stones tried per ford. */
+const FORD_STONES = 60
 
 /** Trees past the map edge stand this much farther apart; nobody walks among them. */
 const BACKDROP_SPARSENESS = 1.5
@@ -42,6 +47,23 @@ function plantCrops(layout: MapLayout, obstacles: ObstacleField, out: Decoration
   }
 }
 
+/** Stones in the shallows of every ford, thicker towards its sides, so they frame the way across. */
+function strewFords({ seed, river, crossings }: MapLayout, out: Decoration[]): void {
+  const rand = random(seed + FORD_SEED_OFFSET)
+  if (!river) return
+
+  for (const ford of crossings) {
+    if (ford.bridge) continue
+
+    for (let i = 0; i < FORD_STONES; i++) {
+      const side = (rand() < 0.5 ? -1 : 1) * (1 - rand() ** 2 * 0.9) * (ford.halfWidth + 2)
+      const at = crossingPoint(ford, (rand() * 2 - 1) * ford.halfLength, side)
+      const [yaw, scale] = [rand() * Math.PI * 2, 1.4 + rand() * 2]
+      if (bankDistance(river, at.x, at.z) < 1) out.push({ type: PropId.Pebbles, ...at, yaw, scale })
+    }
+  }
+}
+
 /** Woods and boulders on the land around the map, so it doesn't end in a bare edge. */
 function plantBackdrop(layout: MapLayout, out: Decoration[]): void {
   const half = HALF_MAP + BACKDROP.treeReach
@@ -62,6 +84,7 @@ function plantBackdrop(layout: MapLayout, out: Decoration[]): void {
 export function placeGroundCover(layout: MapLayout, obstacles: ObstacleField): Decoration[] {
   const cover: Decoration[] = []
   plantCrops(layout, obstacles, cover)
+  strewFords(layout, cover)
 
   for (const entry of layout.planet.scatter) {
     const { prop } = entry

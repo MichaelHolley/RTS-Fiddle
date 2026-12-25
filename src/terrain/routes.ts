@@ -12,7 +12,7 @@ const HALF_DIAGONAL = HALF_MAP * Math.SQRT2
 /** Attempts at finding a course that keeps its distance from what is already there. */
 const TRIES = 40
 /** Metres between the points where a new course is checked. */
-const CHECK_STEP = 5
+export const CHECK_STEP = 5
 
 /** Metres between an outpost's center and each road through it. */
 const STREET_OFFSET = 9
@@ -41,7 +41,7 @@ function rollShape(type: CourseType, wavelength: number, rand: () => number): Co
 }
 
 /** The points of a course that lie on the map. */
-function pointsOnMap(course: Course, from = -Infinity): Point[] {
+export function pointsOnMap(course: Course, from = -Infinity): Point[] {
   const points: Point[] = []
   for (let along = Math.max(from, -HALF_DIAGONAL); along <= HALF_DIAGONAL; along += CHECK_STEP) {
     const point = coursePoint(course, along, 0)

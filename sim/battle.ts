@@ -14,7 +14,7 @@ import { SelectionRequest } from '../src/input/selection'
 import { UnitActionRequest } from '../src/input/unitActions'
 import type { UnitActionId } from '../src/input/unitActions'
 import { RtsView } from '../src/scene/world'
-import { Terrain, terrainHeight } from '../src/terrain/heightmap'
+import { surfaceHeight, Terrain, terrainHeight } from '../src/terrain/heightmap'
 import { AttackOrder, Combatant, Soldier, Unit } from '../src/units/components'
 import type { Point } from '../src/units/formation'
 import { createChecks } from './checks'
@@ -299,7 +299,7 @@ export class Battle {
   }
 
   private pointAt({ x, z }: Point, height = 0): void {
-    const y = terrainHeight(this.world.resource(Terrain), x, z) + height
+    const y = surfaceHeight(this.world.resource(Terrain), x, z) + height
     const screen = worldToViewport(this.world, this.world.resource(RtsView).camera, [x, y, z])
     if (!screen || screen[0] < 0 || screen[0] > VIEW.width || screen[1] < 0 || screen[1] > VIEW.height) {
       throw new Error(`(${x.toFixed(1)}, ${z.toFixed(1)}) is not on screen`)

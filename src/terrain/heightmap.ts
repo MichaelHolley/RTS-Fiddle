@@ -1,5 +1,7 @@
 import type { Resource } from '@dylanebert/shallot'
-import { MAP_SIZE, TERRAIN } from '../config'
+import { BRIDGE, MAP_SIZE, TERRAIN } from '../config'
+import { createDeck, deckHeight } from './deck'
+import type { Deck } from './deck'
 import { landHeight, LandShape } from './land'
 import type { Land } from './land'
 
@@ -12,6 +14,8 @@ export interface Heightmap {
   /** Samples per side; sample `(column, row)` sits at `(column, row) * cellSize - MAP_SIZE / 2`. */
   columns: number
   heights: Float32Array
+  /** The bridges, which `heights` leaves out. */
+  decks: Deck[]
   min: number
   max: number
 }
@@ -32,7 +36,11 @@ function generate(land: Land): Heightmap {
     }
   }
 
-  return { seed: land.layout.seed, land, columns: COLUMNS, heights, min, max }
+  const bridges = land.layout.crossings.filter(({ bridge }) => bridge)
+  const decks = bridges.map((bridge) => createDeck(bridge, land.water))
+  for (const { level } of decks) max = Math.max(max, level + BRIDGE.rise)
+
+  return { seed: land.layout.seed, land, columns: COLUMNS, heights, decks, min, max }
 }
 
 export const Terrain: Resource<Heightmap> = { create: (world) => generate(world.resource(LandShape)) }
@@ -55,6 +63,10 @@ export function terrainHeight({ heights }: Heightmap, x: number, z: number): num
   const bottom = heights[i + COLUMNS] + (heights[i + COLUMNS + 1] - heights[i + COLUMNS]) * fx
   return top + (bottom - top) * fz
 }
+
+/** Height of what soldiers stand on at a position on the map: the ground, or the bridge over it. */
+export const surfaceHeight = (map: Heightmap, x: number, z: number): number =>
+  Math.max(terrainHeight(map, x, z), deckHeight(map.decks, x, z))
 
 /** Ground height anywhere, the land beyond the map included; slower than `terrainHeight` out there. */
 export function groundHeight(map: Heightmap, x: number, z: number): number {

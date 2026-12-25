@@ -3,12 +3,19 @@ import { Transform, World } from '@dylanebert/shallot'
 import { createChecks } from '../sim/checks'
 import { BattleSetup, startingSoldiers } from './battleSetup'
 import { CombatPlugin } from './combat/combat'
-import { FactionId, FIELD, OBSTACLE_GAP, PROP_TYPES, PropId, UnitTypeId } from './config'
+import { FactionId, FIELD, OBSTACLE_GAP, PROP_TYPES, PropId, UNIT_TYPES, UnitTypeId } from './config'
 import { createObstacleField, obstacleAt, placeObstacle } from './terrain/collision'
-import { localToWorld } from './terrain/layout'
+import { alongCourse, coursePoint } from './terrain/course'
+import { crossingDistance, crossingPoint, isOnCrossing } from './terrain/crossings'
+import type { Crossing } from './terrain/crossings'
+import { deckHeight } from './terrain/deck'
+import { Terrain } from './terrain/heightmap'
+import { Layout, localToWorld } from './terrain/layout'
 import { Obstacles } from './terrain/obstacles'
+import { pointsOnMap } from './terrain/routes'
 import { AnimationSystem } from './units/animation'
 import { AttackOrder, Combatant, Soldier, Unit } from './units/components'
+import { slotToWorld } from './units/formation'
 import { spawnArmy } from './units/spawn'
 import { UnitsPlugin } from './units/units'
 
@@ -26,6 +33,10 @@ const MAX_SECONDS = 300
 /** Enough to march through a field, and for the check on soldiers that never reach their slot. */
 const MARCH_SECONDS = 70
 const TICKS_PER_SECOND = 60
+/** Maps with water, ice and lava rivers; most of them have a bridge as well. */
+const RIVER_SEEDS = [2, 3, 5, 6, 7]
+/** Metres a unit marches over the river, enough to form up on either side. */
+const CROSSING_DISTANCE = 80
 /** Bun's default 5 seconds is tight for whole battles on a slow machine. */
 const TIMEOUT_MS = 30_000
 
@@ -158,6 +169,93 @@ test(
       expect(problems).toEqual([])
       expect(center.x.get(unit)).toBe(destination.x.get(unit))
     }
+  },
+  TIMEOUT_MS,
+)
+
+/** Where the river is farthest from any ford or bridge, as a strip square to it. */
+function openRiver(world: World): Crossing {
+  const { river, crossings } = world.resource(Layout)
+  const farthest = pointsOnMap(river!)
+    .filter(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) < 300)
+    .toSorted((a, b) => crossingDistance(crossings, b.x, b.z) - crossingDistance(crossings, a.x, a.z))[0]
+
+  const along = alongCourse(river!, farthest.x, farthest.z)
+  const [before, after] = [coursePoint(river!, along - 1, 0), coursePoint(river!, along + 1, 0)]
+  const length = Math.hypot(after.x - before.x, after.z - before.z)
+  const [dirX, dirZ] = [(before.z - after.z) / length, (after.x - before.x) / length]
+  return { ...farthest, bridge: false, dirX, dirZ, halfLength: 0, halfWidth: 0 }
+}
+
+/** Marches a formed-up unit straight across and returns the seconds it takes. */
+function timeCrossing(world: World, unit: number, crossing: Crossing): number {
+  const { center, destination, facing } = world.storage(Unit)
+  const { slotX, slotZ } = world.storage(Soldier)
+  const { translation } = world.storage(Transform)
+  const { decks } = world.resource(Terrain)
+  const [from, to] = [-1, 1].map((side) => crossingPoint(crossing, (side * CROSSING_DISTANCE) / 2, 0))
+
+  facing.set(unit, Math.atan2(crossing.dirX, crossing.dirZ))
+  center.x.set(unit, from.x)
+  center.z.set(unit, from.z)
+  destination.x.set(unit, to.x)
+  destination.z.set(unit, to.z)
+  for (const eid of world.query(SOLDIERS)) {
+    const slot = slotToWorld(from, facing.get(unit), { x: slotX.get(eid), z: slotZ.get(eid) }, { x: 0, z: 0 })
+    translation.x.set(eid, slot.x)
+    translation.z.set(eid, slot.z)
+  }
+
+  const problems: string[] = []
+  const check = createChecks(world, (rule, detail) => problems.push(`${rule}: ${detail}`))
+  let ticks = 0
+  while (center.x.get(unit) !== destination.x.get(unit) && ticks < MARCH_SECONDS * TICKS_PER_SECOND) {
+    world.tick()
+    if (++ticks % TICKS_PER_SECOND !== 0) continue
+    check(ticks / TICKS_PER_SECOND)
+
+    if (!crossing.bridge) continue
+    for (const eid of world.query(SOLDIERS)) {
+      const [x, y, z] = [translation.x.get(eid), translation.y.get(eid), translation.z.get(eid)]
+      expect(isOnCrossing(crossing, x, z) ? y : Infinity).toBeGreaterThan(deckHeight(decks, x, z) - 0.5)
+    }
+  }
+
+  expect(problems).toEqual([])
+  expect(center.x.get(unit)).toBe(destination.x.get(unit))
+  return ticks / TICKS_PER_SECOND
+}
+
+test(
+  'a river slows a unit down, a ford less so, and a bridge not at all',
+  () => {
+    const dry = CROSSING_DISTANCE / UNIT_TYPES[UnitTypeId.Trooper].speed
+    let bridges = 0
+
+    for (const seed of RIVER_SEEDS) {
+      const world = startBattle(seed, [])
+      Object.assign(world.resource(BattleSetup).armies, { [FactionId.Blue]: [UnitTypeId.Trooper] })
+      spawnArmy(world, FactionId.Blue)
+      Object.assign(world.resource(Obstacles), createObstacleField())
+
+      const [unit] = world.query(UNITS)
+      const { crossings } = world.resource(Layout)
+      const open = timeCrossing(world, unit, openRiver(world))
+      const ford = timeCrossing(
+        world,
+        unit,
+        crossings.find(({ bridge }) => !bridge)!,
+      )
+      expect(open).toBeGreaterThan(ford)
+      expect(ford).toBeGreaterThan(dry + 1 / TICKS_PER_SECOND)
+
+      const bridge = crossings.find((crossing) => crossing.bridge)
+      if (!bridge) continue
+      expect(timeCrossing(world, unit, bridge)).toBeCloseTo(dry, 1)
+      bridges++
+    }
+
+    expect(bridges).toBeGreaterThan(0)
   },
   TIMEOUT_MS,
 )
