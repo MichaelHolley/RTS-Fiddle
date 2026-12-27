@@ -2,7 +2,8 @@ import type { UnitType } from '../../src/config'
 import type { GlbAsset, Geometry } from '../../src/scene/gltf'
 import { TEAM_MARKER } from '../../src/units/teamMarker'
 
-export const RUN_FRAMES = 12
+/** Fewer run frames than this look jerky. */
+const MIN_RUN_FRAMES = 12
 
 /** Triangles one soldier may have per detail level. Zoomed out nearly every soldier is `far_`, so that one matters most. */
 const TRIANGLE_LIMITS = { '': 8500, lod_: 3600, far_: 800 } as const
@@ -24,7 +25,10 @@ export function checkModel({ meshes, images }: GlbAsset, { body }: UnitType): st
   const problems: string[] = []
   if (images.length !== 1) problems.push(`has ${images.length} images instead of one palette`)
 
-  const poses = ['idle', ...Array.from({ length: RUN_FRAMES }, (_, i) => `run_${String(i).padStart(2, '0')}`)]
+  const runFrames = [...meshes.keys()].filter((name) => name.startsWith('run_')).length
+  if (runFrames < MIN_RUN_FRAMES) problems.push(`has ${runFrames} run frames, fewer than ${MIN_RUN_FRAMES}`)
+
+  const poses = ['idle', ...Array.from({ length: runFrames }, (_, i) => `run_${String(i).padStart(2, '0')}`)]
   const expected = new Set(Object.keys(TRIANGLE_LIMITS).flatMap((prefix) => poses.map((pose) => prefix + pose)))
   for (const name of meshes.keys()) if (!expected.has(name)) problems.push(`has an unexpected mesh "${name}"`)
 

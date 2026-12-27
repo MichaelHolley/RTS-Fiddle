@@ -13,7 +13,7 @@ The battlefield should look like a painted tabletop miniature: bright, warm and 
 
 ## Glow
 
-- Lava, crystals, glyphs, lamps, screens and some swamp plants shine by themselves (`PROP_GLOW`, `GLOW`), untouched by shadow, with a soft halo. Glow marks energy or heat and nothing else, so laser bolts stay easy to spot. Soldiers don't glow.
+- Lava, crystals, glyphs, lamps, screens and some swamp plants shine by themselves (`PROP_GLOW`, `GLOW`), untouched by shadow, with a soft halo. Glow marks energy or heat and nothing else, so laser bolts and explosions stay easy to spot. Soldiers don't glow.
 
 ## Colour
 
@@ -60,8 +60,13 @@ Walkers come from the same armory as the soldiers and follow the same rules, wit
 
 - **A soldier in sight.** The crew sits or stands in the open, in the Trooper's own armor. It shows how big the machine is and that it belongs to the legion.
 - **Legs carry the character.** Thick armored plates over dark joints and pistons, planted firmly: a machine that has weight, never a toy on stilts.
-- **Echoes of the armor.** Shapes from the soldiers return at a larger scale, such as the Outrider's control unit with the helmet's brow and dark T-shaped slit.
+- **Echoes of the armor.** Shapes from the soldiers return at a larger scale, such as the Outrider's control unit and the Colossus's prow with the helmet's brow and dark T-shaped slit, or the overlapping bands of a legionary's cuirass along the Colossus's hull.
+- **Weight in the walk.** The bigger the machine, the more feet stay on the ground: the Outrider strides, while the Colossus moves its legs one after another and barely sways.
 - **No glow**, like the soldiers.
+
+## Explosions
+
+Explosions are made of the same solid, faceted lumps as rocks and tree canopies, so they belong on the tabletop. Nothing in them is see-through: fire and smoke swell and then shrink away instead of fading.
 
 ## Camera
 

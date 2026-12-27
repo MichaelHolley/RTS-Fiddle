@@ -14,6 +14,7 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). N
 - **Random maps** ([terrain](terrain.md#map)): Total War battle maps come from the campaign location. Here each load generates a new seeded map.
 - **Player controls both sides** ([combat](combat.md)): a demo convenience; Total War gives the enemy to the AI.
 - **No friendly fire or line of sight** ([combat](combat.md#ranged-fire)): bolts only damage their target and pass through hills, friends and obstacles.
+- **Shells spare friends and fly straight** ([combat](combat.md#explosions)): Total War artillery lobs its shots in an arc and hurts friends caught in the explosion. Here a shell is a heavy laser bolt that flies straight over everyone's heads, because there is no friendly fire.
 - **No morale** ([combat](combat.md#health-and-casualties)): Total War units waver and rout; here they fight to the last soldier.
 - **Gaps stay open under fire** ([combat](combat.md#health-and-casualties)): in Total War rear ranks step up to replace soldiers lost to missiles. Here units hold their places until the shooting ends, as in melee, as requested.
 - **All-round fire** ([combat](combat.md#ranged-fire), [controls](controls.md#select)): Total War ranged units shoot within a forward arc and show it when selected; here soldiers turn to fire in any direction, so the range shows as a full circle. Walkers do have an arc, but turn by themselves to bring it to bear.

@@ -9,6 +9,7 @@ Shallot has no skinning or glTF loader, so the rig is baked into static meshes. 
 | Trooper   | `assets/trooper_v2.blend`  | `public/models/trooper_v2.glb`  |
 | Vanguard  | `assets/vanguard_v2.blend` | `public/models/vanguard_v2.glb` |
 | Outrider  | `assets/outrider.blend`    | `public/models/outrider.glb`    |
+| Colossus  | `assets/colossus.blend`    | `public/models/colossus.glb`    |
 
 They are built from pieces, as described in `docs/pipeline/creating-a-soldier.md`. `bun run model <name>` exports, checks and previews one with `tools/model/export.py`.
 

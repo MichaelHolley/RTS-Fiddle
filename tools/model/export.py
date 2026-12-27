@@ -27,11 +27,12 @@ MIN_TRIANGLES = 24
 GROUND_TOLERANCE = 0.02
 # Share a planted foot's speed may differ from the ground's before it visibly slides.
 SLIDE_TOLERANCE = 0.25
+# Frames of a run cycle, unless the rig's `run_frames` property says otherwise.
+RUN_FRAMES = 12
 # How much bigger the jump from the last run frame to the first may be than the biggest one inside the cycle.
 LOOP_TOLERANCE = 1.25
 
 options = json.loads(sys.argv[sys.argv.index("--") + 1])
-run_frames = options["runFrames"]
 
 scene = bpy.context.scene
 errors, warnings = [], []
@@ -257,6 +258,7 @@ def pose(rig, action_name, frame):
 
 
 def bake(rig, sources):
+    run_frames = rig.get("run_frames", RUN_FRAMES)
     frames = []
     for source, prefix in sources:
         source.hide_set(False)

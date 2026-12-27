@@ -5,6 +5,7 @@ import { worldToViewport } from '@dylanebert/shallot/rendering'
 import { CLICK_SELECT_RADIUS_PX, DOUBLE_CLICK_MS, DRAG_THRESHOLD_PX, KEYS, SELECTION_RING } from '../config'
 import { RtsView, WorldPlugin } from '../scene/world'
 import { Selected, Soldier, Unit } from '../units/components'
+import { bodyReach } from '../units/bodyLine'
 import { bodyOf } from '../units/movement'
 import { UnitsPlugin } from '../units/units'
 import { anyKey } from './keys'
@@ -36,16 +37,16 @@ export const SelectionRequest: Resource<{ units: number[] | null }> = { create: 
 
 const point: [number, number, number] = [0, 0, 0]
 
-/** Ring gizmos by body radius. */
+/** Ring gizmos by how far the body reaches. */
 const SelectionRings: Resource<Map<number, number>> = { create: () => new Map() }
 
-function selectionRing(world: World, bodyRadius: number): number {
+function selectionRing(world: World, reach: number): number {
   const rings = world.resource(SelectionRings)
-  const known = rings.get(bodyRadius)
+  const known = rings.get(reach)
   if (known !== undefined) return known
 
   const { margin, lift, segments, color } = SELECTION_RING
-  const radius = bodyRadius + margin
+  const radius = reach + margin
   const ring = new GizmoAsset()
 
   const vertex = (i: number): [number, number, number] => {
@@ -56,7 +57,7 @@ function selectionRing(world: World, bodyRadius: number): number {
   for (let i = 0; i < segments; i++) drawLine(ring, vertex(i), vertex(i + 1), color)
 
   const handle = registerGizmo(world, ring)
-  rings.set(bodyRadius, handle)
+  rings.set(reach, handle)
   return handle
 }
 
@@ -79,7 +80,7 @@ function syncRings(world: World): void {
     if (selected === world.has(eid, Gizmo)) continue
 
     if (selected) {
-      const handle = selectionRing(world, bodyOf(world, unit).radius)
+      const handle = selectionRing(world, bodyReach(bodyOf(world, unit)))
       world.add(eid, Gizmo, { handle, width: SELECTION_RING.width })
     } else world.remove(eid, Gizmo)
   }
@@ -100,7 +101,7 @@ export function setSelection(world: World, units: Iterable<number>, additive: bo
   syncRings(world)
 }
 
-/** Visits every soldier in view with the middle of its body in viewport pixels, and half its height there. */
+/** Visits every soldier in view with the middle of its body in viewport pixels, and how far a machine's reaches there. */
 function forEachSoldierOnScreen(
   world: World,
   visit: (unit: number, x: number, y: number, reach: number) => void,
@@ -111,7 +112,8 @@ function forEachSoldierOnScreen(
 
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
-    const { centerHeight, walker } = bodyOf(world, unit)
+    const body = bodyOf(world, unit)
+    const { centerHeight, walker } = body
     point[0] = translation.x.get(eid)
     point[1] = translation.y.get(eid) + centerHeight
     point[2] = translation.z.get(eid)
@@ -125,7 +127,8 @@ function forEachSoldierOnScreen(
     if (walker) {
       point[1] -= centerHeight
       const feet = worldToViewport(world, camera, point)
-      if (feet) reach = Math.hypot(feet[0] - x, feet[1] - y)
+      const size = Math.max(bodyReach(body) / centerHeight, 1)
+      if (feet) reach = Math.hypot(feet[0] - x, feet[1] - y) * size
     }
     visit(unit, x, y, reach)
   }

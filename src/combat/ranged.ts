@@ -1,10 +1,12 @@
 import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
-import { FACTIONS, LASER_MISS_SPREAD, UNIT_TYPES } from '../config'
+import { LASER_MISS_SPREAD, UNIT_TYPES } from '../config'
 import type { FactionId, RangedStats, UnitTypeId } from '../config'
 import { BattleRandom } from '../random'
+import { surfaceHeight, Terrain } from '../terrain/heightmap'
 import { AttackOrder, Combatant, MoveTarget, Soldier, Unit } from '../units/components'
-import { bodyOf, headingOf, headingOffset, MoveSystem, UnitScratch } from '../units/movement'
+import { bodyOf, headingOf, headingOffset, MoveSystem, unitSpeed, UnitScratch } from '../units/movement'
+import { showBlast } from './blast'
 import { BoltSystem, launchBolt } from './bolts'
 import type { Vec3 } from './bolts'
 import { cooldownAfter, Melee } from './engagement'
@@ -21,6 +23,11 @@ interface RangedState {
 export const Ranged: Resource<RangedState> = {
   create: () => ({ members: new Map(), targets: new Map() }),
 }
+
+/** Metres across the flash at the muzzle of a gun that fires shells, as a share of their blast. */
+const MUZZLE_FLASH = 0.35
+/** Metres above the ground a shell bursts, so it doesn't vanish into a slope. */
+const BURST_HEIGHT = 0.3
 
 /** Radians off its target a soldier with a firing arc doesn't bother to turn for. */
 const AIM_TOLERANCE = 0.01
@@ -46,6 +53,9 @@ function rangedStats(world: World, unit: number): RangedStats | undefined {
   return UNIT_TYPES[world.storage(Unit).type.get(unit) as UnitTypeId].ranged
 }
 
+const canReach = ({ range, minRange = 0 }: RangedStats, distance: number): boolean =>
+  distance <= range && distance >= minRange
+
 // Total War infantry only fire standing still: at their attack order's target, otherwise the nearest enemy unit in range.
 function pickTargets(world: World, targets: Map<number, number>): void {
   targets.clear()
@@ -63,7 +73,7 @@ function pickTargets(world: World, targets: Map<number, number>): void {
     if (!ranged || marching.has(unit)) continue
     const ordered = world.has(unit, AttackOrder) ? orders.target.get(unit) : 0
     if (ordered !== 0) {
-      const inRange = world.has(ordered, Unit) && distanceBetween(unit, ordered) <= ranged.range
+      const inRange = world.has(ordered, Unit) && canReach(ranged, distanceBetween(unit, ordered))
       if (inRange) targets.set(unit, ordered)
       // A walker held up on its way fires at whoever is near instead.
       if (inRange || !(bodyOf(world, unit).walker && engaged.has(unit))) continue
@@ -73,7 +83,7 @@ function pickTargets(world: World, targets: Map<number, number>): void {
     for (const other of all) {
       if (faction.get(other) === faction.get(unit)) continue
       const distance = distanceBetween(unit, other)
-      if (distance > nearest) continue
+      if (distance > nearest || !canReach(ranged, distance)) continue
       nearest = distance
       targets.set(unit, other)
     }
@@ -97,9 +107,19 @@ function shoot(
   const { translation, rotation } = world.storage(Transform)
   const x = translation.x.get(eid)
   const z = translation.z.get(eid)
-  const tx = translation.x.get(target)
-  const tz = translation.z.get(target)
-  if (Math.hypot(tx - x, tz - z) > ranged.range) return false
+  let tx = translation.x.get(target)
+  let tz = translation.z.get(target)
+  const distance = Math.hypot(tx - x, tz - z)
+  if (!canReach(ranged, distance)) return false
+
+  // A shell bursts where it was aimed, so the gunner aims ahead of a marching unit.
+  const victimUnit = world.storage(Soldier).unit.get(target)
+  const march = world.resource(UnitScratch).marching.get(victimUnit)
+  if (ranged.blast && march !== undefined) {
+    const lead = (unitSpeed(world, victimUnit) * distance) / ranged.bolt.speed
+    tx += Math.sin(march) * lead
+    tz += Math.cos(march) * lead
+  }
 
   const roll = world.resource(BattleRandom)
   const hit = roll() < ranged.accuracy
@@ -112,10 +132,19 @@ function shoot(
   muzzle[1] = translation.y.get(eid) + up
   muzzle[2] = z + forwardZ * ahead + forwardX * right
   aim[0] = tx + Math.cos(angle) * spread
-  aim[1] = translation.y.get(target) + bodyOf(world, world.storage(Soldier).unit.get(target)).centerHeight
   aim[2] = tz + Math.sin(angle) * spread
 
-  launchBolt(world, ranged.bolt, muzzle, aim, hit ? world.ref(target) : 0, ranged.damage, FACTIONS[faction].color)
+  const { centerHeight, walker } = bodyOf(world, victimUnit)
+  // Bolts pass at chest height; shells burst on the ground, or against the machine they hit.
+  if (ranged.blast && !(hit && walker)) aim[1] = surfaceHeight(world.resource(Terrain), aim[0], aim[2]) + BURST_HEIGHT
+  else aim[1] = translation.y.get(target) + centerHeight
+
+  const { bolt: type, damage, blast } = ranged
+  launchBolt(world, { type, from: muzzle, to: aim, target: hit ? world.ref(target) : 0, damage, blast, faction })
+  if (blast) {
+    const [flashX, flashY, flashZ] = muzzle
+    showBlast(world, { x: flashX, y: flashY, z: flashZ, radius: blast.radius * MUZZLE_FLASH, faction, flash: true })
+  }
   if (ranged.arc === undefined) faceTarget(world, eid, x, z, Math.atan2(tx - x, tz - z))
   return true
 }

@@ -30,6 +30,8 @@ const STEER_PASSES = 3
  * round a boulder, short enough not to circle a clump of trees.
  */
 const STEER_COMMITMENT = 60
+/** Metres it sticks to it at least, or slow units would turn back before they reach the end of a fence. */
+const STEER_COMMITMENT_DISTANCE = 4.8
 
 /** Radians off its heading at which a walker stops walking and only turns. */
 const WALKER_TURN_ONLY = 0.6
@@ -93,9 +95,16 @@ export function bodyOf(world: World, unit: number): Body {
   return UNIT_TYPES[world.storage(Unit).type.get(unit) as UnitTypeId].body
 }
 
-function unitSpeed(world: World, unit: number): number {
-  if (world.has(unit, MarchSpeed)) return world.storage(MarchSpeed).speed.get(unit)
+function typeSpeed(world: World, unit: number): number {
   return UNIT_TYPES[world.storage(Unit).type.get(unit) as UnitTypeId].speed
+}
+
+/** Soldiers walk a little faster than their unit, to stay in their slots. A walker is its unit. */
+const usualPace = (walker = false): number => (walker ? 1 : SOLDIER_CATCH_UP)
+
+/** Metres per second a unit marches at, on its own or with others. */
+export function unitSpeed(world: World, unit: number): number {
+  return world.has(unit, MarchSpeed) ? world.storage(MarchSpeed).speed.get(unit) : typeSpeed(world, unit)
 }
 
 function isIdle(world: World, unit: number): boolean {
@@ -136,6 +145,30 @@ function unitPace(world: World, unit: number): number {
   const { sizes, wading, wadingPace } = world.resource(UnitScratch)
   const count = wading.get(unit) ?? 0
   return count > (sizes.get(unit) ?? 0) * UNIT_STRAGGLER_SHARE ? (wadingPace.get(unit) ?? 0) / count : 1
+}
+
+/**
+ * A walker is a unit of its own with no formation to hold, so its unit's center goes where it goes, and it heads straight
+ * for the destination. Following a center that waits for it, it would get caught behind every fence.
+ */
+function leadWalker(world: World, eid: number, unit: number): void {
+  const { marching, slot: goal } = world.resource(UnitScratch)
+  const { center, destination } = world.storage(Unit)
+  const { translation } = world.storage(Transform)
+  const x = translation.x.get(eid)
+  const z = translation.z.get(eid)
+
+  goal.x = destination.x.get(unit)
+  goal.z = destination.z.get(unit)
+  pushOutOfObstacles(world.resource(Obstacles), goal, SOLDIER_RADIUS)
+
+  const arrived = Math.hypot(goal.x - x, goal.z - z) <= ARRIVE_DISTANCE
+  center.x.set(unit, arrived ? destination.x.get(unit) : x)
+  center.z.set(unit, arrived ? destination.z.get(unit) : z)
+
+  const heading = arrived ? world.storage(Unit).facing.get(unit) : Math.atan2(goal.x - x, goal.z - z)
+  if (!arrived) marching.set(unit, heading)
+  setMoveTarget(world, eid, goal, heading)
 }
 
 /**
@@ -180,7 +213,7 @@ function updateUnits(world: World): void {
     const dx = destination.x.get(unit) - center.x.get(unit)
     const dz = destination.z.get(unit) - center.z.get(unit)
     const remaining = Math.hypot(dx, dz)
-    if (remaining === 0) continue
+    if (remaining === 0 || bodyOf(world, unit).walker) continue
 
     if ((stragglers.get(unit) ?? 0) <= (sizes.get(unit) ?? 0) * UNIT_STRAGGLER_SHARE) {
       const step = unitSpeed(world, unit) * unitPace(world, unit) * world.time.deltaTime
@@ -199,6 +232,11 @@ function updateUnits(world: World): void {
 
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
+    if (bodyOf(world, unit).walker && !isIdle(world, unit)) {
+      leadWalker(world, eid, unit)
+      continue
+    }
+
     const slot = soldierSlot(world, eid, unit)
     const heading = marching.get(unit)
     if (heading !== undefined) {
@@ -331,10 +369,18 @@ function bendAround(
 
 /**
  * Sets `course` toward the target `(dx, dz)` away, bent past obstacles in the way so the soldier walks around them, not
- * into them. With unflattened slots a formation parts around both sides of one. The chosen side holds for
- * `STEER_COMMITMENT`, so the soldier never zigzags.
+ * into them. With unflattened slots a formation parts around both sides of one. The chosen side holds for `commitment`
+ * ticks, so the soldier never zigzags.
  */
-function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: number, distance: number): void {
+function steer(
+  obstacles: ObstacleField,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  distance: number,
+  commitment: number,
+): void {
   const count = findObstacles(obstacles, x, z, SOLDIER_RADIUS + STEER_LOOKAHEAD)
   const direct = Math.atan2(dx, dz)
 
@@ -365,7 +411,7 @@ function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: n
     }
   }
 
-  course.turn = turn * STEER_COMMITMENT
+  course.turn = turn * commitment
   course.heading = heading
 }
 
@@ -387,8 +433,10 @@ function moveSoldiers(world: World): void {
     const { turnSpeed, walker } = bodyOf(world, unit)
     const maxTurn = turnSpeed * world.time.deltaTime
 
-    const pace = (distance > UNIT_REFORM_DISTANCE ? SOLDIER_SPRINT : SOLDIER_CATCH_UP) * paceAt(layout, x, z)
-    const step = unitSpeed(world, unit) * pace * world.time.deltaTime
+    // Stragglers run as fast as their type can, even while their unit keeps pace with a slower one.
+    const straggling = !walker && distance > UNIT_REFORM_DISTANCE
+    const speed = straggling ? typeSpeed(world, unit) * SOLDIER_SPRINT : unitSpeed(world, unit) * usualPace(walker)
+    const step = speed * paceAt(layout, x, z) * world.time.deltaTime
     if (distance <= ARRIVE_DISTANCE || distance <= step) {
       if (dx !== 0) translation.x.set(eid, targets.x.get(eid))
       if (dz !== 0) translation.z.set(eid, targets.z.get(eid))
@@ -399,12 +447,17 @@ function moveSoldiers(world: World): void {
 
     const turn = targets.turn.get(eid)
     course.turn = turn
-    steer(obstacles, x, z, dx, dz, distance)
+    const usualStep = unitSpeed(world, unit) * usualPace(walker) * world.time.deltaTime
+    const commitment = Math.max(Math.round(STEER_COMMITMENT_DISTANCE / usualStep), STEER_COMMITMENT)
+    steer(obstacles, x, z, dx, dz, distance, commitment)
     if (course.turn !== turn) targets.turn.set(eid, course.turn)
 
+    // A walker sidesteps obstacles, facing its way ahead: it is too slow to turn around each tree.
     const { heading } = course
-    const left = turnToward(rotation, eid, heading, maxTurn)
+    const facing = walker ? Math.atan2(dx, dz) : heading
+    const left = turnToward(rotation, eid, facing, maxTurn)
     const stride = walker ? step * Math.max(1 - left / WALKER_TURN_ONLY, 0) : step
+
     translation.x.set(eid, x + Math.sin(heading) * stride)
     translation.z.set(eid, z + Math.cos(heading) * stride)
   }

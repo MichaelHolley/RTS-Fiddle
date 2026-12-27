@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { Transform, World } from '@dylanebert/shallot'
 import { createChecks } from '../sim/checks'
 import { BattleSetup, startingSoldiers } from './battleSetup'
+import { hurtAround } from './combat/blast'
 import { CombatPlugin } from './combat/combat'
 import { FactionId, FIELD, OBSTACLE_GAP, PROP_TYPES, PropId, UNIT_TYPES, UnitTypeId } from './config'
 import { createObstacleField, obstacleAt, placeObstacle } from './terrain/collision'
@@ -22,7 +23,7 @@ import { UnitsPlugin } from './units/units'
 const UNITS = [Unit]
 const SOLDIERS = [Soldier]
 
-const ARMY = [UnitTypeId.Vanguard, UnitTypeId.Vanguard, UnitTypeId.Trooper, UnitTypeId.Outrider]
+const ARMY = [UnitTypeId.Vanguard, UnitTypeId.Vanguard, UnitTypeId.Trooper, UnitTypeId.Outrider, UnitTypeId.Colossus]
 /** One unit of each role, since the replay test plays three battles. */
 const SMALL_ARMY = [UnitTypeId.Vanguard, UnitTypeId.Trooper]
 
@@ -132,6 +133,26 @@ test(
   TIMEOUT_MS,
 )
 
+test('a blast hurts enemies less the further away they stand, and spares its own side', () => {
+  const { radius, damage } = UNIT_TYPES[UnitTypeId.Colossus].ranged!.blast!
+  const world = startBattle(1, [UnitTypeId.Trooper])
+  const { center, faction, type } = world.storage(Unit)
+  const red = Array.from(world.query(UNITS)).find((unit) => faction.get(unit) === FactionId.Red)!
+  const { health } = UNIT_TYPES[type.get(red) as UnitTypeId]
+  const [x, z] = [center.x.get(red), center.z.get(red)]
+
+  hurtAround(world, x, z, radius, damage, FactionId.Red)
+  expect(battleState(world).every(([, , , , , left]) => left === health)).toBe(true)
+
+  hurtAround(world, x, z, radius, damage, FactionId.Blue)
+  const byDistance = battleState(world)
+    .map(([, unit, sx, , sz, left]) => ({ unit, left, distance: Math.hypot(sx - x, sz - z) }))
+    .toSorted((a, b) => a.distance - b.distance)
+  expect(byDistance[0].left).toBeLessThan(health)
+  expect(byDistance.every(({ left }, i) => i === 0 || left >= byDistance[i - 1].left)).toBe(true)
+  expect(byDistance.every(({ left, distance }) => left < health === distance < radius)).toBe(true)
+})
+
 test(
   'a unit marches along rows of solar panels without leaving anyone behind',
   () => {
@@ -139,8 +160,13 @@ test(
     const step = (halfLength + radius) * 2 + FIELD.panelGap
 
     // Askew by the angles at which the panel beside a soldier blocks its way round the next one.
-    for (const askew of [0.24, 0.26, 0.28, 0.3, 0.32]) {
-      const world = startBattle(1, [UnitTypeId.Trooper])
+    const angles = [0.24, 0.26, 0.28, 0.3, 0.32]
+    // A lone, slow machine as well as a block of soldiers.
+    const marches = [UnitTypeId.Trooper, UnitTypeId.Colossus].flatMap((type) =>
+      angles.map((askew) => ({ type, askew })),
+    )
+    for (const { type, askew } of marches) {
+      const world = startBattle(1, [type])
       const [unit] = world.query(UNITS)
       const { center, destination, facing } = world.storage(Unit)
       const start = { x: center.x.get(unit), z: center.z.get(unit) }
@@ -160,7 +186,9 @@ test(
       destination.z.set(unit, goal.z)
 
       const problems: string[] = []
-      const check = createChecks(world, (rule, detail) => problems.push(`${askew} askew, ${rule}: ${detail}`))
+      const check = createChecks(world, (rule, detail) =>
+        problems.push(`${UNIT_TYPES[type].name}, ${askew} askew, ${rule}: ${detail}`),
+      )
       for (let second = 1; second <= MARCH_SECONDS; second++) {
         runTicks(world, TICKS_PER_SECOND)
         check(second)

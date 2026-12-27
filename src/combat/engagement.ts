@@ -9,11 +9,15 @@ import type { CellGrid } from '../units/cellGrid'
 import { Combatant, MoveTarget, Soldier, Unit } from '../units/components'
 import { slotToWorld } from '../units/formation'
 import type { Point } from '../units/formation'
-import { bodyOf, MoveSystem, UnitScratch, UnitSystem } from '../units/movement'
+import { bodyOf, headingOf, MoveSystem, UnitScratch, UnitSystem } from '../units/movement'
 
 const SOLDIERS = [Soldier, Combatant]
 
-/** One faction's soldiers, bucketed so a soldier's enemy search walks only enemy soldiers. */
+/** Where a long body can touch enemies, as shares of its `halfLength`; a round one only does around its center. */
+const LONG_BODY = [0, 1, -1]
+const ROUND_BODY = [0]
+
+/** One faction's soldiers, bucketed so a soldier's enemy search walks only enemy soldiers. Long bodies are in it several times. */
 interface FactionGrid {
   cells: CellGrid
   eids: Uint32Array
@@ -43,7 +47,7 @@ interface MeleeState {
 
 export const Melee: Resource<MeleeState> = {
   create(world) {
-    const capacity = startingSoldiers(world)
+    const capacity = startingSoldiers(world) * LONG_BODY.length
 
     return {
       fighting: new Set(),
@@ -101,18 +105,23 @@ function collect(world: World, grids: FactionGrid[]): void {
   const { faction } = world.storage(Unit)
   const soldiers = world.storage(Soldier)
   const { cooldown, stomp } = world.storage(Combatant)
-  const { translation } = world.storage(Transform)
+  const { translation, rotation } = world.storage(Transform)
   const dt = world.time.deltaTime
 
   for (const grid of grids) grid.count = 0
 
   for (const eid of world.query(SOLDIERS)) {
     const grid = grids[faction.get(soldiers.unit.get(eid))]
-    const i = grid.count++
-    grid.eids[i] = eid
-    grid.xs[i] = translation.x.get(eid)
-    grid.zs[i] = translation.z.get(eid)
-    grid.bulk[i] = bodyOf(world, soldiers.unit.get(eid)).radius - SOLDIER_RADIUS
+    const { radius, halfLength = 0 } = bodyOf(world, soldiers.unit.get(eid))
+    const heading = halfLength === 0 ? 0 : headingOf(rotation, eid)
+
+    for (const part of halfLength === 0 ? ROUND_BODY : LONG_BODY) {
+      const i = grid.count++
+      grid.eids[i] = eid
+      grid.xs[i] = translation.x.get(eid) + Math.sin(heading) * halfLength * part
+      grid.zs[i] = translation.z.get(eid) + Math.cos(heading) * halfLength * part
+      grid.bulk[i] = radius - SOLDIER_RADIUS
+    }
 
     const left = cooldown.get(eid)
     if (left > 0) cooldown.set(eid, Math.max(left - dt, 0))

@@ -3,6 +3,8 @@ import { LinesPlugin } from '@dylanebert/shallot/extras'
 import { UnitsPlugin } from '../units/units'
 import { AttackSystem } from './attack'
 import { AutoEngageSystem } from './autoEngage'
+import { BlastSystem } from './blast'
+import { BlastEffectSystem, createBlastEffect } from './blastEffect'
 import { BoltDrawSystem, BoltSystem } from './bolts'
 import { DeathSystem } from './death'
 import { EngagementSystem } from './engagement'
@@ -13,5 +15,16 @@ export const CombatPlugin: Plugin = {
   name: 'RtsCombat',
   dependencies: [UnitsPlugin, LinesPlugin],
   recovery: 'stateless',
-  systems: [AutoEngageSystem, AttackSystem, EngagementSystem, BoltSystem, RangedSystem, DeathSystem, BoltDrawSystem],
+  systems: [
+    AutoEngageSystem,
+    AttackSystem,
+    EngagementSystem,
+    BlastSystem,
+    BoltSystem,
+    RangedSystem,
+    DeathSystem,
+    BoltDrawSystem,
+    BlastEffectSystem,
+  ],
+  initialize: createBlastEffect,
 }

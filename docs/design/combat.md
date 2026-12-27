@@ -12,10 +12,18 @@ Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sid
 
 ## Ranged fire
 
-- Unit types with `ranged` stats (the Trooper and the Outrider) fire laser bolts in their faction's [team color](units.md#team-color).
+- Unit types with `ranged` stats (the Trooper, the Outrider and the Colossus) fire laser bolts in their faction's [team color](units.md#team-color).
 - A unit fires only while halted: at the unit it was ordered to attack (see [controls](controls.md#attack)) once that unit's center is within `range`, otherwise at the nearest enemy unit whose center is within `range`. Each soldier shoots once per `interval` (varied by `ATTACK_JITTER` so a unit doesn't fire in lockstep) at a random soldier of the target unit that is within its own `range`, turning to face it. One with several `muzzles` fires them all at once, each at a soldier of its own. A [walker](units.md#walkers) has to turn to its target before it can fire.
 - A shot hits with chance `accuracy`. A hit takes `damage` when the bolt arrives; a miss lands within `LASER_MISS_SPREAD` of the target. Speed and size of the bolts belong to the unit type's `bolt`: the heavier the weapon, the thicker its bolts, so its fire stands out from rifle fire at any zoom.
 - A soldier fighting in melee does not fire. A [walker](units.md#walkers) does both.
+- A gun with a `minRange` can't point down at anything closer. It fires past enemies at its feet at whoever is far enough away, as Total War's artillery does.
+
+### Explosions
+
+- The shells of unit types with a `blast` explode where they land, hit or miss. Every enemy within the blast's `radius` takes damage, the full amount in the middle and less towards the edge. Whoever the shell hits directly takes the shot's `damage` on top, which makes it dangerous to walkers too.
+- Friends are never hurt, like with every other shot.
+- The gunner aims ahead of a marching unit, so walking straight on is no protection, but changing direction while the shell is in the air is.
+- An explosion shows whose it is: a white flash and fire in the [team color](units.md#team-color), then smoke and dirt in the colors of the planet's ground. The gun's muzzle flashes the same way.
 
 ## Melee
 

@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util'
 import { UNIT_TYPES } from '../../src/config'
 import type { UnitType } from '../../src/config'
 import { parseGlb } from '../../src/scene/gltf'
-import { checkModel, RUN_FRAMES } from './checks'
+import { checkModel } from './checks'
 
 const ROOT = join(import.meta.dir, '../..')
 const OUTPUT = join(import.meta.dir, 'out')
@@ -52,7 +52,7 @@ async function blender(script: string, args: string[], blend?: string): Promise<
 }
 
 async function exportModel(blend: string, output: string, { body }: UnitType): Promise<Report> {
-  const options = { runFrames: RUN_FRAMES, cycleLength: body.cycleLength, output }
+  const options = { cycleLength: body.cycleLength, output }
   const stdout = await blender('export.py', [JSON.stringify(options)], blend)
 
   const line = stdout.split('\n').find((text) => text.startsWith('MODEL_REPORT '))

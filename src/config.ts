@@ -17,6 +17,14 @@ export interface BoltType {
   thickness?: number
 }
 
+/** An explosion, which hurts every enemy around it. */
+export interface BlastStats {
+  /** Metres it reaches. */
+  radius: number
+  /** Health taken in the middle; it falls off to nothing at `radius`. */
+  damage: number
+}
+
 export interface RangedStats {
   /** Metres from a soldier to the enemy soldier it fires at. */
   range: number
@@ -27,6 +35,10 @@ export interface RangedStats {
   /** Chance from 0 to 1 that a shot hits. */
   accuracy: number
   bolt: BoltType
+  /** For shells that explode where they land, on top of `damage` to whoever they hit directly. */
+  blast?: BlastStats
+  /** Metres within which it can't fire, because the gun can't point down that far. */
+  minRange?: number
   /** Where bolts leave the soldier, in metres to its right, up and forward. All of them fire at once, each at its own target. */
   muzzles: readonly (readonly [number, number, number])[]
   /** Radians either side of straight ahead it can fire in. Without one it fires at once and turns to its target meanwhile. */
@@ -37,13 +49,15 @@ export interface RangedStats {
 export interface Body {
   /** Metres from its center that others are kept out of. Obstacles only keep out `SOLDIER_RADIUS`: legs step around trees. */
   radius: number
+  /** Metres its middle line reaches ahead of and behind its center, for long bodies; `radius` is measured from that line. */
+  halfLength?: number
   /** Metres above the ground of its middle, which bolts aim at and clicks hit. */
   centerHeight: number
   /** Metres between neighbouring files and ranks of its unit. */
   spacing: Spacing
   /** Radians per second it can turn. */
   turnSpeed: number
-  /** Too heavy to step sideways: it turns on the spot before it walks, and lighter bodies make way for it. */
+  /** A heavy machine: it turns on the spot before it walks, and lighter bodies make way for it. */
   walker?: boolean
   /** Metres it covers in one loop of its run animation. */
   cycleLength: number
@@ -85,7 +99,7 @@ const SOLDIER_BODY: Body = {
   cycleLength: 3,
 }
 
-export const UnitTypeId = { Trooper: 0, Vanguard: 1, Outrider: 2 } as const
+export const UnitTypeId = { Trooper: 0, Vanguard: 1, Outrider: 2, Colossus: 3 } as const
 export type UnitTypeId = (typeof UnitTypeId)[keyof typeof UnitTypeId]
 
 export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
@@ -148,13 +162,45 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
       arc: 0.12,
     },
   },
+
+  [UnitTypeId.Colossus]: {
+    name: 'Colossus',
+    size: 1,
+    startFiles: 1,
+    speed: 3,
+    model: '/models/colossus.glb',
+    body: {
+      radius: 2.4,
+      halfLength: 2.8,
+      centerHeight: 2.9,
+      spacing: { files: 6.5, ranks: 11.5 },
+      turnSpeed: 0.7,
+      walker: true,
+      cycleLength: 4,
+    },
+    health: 5000,
+    melee: { damage: 60, interval: 1.5 },
+    ranged: {
+      range: 100,
+      minRange: 14,
+      damage: 500,
+      blast: { radius: 5, damage: 100 },
+      interval: 10,
+      accuracy: 0.6,
+      bolt: { speed: 60, length: 4.5, width: 7, thickness: 0.7 },
+      muzzles: [[0, 4.46, 5.6]],
+      arc: 0.06,
+    },
+  },
 }
 
-/** The starting army both factions field: 500 soldiers on foot, with an Outrider on either end of the ranged line. */
+/** The starting army both factions field: 500 soldiers on foot, an Outrider on either end of the ranged line and a Colossus in its middle. */
 export const ARMY: readonly UnitTypeId[] = [
   ...Array<UnitTypeId>(5).fill(UnitTypeId.Vanguard),
   UnitTypeId.Outrider,
-  ...Array<UnitTypeId>(6).fill(UnitTypeId.Trooper),
+  ...Array<UnitTypeId>(3).fill(UnitTypeId.Trooper),
+  UnitTypeId.Colossus,
+  ...Array<UnitTypeId>(3).fill(UnitTypeId.Trooper),
   UnitTypeId.Outrider,
 ]
 
@@ -1449,7 +1495,7 @@ export const CLICK_SELECT_RADIUS_PX = 20
 export const DOUBLE_CLICK_MS = 300
 
 export const SELECTION_RING = {
-  /** Metres outside the body's `radius`. */
+  /** Metres outside the body. */
   margin: 0.05,
   lift: 0.03,
   segments: 24,

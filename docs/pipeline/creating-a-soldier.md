@@ -21,12 +21,12 @@ To change an existing soldier, open its `.blend`, edit the pieces concerned and 
 
 `soldier-base.blend` holds everything the exporter expects, under these names:
 
-| Name                 | What it is                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| `Rig`                | The skeleton. Joints may move to fit the body; bone names and parents may not change         |
-| `Pieces`             | Collection with one mesh object per part: `Helmet`, `Chest`, `Shin_L`…                       |
-| `Idle`, `Run`        | Actions. `Idle` uses frame 0, `Run` frames 0 to 11. The base's are the Trooper's rifle poses |
-| `Soldier`, `palette` | The only material and its image. The game draws a soldier with one material                  |
+| Name                 | What it is                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Rig`                | The skeleton. Joints may move to fit the body; bone names and parents may not change                                                       |
+| `Pieces`             | Collection with one mesh object per part: `Helmet`, `Chest`, `Shin_L`…                                                                     |
+| `Idle`, `Run`        | Actions. `Idle` uses frame 0, `Run` frames 0 to 11 (see `RUN_FRAMES` in `tools/model/export.py`). The base's are the Trooper's rifle poses |
+| `Soldier`, `palette` | The only material and its image. The game draws a soldier with one material                                                                |
 
 The soldier is in metres, faces -Y and stands on Z = 0. Apply each piece's scale.
 
@@ -51,6 +51,8 @@ A walker goes through the same steps, with these differences:
 
 - Start from the `.blend` of an existing walker. Its `Rig` has the custom property `skeleton = "walker"`, which tells the exporter to accept any bones. Name the bones the feet hang from `foot.…`, so the check on planted feet finds them.
 - The crew is a Trooper from `trooper_v2.blend`, posed and then baked into rigid pieces called `Rider_…` that follow one bone.
+- A slow walker with a long stride needs more run frames, or it looks jerky. Set their number as the custom property `run_frames` on its `Rig`. Each one adds to the download.
+- On a big machine the crew is only a few pixels tall by the time the `lod_` mesh is used, so give it the `_FAR` replacements there as well.
 - Every joint of a leg turns around the same axis, so the poses are computed instead of posed by hand: place the foot, then work out the angles of the joints above it.
 - Add the unit type to `UNIT_TYPES` first: the exporter reads `cycleLength` from it, and the checks `centerHeight` and `walker`, which allows more triangles.
 

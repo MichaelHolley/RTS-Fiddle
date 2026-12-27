@@ -1,24 +1,34 @@
 import type { EntityRef, Resource, System, World } from '@dylanebert/shallot'
 import { drawLine } from '@dylanebert/shallot/extras'
 import { worldToViewport } from '@dylanebert/shallot/rendering'
-import type { BoltType } from '../config'
+import { FACTIONS } from '../config'
+import type { BlastStats, BoltType, FactionId } from '../config'
 import { RtsView } from '../scene/world'
 import { Combatant } from '../units/components'
 import { MoveSystem } from '../units/movement'
+import { hurtAround, showBlast } from './blast'
 import { EngagementSystem } from './engagement'
 
 export type Vec3 = [number, number, number]
 
-/** A laser bolt flying a straight line; `target` is the soldier it hits on arrival, or 0 for a miss. */
-interface Bolt {
+/** What a soldier fires. */
+export interface Shot {
   type: BoltType
   from: Vec3
+  to: Vec3
+  /** The soldier it hits on arrival, or 0 for a miss. */
+  target: EntityRef | 0
+  damage: number
+  blast?: BlastStats
+  /** The side that fired it. */
+  faction: FactionId
+}
+
+/** A shot flying a straight line. */
+interface Bolt extends Shot {
   direction: Vec3
   distance: number
   travelled: number
-  target: EntityRef | 0
-  damage: number
-  color: number
 }
 
 const Bolts: Resource<Bolt[]> = { create: () => [] }
@@ -34,15 +44,8 @@ const head: Vec3 = [0, 0, 0]
 const tail: Vec3 = [0, 0, 0]
 const edge: Vec3 = [0, 0, 0]
 
-export function launchBolt(
-  world: World,
-  type: BoltType,
-  from: Vec3,
-  to: Vec3,
-  target: EntityRef | 0,
-  damage: number,
-  color: number,
-): void {
+export function launchBolt(world: World, shot: Shot): void {
+  const { from, to } = shot
   const dx = to[0] - from[0]
   const dy = to[1] - from[1]
   const dz = to[2] - from[2]
@@ -50,7 +53,12 @@ export function launchBolt(
   if (distance === 0) return
 
   const direction: Vec3 = [dx / distance, dy / distance, dz / distance]
-  world.resource(Bolts).push({ type, from: [...from], direction, distance, travelled: 0, target, damage, color })
+  world.resource(Bolts).push({ ...shot, from: [...from], to: [...to], direction, distance, travelled: 0 })
+}
+
+function burst(world: World, { to: [x, y, z], faction }: Bolt, { radius, damage }: BlastStats): void {
+  hurtAround(world, x, z, radius, damage, faction)
+  showBlast(world, { x, y, z, radius, faction, flash: false })
 }
 
 // Damage lands when the bolt arrives, so a soldier dies as the bolt reaches it; a target already dead takes nothing.
@@ -66,6 +74,7 @@ function advanceBolts(world: World): void {
 
     const target = bolt.target === 0 ? 0 : world.resolve(bolt.target)
     if (target !== 0 && world.has(target, Combatant)) health.set(target, health.get(target) - bolt.damage)
+    if (bolt.blast) burst(world, bolt, bolt.blast)
 
     bolts[i] = bolts[bolts.length - 1]
     bolts.pop()
@@ -94,7 +103,7 @@ function drawBolts(world: World): void {
     pointAlong(bolt, front, head)
     pointAlong(bolt, Math.max(front - bolt.type.length, 0), tail)
     LINE.width = pixelWidth(world, bolt.type, head)
-    drawLine(world, tail, head, bolt.color, LINE)
+    drawLine(world, tail, head, FACTIONS[bolt.faction].color, LINE)
 
     if (bolt.type.thickness === undefined) continue
     CORE.width = LINE.width * CORE_WIDTH

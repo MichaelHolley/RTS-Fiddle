@@ -2,10 +2,12 @@ import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
 import { startingSoldiers } from '../battleSetup'
 import { FORMATION_SPACING, SOLDIER_RADIUS, UNIT_REFORM_DISTANCE } from '../config'
+import type { Body } from '../config'
 import { isBlocked, pushOutOfObstacles } from '../terrain/collision'
 import type { ObstacleField } from '../terrain/collision'
 import { Obstacles } from '../terrain/obstacles'
 import type { Point } from './formation'
+import { bodyReach, nearestAlong } from './bodyLine'
 import { cellBucket, createCellGrid, fillCellGrid } from './cellGrid'
 import type { CellGrid } from './cellGrid'
 import { MoveTarget, Soldier, Unit } from './components'
@@ -36,6 +38,9 @@ interface Grid {
   /** 1 for soldiers walking back to their place in a halted unit. */
   stragglers: Uint8Array
   radii: Float32Array
+  bodies: Body[]
+  /** Where long bodies point; 0 for round ones. */
+  turned: Float32Array
 
   xs: Float32Array
   zs: Float32Array
@@ -54,6 +59,8 @@ const SeparationGrid: Resource<Grid> = {
       headings: new Float32Array(capacity),
       stragglers: new Uint8Array(capacity),
       radii: new Float32Array(capacity),
+      bodies: [],
+      turned: new Float32Array(capacity),
 
       xs: new Float32Array(capacity),
       zs: new Float32Array(capacity),
@@ -75,13 +82,15 @@ function rightOfWay({ units, headings, radii }: Grid, i: number, j: number): num
 
 /**
  * Sideways rather than along the contact normal, so head-on contacts part the formation instead of shoving it ahead.
- * Returns false, moving nobody, when the step would land in an obstacle.
+ * `(dx, dz)` leads from the leader to the yielder. Returns false, moving nobody, when the step would land in an obstacle.
  */
 function stepAside(
   { headings, xs, zs }: Grid,
   obstacles: ObstacleField,
   leader: number,
   yielder: number,
+  dx: number,
+  dz: number,
   apart: number,
 ): boolean {
   // Around a standing machine, soldiers step aside from their own path.
@@ -90,9 +99,6 @@ function stepAside(
 
   const forwardX = Math.sin(heading)
   const forwardZ = Math.cos(heading)
-  const dx = xs[yielder] - xs[leader]
-  const dz = zs[yielder] - zs[leader]
-
   const along = dx * forwardX + dz * forwardZ
   const lateral = dz * forwardX - dx * forwardZ
   const clear = Math.sqrt(apart * apart - along * along)
@@ -110,9 +116,22 @@ function stepAside(
 // Friendly units pass through each other, and a halted unit lets its stragglers through to their places, also past each
 // other; otherwise soldiers of the same unit, and enemies, keep full body distance.
 function separatePair(grid: Grid, obstacles: ObstacleField, i: number, j: number): void {
-  const { units, factions, stragglers, radii, xs, zs } = grid
-  const dx = xs[j] - xs[i]
-  const dz = zs[j] - zs[i]
+  const { units, factions, stragglers, radii, bodies: shapes, turned, xs, zs } = grid
+  let dx = xs[j] - xs[i]
+  let dz = zs[j] - zs[i]
+
+  // Long bodies touch at the points of their middle lines nearest to each other.
+  if (shapes[i].halfLength !== undefined) {
+    const along = nearestAlong(shapes[i], turned[i], dx, dz)
+    dx -= Math.sin(turned[i]) * along
+    dz -= Math.cos(turned[i]) * along
+  }
+  if (shapes[j].halfLength !== undefined) {
+    const along = nearestAlong(shapes[j], turned[j], -dx, -dz)
+    dx += Math.sin(turned[j]) * along
+    dz += Math.cos(turned[j]) * along
+  }
+
   const passing = factions[i] === factions[j] && (units[i] !== units[j] || stragglers[i] + stragglers[j] > 0)
   const bodies = radii[i] + radii[j]
   const minDistance = passing && radii[i] === radii[j] ? PASS_SEPARATION * bodies : bodies
@@ -121,7 +140,9 @@ function separatePair(grid: Grid, obstacles: ObstacleField, i: number, j: number
 
   if (passing) {
     const leader = rightOfWay(grid, i, j)
-    if (leader !== -1 && stepAside(grid, obstacles, leader, leader === i ? j : i, minDistance)) return
+    const away = leader === i ? 1 : -1
+    if (leader !== -1 && stepAside(grid, obstacles, leader, leader === i ? j : i, dx * away, dz * away, minDistance))
+      return
   }
 
   const push = minDistance - distance
@@ -147,7 +168,7 @@ function separateSoldiers(world: World): void {
   const grid = world.resource(SeparationGrid)
   const obstacles = world.resource(Obstacles)
 
-  const { cells, eids, units, factions, headings, stragglers, radii, xs, zs } = grid
+  const { cells, eids, units, factions, headings, stragglers, radii, bodies, turned, xs, zs } = grid
   const { bucketHead, nextInBucket, columns, rows } = cells
   const { marching } = world.resource(UnitScratch)
 
@@ -161,7 +182,10 @@ function separateSoldiers(world: World): void {
     eids[count] = eid
     units[count] = unit
     factions[count] = faction.get(unit)
-    radii[count] = bodyOf(world, unit).radius
+    const body = bodyOf(world, unit)
+    bodies[count] = body
+    radii[count] = body.radius
+    turned[count] = body.halfLength === undefined ? 0 : headingOf(rotation, eid)
     xs[count] = translation.x.get(eid)
     zs[count] = translation.z.get(eid)
 
@@ -176,7 +200,7 @@ function separateSoldiers(world: World): void {
     fillCellGrid(cells, xs, zs, count)
 
     for (let i = 0; i < count; i++) {
-      const reach = Math.ceil((radii[i] * 2) / CELL_SIZE)
+      const reach = Math.ceil((bodyReach(bodies[i]) * 2) / CELL_SIZE)
       for (let r = rows[i] - reach; r <= rows[i] + reach; r++) {
         for (let c = columns[i] - reach; c <= columns[i] + reach; c++) {
           for (let j = bucketHead[cellBucket(cells, c, r)]; j !== -1; j = nextInBucket[j]) {

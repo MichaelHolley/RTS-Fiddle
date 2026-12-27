@@ -1,16 +1,5 @@
 import { expect, test } from 'bun:test'
-import {
-  BRIDGE,
-  FORMATION_SPACING,
-  MAP_SIZE,
-  OBSTACLE_GAP,
-  PlanetId,
-  PLANETS,
-  PropId,
-  RIVER,
-  SOLDIER_RADIUS,
-  UNIT_TYPES,
-} from '../config'
+import { BRIDGE, MAP_SIZE, OBSTACLE_GAP, PlanetId, PLANETS, PropId, RIVER, SOLDIER_RADIUS, UNIT_TYPES } from '../config'
 import { nearDeployment } from '../units/deployment'
 import { planetOf } from './planet'
 import { createObstacleField, gapBetween, isBlocked, obstacleAt, placeObstacle, pushOutOfObstacles } from './collision'
@@ -78,8 +67,8 @@ test('every river has a ford, and every road crosses it at a ford or bridge a wh
     expect({ seed, drowned }).toEqual({ seed, drowned: [] })
   }
 
-  for (const { startFiles } of Object.values(UNIT_TYPES)) {
-    const width = (startFiles - 1) * FORMATION_SPACING + SOLDIER_RADIUS * 2
+  for (const { startFiles, body } of Object.values(UNIT_TYPES)) {
+    const width = (startFiles - 1) * body.spacing.files + body.radius * 2
     expect(Math.min(RIVER.fordHalfWidth, BRIDGE.halfWidth) * 2).toBeGreaterThanOrEqual(width)
   }
 })

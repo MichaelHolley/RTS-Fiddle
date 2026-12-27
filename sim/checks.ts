@@ -7,7 +7,8 @@ import { Obstacles } from '../src/terrain/obstacles'
 import { Combatant, Soldier, Unit } from '../src/units/components'
 import { slotToWorld } from '../src/units/formation'
 import type { Point } from '../src/units/formation'
-import { bodyOf } from '../src/units/movement'
+import { nearestAlong } from '../src/units/bodyLine'
+import { bodyOf, headingOf } from '../src/units/movement'
 
 const HALF_MAP = MAP_SIZE / 2
 /** Metres a soldier may overlap an obstacle, for rounding in 32-bit positions. */
@@ -96,17 +97,20 @@ function checkSoldiers(world: World, report: Report): Map<number, number[]> {
 /** Soldiers go around a machine, never through it. */
 function checkMachines(world: World, report: Report): void {
   const { unit } = world.storage(Soldier)
-  const { translation } = world.storage(Transform)
+  const { translation, rotation } = world.storage(Transform)
   const everyone = Array.from(world.query(SOLDIERS))
 
   for (const machine of everyone) {
-    const { walker, radius } = bodyOf(world, unit.get(machine))
-    if (!walker) continue
+    const body = bodyOf(world, unit.get(machine))
+    if (!body.walker) continue
+    const heading = headingOf(rotation, machine)
 
     for (const eid of everyone) {
       const dx = translation.x.get(eid) - translation.x.get(machine)
       const dz = translation.z.get(eid) - translation.z.get(machine)
-      if (eid === machine || Math.hypot(dx, dz) >= radius * MACHINE_CORE) continue
+      const along = nearestAlong(body, heading, dx, dz)
+      const distance = Math.hypot(dx - Math.sin(heading) * along, dz - Math.cos(heading) * along)
+      if (eid === machine || distance >= body.radius * MACHINE_CORE) continue
       report('inside a machine', `soldier ${eid} in ${machine}`)
     }
   }
