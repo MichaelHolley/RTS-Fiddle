@@ -8,6 +8,7 @@ Shallot has no skinning or glTF loader, so the rig is baked into static meshes. 
 | --------- | -------------------------- | ------------------------------- |
 | Trooper   | `assets/trooper_v2.blend`  | `public/models/trooper_v2.glb`  |
 | Vanguard  | `assets/vanguard_v2.blend` | `public/models/vanguard_v2.glb` |
+| Outrider  | `assets/outrider.blend`    | `public/models/outrider.glb`    |
 
 They are built from pieces, as described in `docs/pipeline/creating-a-soldier.md`. `bun run model <name>` exports, checks and previews one with `tools/model/export.py`.
 
@@ -22,4 +23,4 @@ They are built from pieces, as described in `docs/pipeline/creating-a-soldier.md
 
 ## Runtime
 
-Each soldier's `MeshInstance.mesh` is swapped by run phase, which advances by distance moved over `RUN_CYCLE_LENGTH`. Beyond `SOLDIER_LOD_DISTANCE` from the camera the `lod_` frames are used (LOD, level of detail: a cheaper mesh for far-away objects), and beyond `SOLDIER_FAR_DISTANCE` the `far_` frames. Zoomed out over a battle nearly every soldier is far, so the far mesh decides how many soldiers the GPU can draw; shadows and outlines draw it again. The L key tints LOD soldiers magenta and far soldiers cyan.
+Each soldier's `MeshInstance.mesh` is swapped by run phase, which advances by distance moved over the body's `cycleLength`; a walker also steps while it turns on the spot. Both distances below grow with the size of the body. Beyond `SOLDIER_LOD_DISTANCE` from the camera the `lod_` frames are used (LOD, level of detail: a cheaper mesh for far-away objects), and beyond `SOLDIER_FAR_DISTANCE` the `far_` frames. Zoomed out over a battle nearly every soldier is far, so the far mesh decides how many soldiers the GPU can draw; shadows and outlines draw it again. The L key tints LOD soldiers magenta and far soldiers cyan.

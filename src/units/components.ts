@@ -26,7 +26,11 @@ export const SoldierAnimation = component('SoldierAnimation', {
   cycleLength: f32,
   lastX: f32,
   lastZ: f32,
+  lastHeading: f32,
 })
 
-/** `cooldown` is the seconds until the soldier's next blow or shot. */
-export const Combatant = component('Combatant', { health: f32, cooldown: f32 })
+/**
+ * `cooldown` is the seconds until the soldier's next blow or shot. A walker fires and stomps at the same time, so
+ * `stomp` counts down to its next blow and `cooldown` only to its next shot.
+ */
+export const Combatant = component('Combatant', { health: f32, cooldown: f32, stomp: f32 })

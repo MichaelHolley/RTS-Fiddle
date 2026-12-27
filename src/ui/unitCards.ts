@@ -31,7 +31,7 @@ function createCard(world: World, row: HTMLElement, unit: number, type: UnitType
   const markSvg = pixelSvg(STATE_MARK_SIZE.width, STATE_MARK_SIZE.height)
   markSvg.classList.add('card-mark')
   const mark = addPath(markSvg)
-  const formation = formationGlyph(ranged)
+  const formation = formationGlyph(ranged, UNIT_TYPES[type].body.walker)
   root.append(markSvg, formation.root)
 
   const count = part(root, 'card-count')
@@ -141,7 +141,7 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
       }
 
       const status = state ? `, ${STATE_TEXT[state]}` : ''
-      const summary = `${stats.name}, ${soldiers} soldiers, ${Math.round(fraction * 100)}% health${status}`
+      const summary = `${stats.name}, ${soldiers === 1 ? '1 soldier' : `${soldiers} soldiers`}, ${Math.round(fraction * 100)}% health${status}`
       setLabel(card.root, summary)
       if (card.root.matches(':hover')) captions[faction] = summary
     }

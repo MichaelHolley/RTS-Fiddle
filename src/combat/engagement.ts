@@ -9,10 +9,7 @@ import type { CellGrid } from '../units/cellGrid'
 import { Combatant, MoveTarget, Soldier, Unit } from '../units/components'
 import { slotToWorld } from '../units/formation'
 import type { Point } from '../units/formation'
-import { MoveSystem, UnitScratch, UnitSystem } from '../units/movement'
-
-const BODY_DISTANCE = SOLDIER_RADIUS * 2
-const CONTACT_DISTANCE = BODY_DISTANCE + MELEE_REACH
+import { bodyOf, MoveSystem, UnitScratch, UnitSystem } from '../units/movement'
 
 const SOLDIERS = [Soldier, Combatant]
 
@@ -22,11 +19,13 @@ interface FactionGrid {
   eids: Uint32Array
   xs: Float32Array
   zs: Float32Array
+  /** Metres each body is wider than a soldier on foot, which brings it closer to its enemies. */
+  bulk: Float32Array
   count: number
 }
 
 interface MeleeState {
-  /** Soldiers within blow reach of an enemy this tick; they fight instead of firing. */
+  /** Soldiers within blow reach of an enemy this tick; they fight instead of firing, except for walkers. */
   fighting: Set<number>
   /** Units with a soldier fighting this tick. */
   engaged: Set<number>
@@ -58,6 +57,7 @@ export const Melee: Resource<MeleeState> = {
         eids: new Uint32Array(capacity),
         xs: new Float32Array(capacity),
         zs: new Float32Array(capacity),
+        bulk: new Float32Array(capacity),
         count: 0,
       })),
 
@@ -100,7 +100,7 @@ function slotOf(world: World, state: MeleeState, eid: number, unit: number): Poi
 function collect(world: World, grids: FactionGrid[]): void {
   const { faction } = world.storage(Unit)
   const soldiers = world.storage(Soldier)
-  const { cooldown } = world.storage(Combatant)
+  const { cooldown, stomp } = world.storage(Combatant)
   const { translation } = world.storage(Transform)
   const dt = world.time.deltaTime
 
@@ -112,9 +112,12 @@ function collect(world: World, grids: FactionGrid[]): void {
     grid.eids[i] = eid
     grid.xs[i] = translation.x.get(eid)
     grid.zs[i] = translation.z.get(eid)
+    grid.bulk[i] = bodyOf(world, soldiers.unit.get(eid)).radius - SOLDIER_RADIUS
 
     const left = cooldown.get(eid)
     if (left > 0) cooldown.set(eid, Math.max(left - dt, 0))
+    const stompLeft = stomp.get(eid)
+    if (stompLeft > 0) stomp.set(eid, Math.max(stompLeft - dt, 0))
   }
 
   for (const grid of grids) fillCellGrid(grid.cells, grid.xs, grid.zs, grid.count)
@@ -154,6 +157,8 @@ function engage(world: World): void {
       const type = UNIT_TYPES[units.type.get(unit) as UnitTypeId]
       const halted = !marching.has(unit)
       const seeks = halted && !type.ranged
+      // Metres to the middle of a soldier on foot whose body touches this one's.
+      const bodies = type.body.radius + SOLDIER_RADIUS
 
       let slot: Point | undefined
       let foe: FactionGrid | undefined
@@ -171,7 +176,7 @@ function engage(world: World): void {
           for (let c = column - 1; c <= column + 1; c++) {
             for (let j = bucketHead[cellBucket(enemy.cells, c, r)]; j !== -1; j = nextInBucket[j]) {
               if (columns[j] !== c || rows[j] !== r) continue
-              const distance = Math.hypot(enemy.xs[j] - x, enemy.zs[j] - z)
+              const distance = Math.hypot(enemy.xs[j] - x, enemy.zs[j] - z) - enemy.bulk[j]
               if (distance < foeDistance) {
                 foe = enemy
                 foeIndex = j
@@ -180,7 +185,7 @@ function engage(world: World): void {
 
               if (!seeks || distance >= quarryDistance) continue
               slot ??= slotOf(world, state, eid, unit)
-              if (Math.hypot(enemy.xs[j] - slot.x, enemy.zs[j] - slot.z) > MELEE_SEEK_RADIUS) continue
+              if (Math.hypot(enemy.xs[j] - slot.x, enemy.zs[j] - slot.z) - enemy.bulk[j] > MELEE_SEEK_RADIUS) continue
 
               quarry = enemy
               quarryIndex = j
@@ -190,17 +195,20 @@ function engage(world: World): void {
         }
       }
 
-      if (foe && foeDistance <= CONTACT_DISTANCE) {
+      if (foe && foeDistance <= bodies + MELEE_REACH) {
         fighting.add(eid)
         state.engaged.add(unit)
 
-        if (combatants.cooldown.get(eid) <= 0) {
+        const { walker } = type.body
+        const cooldown = walker ? combatants.stomp : combatants.cooldown
+        if (cooldown.get(eid) <= 0) {
           const target = foe.eids[foeIndex]
           combatants.health.set(target, combatants.health.get(target) - type.melee.damage)
-          combatants.cooldown.set(eid, cooldownAfter(world, type.melee.interval))
+          cooldown.set(eid, cooldownAfter(world, type.melee.interval))
         }
 
-        if (halted) setMoveTarget(world, eid, x, z, Math.atan2(foe.xs[foeIndex] - x, foe.zs[foeIndex] - z))
+        // A walker keeps facing what it fires at.
+        if (halted && !walker) setMoveTarget(world, eid, x, z, Math.atan2(foe.xs[foeIndex] - x, foe.zs[foeIndex] - z))
         continue
       }
 
@@ -211,7 +219,8 @@ function engage(world: World): void {
       const qz = quarry.zs[quarryIndex]
       const dx = qx - x
       const dz = qz - z
-      const stop = BODY_DISTANCE / quarryDistance
+      const bulk = quarry.bulk[quarryIndex]
+      const stop = (bodies + bulk) / (quarryDistance + bulk)
       setMoveTarget(world, eid, qx - dx * stop, qz - dz * stop, Math.atan2(dx, dz))
     }
   }

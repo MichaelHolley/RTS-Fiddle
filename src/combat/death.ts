@@ -1,5 +1,6 @@
 import type { Resource, System, World } from '@dylanebert/shallot'
-import { FORMATION_SPACING } from '../config'
+import { UNIT_TYPES } from '../config'
+import type { UnitTypeId } from '../config'
 import { Combatant, Soldier, Unit } from '../units/components'
 import { gridLayout } from '../units/formation'
 import type { GridLayout, SlotOffset } from '../units/formation'
@@ -65,9 +66,10 @@ function fillGaps(world: World, survivors: readonly number[], layout: GridLayout
 function closeRanks(world: World, unit: number, survivors: readonly number[]): void {
   const units = world.storage(Unit)
   const facing = units.facing.get(unit)
+  const { spacing } = UNIT_TYPES[units.type.get(unit) as UnitTypeId].body
 
-  const layout = gridLayout(survivors.length, Math.min(units.files.get(unit), survivors.length))
-  const advance = ((units.ranks.get(unit) - layout.rows.length) * FORMATION_SPACING) / 2
+  const layout = gridLayout(survivors.length, Math.min(units.files.get(unit), survivors.length), spacing)
+  const advance = ((units.ranks.get(unit) - layout.rows.length) * spacing.ranks) / 2
   if (advance !== 0) {
     const { center, destination } = units
     const halted = center.x.get(unit) === destination.x.get(unit) && center.z.get(unit) === destination.z.get(unit)

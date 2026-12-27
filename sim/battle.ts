@@ -8,7 +8,7 @@ import { openGpuApp } from '@dylanebert/shallot/testing/gpu'
 import { RtsPlugin } from '../src/app'
 import { BattleSetup } from '../src/battleSetup'
 import { CameraOrbit } from '../src/camera/rtsCamera'
-import { CAMERA, FactionId, SOLDIER_CENTER_HEIGHT } from '../src/config'
+import { CAMERA, FactionId } from '../src/config'
 import { orderAttack } from '../src/input/commands'
 import { SelectionRequest } from '../src/input/selection'
 import { UnitActionRequest } from '../src/input/unitActions'
@@ -17,6 +17,7 @@ import { RtsView } from '../src/scene/world'
 import { surfaceHeight, Terrain, terrainHeight } from '../src/terrain/heightmap'
 import { AttackOrder, Combatant, Soldier, Unit } from '../src/units/components'
 import type { Point } from '../src/units/formation'
+import { bodyOf } from '../src/units/movement'
 import { createChecks } from './checks'
 import { encodePng } from './png'
 
@@ -316,7 +317,7 @@ export class Battle {
     const at = { x: translation.x.get(soldier), z: translation.z.get(soldier) }
 
     this.look(at, CLICK_DISTANCE)
-    this.pointAt(at, SOLDIER_CENTER_HEIGHT)
+    this.pointAt(at, bodyOf(this.world, unit).centerHeight)
   }
 
   // --- Looking ---

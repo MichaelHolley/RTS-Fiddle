@@ -34,7 +34,7 @@ Along the bottom, each faction has a tray of cards laid out as it deploys: melee
 
 Each card is a movement tray, the base that carries a block of tabletop miniatures:
 
-- the unit seen from above in its current files and ranks, one pip per soldier, front rank on top. Casualties leave empty sockets up to the full-strength size. Ranged soldiers have slimmer pips;
+- the unit seen from above in its current files and ranks, one pip per soldier, front rank on top. Casualties leave empty sockets up to the full-strength size. Ranged soldiers have slimmer pips, and walkers one big one;
 - its soldiers left, bottom left;
 - a health bar along the bottom edge: the unit's summed soldier health against a full-strength unit's, so wounded soldiers count;
 - the unit's control group keys, bottom right;

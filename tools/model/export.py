@@ -16,7 +16,6 @@ BONES = {
     "thigh.L": "hips", "shin.L": "thigh.L", "foot.L": "shin.L",
     "thigh.R": "hips", "shin.R": "thigh.R", "foot.R": "shin.R",
 }
-FEET = ("foot.L", "foot.R")
 
 MAX_INFLUENCES = 2
 # Share of its triangles a piece keeps per simplified mesh, unless its property of that name says otherwise.
@@ -62,7 +61,17 @@ def dominant_group(vertex):
 # Checks on the source
 
 
+def feet_of(rig):
+    return [bone.name for bone in rig.data.bones if bone.name.startswith("foot.")]
+
+
 def check_rig(rig):
+    # A walker has whatever legs its design needs. Only soldiers share their actions, and so their bones.
+    if rig.get("skeleton") == "walker":
+        if not feet_of(rig):
+            errors.append('a walker needs bones called "foot.…" for the check on its steps')
+        return
+
     for name, parent in BONES.items():
         bone = rig.data.bones.get(name)
         if not bone:
@@ -103,7 +112,7 @@ def check_piece(piece, rig):
     check_weights(piece, rig, MAX_INFLUENCES if piece.get("soft") else 1)
 
 
-def check_run(source, poses):
+def check_run(source, poses, feet):
     """Checks the baked run cycle: it has to loop, and planted feet have to move with the ground."""
     jumps = [
         max((a - b).length for a, b in zip(poses[i], poses[(i + 1) % len(poses)])) for i in range(len(poses))
@@ -117,7 +126,7 @@ def check_run(source, poses):
     groups = {group.name: group.index for group in source.vertex_groups}
     lowest, slides = [], []
     tracks = {}
-    for foot in FEET:
+    for foot in feet:
         points = [v.index for v in source.data.vertices if v.groups and dominant_group(v) == groups.get(foot)]
         if not points:
             errors.append(f"nothing follows {foot}")
@@ -262,7 +271,7 @@ def bake(rig, sources):
                 run.append([vertex.co.copy() for vertex in mesh.vertices])
 
         if prefix == "" and run_frames > 1:
-            check_run(source, run)
+            check_run(source, run, feet_of(rig))
     return frames
 
 

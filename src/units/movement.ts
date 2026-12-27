@@ -4,13 +4,12 @@ import {
   SOLDIER_CATCH_UP,
   SOLDIER_RADIUS,
   SOLDIER_SPRINT,
-  SOLDIER_TURN_SPEED,
   UNIT_DRIFT_DISTANCE,
   UNIT_REFORM_DISTANCE,
   UNIT_STRAGGLER_SHARE,
   UNIT_TYPES,
 } from '../config'
-import type { UnitTypeId } from '../config'
+import type { Body, UnitTypeId } from '../config'
 import { findObstacles, isBlocked, nearestOnLine, pushOutOfObstacles } from '../terrain/collision'
 import type { Obstacle, ObstacleField } from '../terrain/collision'
 import { paceAt } from '../terrain/land'
@@ -31,6 +30,9 @@ const STEER_PASSES = 3
  * round a boulder, short enough not to circle a clump of trees.
  */
 const STEER_COMMITMENT = 60
+
+/** Radians off its heading at which a walker stops walking and only turns. */
+const WALKER_TURN_ONLY = 0.6
 
 const UNITS = [Unit]
 const SOLDIERS = [Soldier]
@@ -65,17 +67,30 @@ export function setHeading(rotation: Vector4Field, eid: number, heading: number)
   rotation.set(eid, 0, Math.sin(heading / 2), 0, Math.cos(heading / 2))
 }
 
-/** Turns a soldier toward `target` by at most `maxTurn` radians; returns whether it now faces `target`. */
-function turnToward(rotation: Vector4Field, eid: number, target: number, maxTurn: number): boolean {
-  const current = 2 * Math.atan2(rotation.y.get(eid), rotation.w.get(eid))
-  const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current))
+export function headingOf(rotation: Vector4Field, eid: number): number {
+  return 2 * Math.atan2(rotation.y.get(eid), rotation.w.get(eid))
+}
+
+/** Radians from a soldier's heading to `target`, the short way round. */
+export function headingOffset(rotation: Vector4Field, eid: number, target: number): number {
+  const current = headingOf(rotation, eid)
+  return Math.atan2(Math.sin(target - current), Math.cos(target - current))
+}
+
+/** Turns a soldier toward `target` by at most `maxTurn` radians; returns how many are left. */
+function turnToward(rotation: Vector4Field, eid: number, target: number, maxTurn: number): number {
+  const delta = headingOffset(rotation, eid, target)
   if (Math.abs(delta) <= maxTurn) {
     setHeading(rotation, eid, target)
-    return true
+    return 0
   }
 
-  setHeading(rotation, eid, current + Math.sign(delta) * maxTurn)
-  return false
+  setHeading(rotation, eid, target - delta + Math.sign(delta) * maxTurn)
+  return Math.abs(delta) - maxTurn
+}
+
+export function bodyOf(world: World, unit: number): Body {
+  return UNIT_TYPES[world.storage(Unit).type.get(unit) as UnitTypeId].body
 }
 
 function unitSpeed(world: World, unit: number): number {
@@ -357,7 +372,6 @@ function steer(obstacles: ObstacleField, x: number, z: number, dx: number, dz: n
 function moveSoldiers(world: World): void {
   const layout = world.resource(Layout)
   const obstacles = world.resource(Obstacles)
-  const maxTurn = SOLDIER_TURN_SPEED * world.time.deltaTime
   const { translation, rotation } = world.storage(Transform)
   const targets = world.storage(MoveTarget)
   const soldiers = world.storage(Soldier)
@@ -369,13 +383,17 @@ function moveSoldiers(world: World): void {
     const dz = targets.z.get(eid) - z
     const distance = Math.hypot(dx, dz)
 
+    const unit = soldiers.unit.get(eid)
+    const { turnSpeed, walker } = bodyOf(world, unit)
+    const maxTurn = turnSpeed * world.time.deltaTime
+
     const pace = (distance > UNIT_REFORM_DISTANCE ? SOLDIER_SPRINT : SOLDIER_CATCH_UP) * paceAt(layout, x, z)
-    const step = unitSpeed(world, soldiers.unit.get(eid)) * pace * world.time.deltaTime
+    const step = unitSpeed(world, unit) * pace * world.time.deltaTime
     if (distance <= ARRIVE_DISTANCE || distance <= step) {
       if (dx !== 0) translation.x.set(eid, targets.x.get(eid))
       if (dz !== 0) translation.z.set(eid, targets.z.get(eid))
-      const facing = turnToward(rotation, eid, targets.heading.get(eid), maxTurn)
-      if (facing && isIdle(world, soldiers.unit.get(eid))) world.remove(eid, MoveTarget)
+      const left = turnToward(rotation, eid, targets.heading.get(eid), maxTurn)
+      if (left === 0 && isIdle(world, unit)) world.remove(eid, MoveTarget)
       continue
     }
 
@@ -385,9 +403,10 @@ function moveSoldiers(world: World): void {
     if (course.turn !== turn) targets.turn.set(eid, course.turn)
 
     const { heading } = course
-    turnToward(rotation, eid, heading, maxTurn)
-    translation.x.set(eid, x + Math.sin(heading) * step)
-    translation.z.set(eid, z + Math.cos(heading) * step)
+    const left = turnToward(rotation, eid, heading, maxTurn)
+    const stride = walker ? step * Math.max(1 - left / WALKER_TURN_ONLY, 0) : step
+    translation.x.set(eid, x + Math.sin(heading) * stride)
+    translation.z.set(eid, z + Math.cos(heading) * stride)
   }
 }
 

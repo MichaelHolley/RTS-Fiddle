@@ -1,4 +1,7 @@
 import { FORMATION_SPACING, UNIT_GAP, UNIT_LINE_GAP, UNIT_MIN_FILES, UNIT_WRAP_FILES } from '../config'
+import type { Spacing } from '../config'
+
+const ON_FOOT: Spacing = { files: FORMATION_SPACING, ranks: FORMATION_SPACING }
 
 export interface Point {
   x: number
@@ -26,12 +29,13 @@ export interface UnitPlan extends FormationPlan {
   unit: number
 }
 
-/** A unit as order planning sees it: its current center and facing, soldier count, front-rank width and role. */
+/** A unit as order planning sees it: its current center and facing, soldier count, front-rank width, spacing and role. */
 export interface UnitPose extends Point {
   unit: number
   facing: number
   count: number
   files: number
+  spacing: Spacing
   ranged: boolean
 }
 
@@ -45,21 +49,21 @@ export interface Footprint {
   back: number
 }
 
-export function gridLayout(count: number, files: number, spacing = FORMATION_SPACING): GridLayout {
+export function gridLayout(count: number, files: number, spacing = ON_FOOT): GridLayout {
   const rowCount = Math.ceil(count / files)
 
   const rows = Array.from({ length: rowCount }, (_, r) => {
     const inRow = Math.min(files, count - r * files)
-    const z = ((rowCount - 1) / 2 - r) * spacing
-    return Array.from({ length: inRow }, (_, c) => ({ x: (c - (inRow - 1) / 2) * spacing, z }))
+    const z = ((rowCount - 1) / 2 - r) * spacing.ranks
+    return Array.from({ length: inRow }, (_, c) => ({ x: (c - (inRow - 1) / 2) * spacing.files, z }))
   })
   return { rows }
 }
 
 /** Formation-space rectangle around a block of `files` by `ranks` slots, padded by half a slot. */
-export function footprint(files: number, ranks: number, spacing = FORMATION_SPACING): Footprint {
-  const halfWidth = (files * spacing) / 2
-  const front = (ranks * spacing) / 2
+export function footprint(files: number, ranks: number, spacing = ON_FOOT): Footprint {
+  const halfWidth = (files * spacing.files) / 2
+  const front = (ranks * spacing.ranks) / 2
   return { halfWidth, front, back: -front }
 }
 
@@ -73,7 +77,7 @@ export function planMove(destination: Point, units: readonly UnitPose[]): UnitPl
 
   return units.map((unit) => ({
     unit: unit.unit,
-    layout: gridLayout(unit.count, unit.files),
+    layout: gridLayout(unit.count, unit.files, unit.spacing),
     center: { x: destination.x + unit.x - cx, z: destination.z + unit.z - cz },
     facing: unit.facing,
   }))
@@ -121,8 +125,10 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
     const shaped = ordered.map((unit) => {
       const share = (available * unit.count) / soldiers
       const minFiles = Math.min(UNIT_MIN_FILES, unit.count)
-      const files = Math.min(Math.max(Math.round(share / FORMATION_SPACING) + 1, minFiles), unit.count)
-      return { unit, layout: gridLayout(unit.count, files), width: Math.max(share, (files - 1) * FORMATION_SPACING) }
+      const { spacing } = unit
+      const files = Math.min(Math.max(Math.round(share / spacing.files) + 1, minFiles), unit.count)
+      const width = Math.max(share, widthBeyondSoldier(files, spacing))
+      return { unit, layout: gridLayout(unit.count, files, spacing), width }
     })
 
     const used = shaped.reduce((sum, { width }) => sum + width, 0) + UNIT_GAP * (shaped.length - 1)
@@ -133,8 +139,8 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
       const middle = cursor + width / 2
       cursor += width + UNIT_GAP
 
-      const back = depth + ((layout.rows.length - 1) * FORMATION_SPACING) / 2
-      lineDepth = Math.max(lineDepth, layout.rows.length * FORMATION_SPACING)
+      const back = depth + ((layout.rows.length - 1) * unit.spacing.ranks) / 2
+      lineDepth = Math.max(lineDepth, layout.rows.length * unit.spacing.ranks)
 
       plans.push({
         unit: unit.unit,
@@ -150,9 +156,21 @@ export function planFrontage(start: Point, end: Point, units: readonly UnitPose[
   return plans
 }
 
+/** Metres a front rank is wider than one soldier on foot, whom `UNIT_GAP` leaves room for. */
+export function widthBeyondSoldier(files: number, spacing: Spacing): number {
+  return files * spacing.files - FORMATION_SPACING
+}
+
+/** The same from the front rank to the rear one. */
+export function depthBeyondSoldier(ranks: number, spacing: Spacing): number {
+  return ranks * spacing.ranks - FORMATION_SPACING
+}
+
 /** Chunks `units`, front to back, into as few lines as fit `length` with each unit at least `UNIT_WRAP_FILES` wide. */
 function wrapLines(units: readonly UnitPose[], length: number): UnitPose[][] {
-  const widest = Math.max(...units.map((unit) => (Math.min(UNIT_WRAP_FILES, unit.count) - 1) * FORMATION_SPACING))
+  const widest = Math.max(
+    ...units.map((unit) => widthBeyondSoldier(Math.min(UNIT_WRAP_FILES, unit.count), unit.spacing)),
+  )
   const perLine = Math.max(Math.floor((length + UNIT_GAP) / (widest + UNIT_GAP)), 1)
   const lineCount = Math.ceil(units.length / perLine)
 
@@ -204,14 +222,15 @@ export function planSplit(unit: UnitPose): [FormationPlan, FormationPlan] {
   const leftFiles = Math.min(Math.ceil(unit.files / 2), leftCount)
   const rightFiles = Math.min(Math.max(unit.files - leftFiles, 1), rightCount)
 
-  const leftWidth = (leftFiles - 1) * FORMATION_SPACING
-  const rightWidth = (rightFiles - 1) * FORMATION_SPACING
+  const { spacing } = unit
+  const leftWidth = widthBeyondSoldier(leftFiles, spacing)
+  const rightWidth = widthBeyondSoldier(rightFiles, spacing)
   const halfSpan = (leftWidth + rightWidth + UNIT_GAP) / 2
 
-  const front = ((Math.ceil(unit.count / unit.files) - 1) * FORMATION_SPACING) / 2
+  const front = ((Math.ceil(unit.count / unit.files) - 1) * spacing.ranks) / 2
   const half = (count: number, files: number, x: number): FormationPlan => {
-    const layout = gridLayout(count, files)
-    const back = ((layout.rows.length - 1) * FORMATION_SPACING) / 2
+    const layout = gridLayout(count, files, spacing)
+    const back = ((layout.rows.length - 1) * spacing.ranks) / 2
     const center = slotToWorld(unit, unit.facing, { x, z: front - back }, { x: 0, z: 0 })
     return { layout, center, facing: unit.facing }
   }
@@ -233,5 +252,5 @@ export function planJoin(units: readonly UnitPose[]): FormationPlan {
     center.z += (unit.z * unit.count) / count
   }
 
-  return { layout: gridLayout(count, files), center, facing: units[0].facing }
+  return { layout: gridLayout(count, files, units[0].spacing), center, facing: units[0].facing }
 }

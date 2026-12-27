@@ -1,3 +1,4 @@
+import type { UnitType } from '../../src/config'
 import type { GlbAsset, Geometry } from '../../src/scene/gltf'
 import { TEAM_MARKER } from '../../src/units/teamMarker'
 
@@ -5,9 +6,11 @@ export const RUN_FRAMES = 12
 
 /** Triangles one soldier may have per detail level. Zoomed out nearly every soldier is `far_`, so that one matters most. */
 const TRIANGLE_LIMITS = { '': 8500, lod_: 3600, far_: 800 } as const
+/** Walkers are few, so each may cost more; `''` is held back by the download, which stores it once per pose. */
+const WALKER_TRIANGLE_LIMITS = { '': 9000, lod_: 5500, far_: 2500 } as const
 
-/** Metres from sole to the top of the head or helmet, standing. */
-const HEIGHT = { min: 1.6, max: 2.1 }
+/** Height, sole to top, as a multiple of the unit's `centerHeight`. */
+const HEIGHT = { min: 1.6, max: 2.35 }
 const GROUND_TOLERANCE = 0.03
 
 /** Share of triangles that may stretch over two palette colors, which simplifying the far mesh can cause. */
@@ -17,7 +20,7 @@ const SMEAR_LIMIT = 0.03
 const STRIDE = 8
 
 /** Rules every soldier GLB must keep for the game to draw it properly. Returns what is wrong with this one. */
-export function checkModel({ meshes, images }: GlbAsset): string[] {
+export function checkModel({ meshes, images }: GlbAsset, { body }: UnitType): string[] {
   const problems: string[] = []
   if (images.length !== 1) problems.push(`has ${images.length} images instead of one palette`)
 
@@ -25,7 +28,8 @@ export function checkModel({ meshes, images }: GlbAsset): string[] {
   const expected = new Set(Object.keys(TRIANGLE_LIMITS).flatMap((prefix) => poses.map((pose) => prefix + pose)))
   for (const name of meshes.keys()) if (!expected.has(name)) problems.push(`has an unexpected mesh "${name}"`)
 
-  for (const [prefix, limit] of Object.entries(TRIANGLE_LIMITS)) {
+  const limits = body.walker ? WALKER_TRIANGLE_LIMITS : TRIANGLE_LIMITS
+  for (const [prefix, limit] of Object.entries(limits)) {
     for (const pose of poses) {
       const mesh = meshes.get(prefix + pose)
       if (!mesh) {
@@ -41,14 +45,14 @@ export function checkModel({ meshes, images }: GlbAsset): string[] {
 
     const idle = meshes.get(`${prefix}idle`)
     if (!idle) continue
-    problems.push(...checkStance(idle).map((problem) => `${prefix}idle: ${problem}`))
+    problems.push(...checkStance(idle, body.centerHeight).map((problem) => `${prefix}idle: ${problem}`))
     if (images.length > 0) problems.push(...checkColors(idle, images[0]).map((problem) => `${prefix}idle: ${problem}`))
   }
 
   return problems
 }
 
-function checkStance({ vertices }: Geometry): string[] {
+function checkStance({ vertices }: Geometry, centerHeight: number): string[] {
   let bottom = Infinity
   let top = -Infinity
   for (let i = 1; i < vertices.length; i += STRIDE) {
@@ -58,8 +62,9 @@ function checkStance({ vertices }: Geometry): string[] {
 
   const problems: string[] = []
   if (Math.abs(bottom) > GROUND_TOLERANCE) problems.push(`feet are ${bottom.toFixed(2)} m off the ground`)
-  if (top < HEIGHT.min || top > HEIGHT.max) {
-    problems.push(`is ${top.toFixed(2)} m tall, not ${HEIGHT.min} to ${HEIGHT.max} m`)
+  const [min, max] = [HEIGHT.min * centerHeight, HEIGHT.max * centerHeight]
+  if (top < min || top > max) {
+    problems.push(`is ${top.toFixed(2)} m tall, not ${min.toFixed(2)} to ${max.toFixed(2)} m`)
   }
   return problems
 }

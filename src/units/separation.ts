@@ -9,14 +9,15 @@ import type { Point } from './formation'
 import { cellBucket, createCellGrid, fillCellGrid } from './cellGrid'
 import type { CellGrid } from './cellGrid'
 import { MoveTarget, Soldier, Unit } from './components'
-import { MoveSystem, UnitScratch } from './movement'
+import { bodyOf, headingOf, MoveSystem, UnitScratch } from './movement'
 
-const MIN_SEPARATION = SOLDIER_RADIUS * 2
-// Half the formation spacing lets a soldier fit exactly between two neighbours of another unit.
-const PASS_SEPARATION = FORMATION_SPACING / 2
+// Half the formation spacing lets a soldier fit exactly between two neighbours of another unit. As a share of the
+// distance bodies otherwise keep, so that it holds for machines as well.
+const PASS_SEPARATION = FORMATION_SPACING / 2 / (SOLDIER_RADIUS * 2)
 
-// Cells must be at least as wide as the largest separation distance so the 3×3 neighbouring cells hold every overlap.
-const CELL_SIZE = MIN_SEPARATION
+// As wide as the distance between two soldiers on foot, so they only search the 3×3 cells around them. A bigger body
+// searches further, for everyone smaller than itself.
+const CELL_SIZE = SOLDIER_RADIUS * 2
 
 // Each pass undoes a little of the last one's work; repeating settles crowds pressed against obstacles instead of jittering.
 const SOLVER_PASSES = 3
@@ -34,6 +35,7 @@ interface Grid {
   headings: Float32Array
   /** 1 for soldiers walking back to their place in a halted unit. */
   stragglers: Uint8Array
+  radii: Float32Array
 
   xs: Float32Array
   zs: Float32Array
@@ -51,6 +53,7 @@ const SeparationGrid: Resource<Grid> = {
       factions: new Uint32Array(capacity),
       headings: new Float32Array(capacity),
       stragglers: new Uint8Array(capacity),
+      radii: new Float32Array(capacity),
 
       xs: new Float32Array(capacity),
       zs: new Float32Array(capacity),
@@ -59,7 +62,9 @@ const SeparationGrid: Resource<Grid> = {
 }
 
 /** Picks who keeps their path when soldiers of different units overlap, or -1 if neither unit is marching. */
-function rightOfWay({ units, headings }: Grid, i: number, j: number): number {
+function rightOfWay({ units, headings, radii }: Grid, i: number, j: number): number {
+  if (radii[i] !== radii[j]) return radii[i] > radii[j] ? i : j
+
   const iMarching = !Number.isNaN(headings[i])
   const jMarching = !Number.isNaN(headings[j])
   if (iMarching && jMarching) return units[i] < units[j] ? i : j
@@ -72,15 +77,25 @@ function rightOfWay({ units, headings }: Grid, i: number, j: number): number {
  * Sideways rather than along the contact normal, so head-on contacts part the formation instead of shoving it ahead.
  * Returns false, moving nobody, when the step would land in an obstacle.
  */
-function stepAside({ headings, xs, zs }: Grid, obstacles: ObstacleField, leader: number, yielder: number): boolean {
-  const forwardX = Math.sin(headings[leader])
-  const forwardZ = Math.cos(headings[leader])
+function stepAside(
+  { headings, xs, zs }: Grid,
+  obstacles: ObstacleField,
+  leader: number,
+  yielder: number,
+  apart: number,
+): boolean {
+  // Around a standing machine, soldiers step aside from their own path.
+  const heading = Number.isNaN(headings[leader]) ? headings[yielder] : headings[leader]
+  if (Number.isNaN(heading)) return false
+
+  const forwardX = Math.sin(heading)
+  const forwardZ = Math.cos(heading)
   const dx = xs[yielder] - xs[leader]
   const dz = zs[yielder] - zs[leader]
 
   const along = dx * forwardX + dz * forwardZ
   const lateral = dz * forwardX - dx * forwardZ
-  const clear = Math.sqrt(PASS_SEPARATION * PASS_SEPARATION - along * along)
+  const clear = Math.sqrt(apart * apart - along * along)
   const push = (lateral < 0 ? -clear : clear) - lateral
 
   const x = xs[yielder] - forwardZ * push
@@ -95,27 +110,30 @@ function stepAside({ headings, xs, zs }: Grid, obstacles: ObstacleField, leader:
 // Friendly units pass through each other, and a halted unit lets its stragglers through to their places, also past each
 // other; otherwise soldiers of the same unit, and enemies, keep full body distance.
 function separatePair(grid: Grid, obstacles: ObstacleField, i: number, j: number): void {
-  const { units, factions, stragglers, xs, zs } = grid
+  const { units, factions, stragglers, radii, xs, zs } = grid
   const dx = xs[j] - xs[i]
   const dz = zs[j] - zs[i]
   const passing = factions[i] === factions[j] && (units[i] !== units[j] || stragglers[i] + stragglers[j] > 0)
-  const minDistance = passing ? PASS_SEPARATION : MIN_SEPARATION
+  const bodies = radii[i] + radii[j]
+  const minDistance = passing && radii[i] === radii[j] ? PASS_SEPARATION * bodies : bodies
   const distance = Math.hypot(dx, dz)
   if (distance >= minDistance) return
 
   if (passing) {
     const leader = rightOfWay(grid, i, j)
-    if (leader !== -1 && stepAside(grid, obstacles, leader, leader === i ? j : i)) return
+    if (leader !== -1 && stepAside(grid, obstacles, leader, leader === i ? j : i, minDistance)) return
   }
 
-  const push = (minDistance - distance) / 2
+  const push = minDistance - distance
   const nx = distance > 1e-6 ? dx / distance : 1
   const nz = distance > 1e-6 ? dz / distance : 0
 
-  xs[i] -= nx * push
-  zs[i] -= nz * push
-  xs[j] += nx * push
-  zs[j] += nz * push
+  // Nobody on foot shoves a machine: the smaller body gives all the way.
+  const share = radii[i] === radii[j] ? 0.5 : radii[i] > radii[j] ? 0 : 1
+  xs[i] -= nx * push * share
+  zs[i] -= nz * push * share
+  xs[j] += nx * push * (1 - share)
+  zs[j] += nz * push * (1 - share)
 }
 
 /** Whether a soldier still has a way to walk to its place. */
@@ -129,7 +147,7 @@ function separateSoldiers(world: World): void {
   const grid = world.resource(SeparationGrid)
   const obstacles = world.resource(Obstacles)
 
-  const { cells, eids, units, factions, headings, stragglers, xs, zs } = grid
+  const { cells, eids, units, factions, headings, stragglers, radii, xs, zs } = grid
   const { bucketHead, nextInBucket, columns, rows } = cells
   const { marching } = world.resource(UnitScratch)
 
@@ -143,13 +161,14 @@ function separateSoldiers(world: World): void {
     eids[count] = eid
     units[count] = unit
     factions[count] = faction.get(unit)
+    radii[count] = bodyOf(world, unit).radius
     xs[count] = translation.x.get(eid)
     zs[count] = translation.z.get(eid)
 
     const march = marching.get(unit)
     const straggling = march === undefined && isStraggling(world, eid, xs[count], zs[count])
     stragglers[count] = straggling ? 1 : 0
-    headings[count] = march ?? (straggling ? 2 * Math.atan2(rotation.y.get(eid), rotation.w.get(eid)) : NaN)
+    headings[count] = march ?? (straggling ? headingOf(rotation, eid) : NaN)
     count++
   }
 
@@ -157,11 +176,13 @@ function separateSoldiers(world: World): void {
     fillCellGrid(cells, xs, zs, count)
 
     for (let i = 0; i < count; i++) {
-      for (let r = rows[i] - 1; r <= rows[i] + 1; r++) {
-        for (let c = columns[i] - 1; c <= columns[i] + 1; c++) {
+      const reach = Math.ceil((radii[i] * 2) / CELL_SIZE)
+      for (let r = rows[i] - reach; r <= rows[i] + reach; r++) {
+        for (let c = columns[i] - reach; c <= columns[i] + reach; c++) {
           for (let j = bucketHead[cellBucket(cells, c, r)]; j !== -1; j = nextInBucket[j]) {
-            // Several cells can share a bucket; checking the cell visits each pair once.
-            if (j > i && columns[j] === c && rows[j] === r) separatePair(grid, obstacles, i, j)
+            // Several cells can share a bucket. Checking the cell, and that this is the bigger body, visits each pair once.
+            if (columns[j] !== c || rows[j] !== r) continue
+            if (radii[j] < radii[i] || (radii[j] === radii[i] && j > i)) separatePair(grid, obstacles, i, j)
           }
         }
       }

@@ -37,7 +37,7 @@ export function soldiersByUnit(world: World, units: readonly number[]): Map<numb
 
 export function unitPose(world: World, unit: number, count: number): UnitPose {
   const { center, facing, files, type } = world.storage(Unit)
-  const ranged = UNIT_TYPES[type.get(unit) as UnitTypeId].ranged !== undefined
+  const { body, ranged } = UNIT_TYPES[type.get(unit) as UnitTypeId]
 
   return {
     unit,
@@ -46,7 +46,8 @@ export function unitPose(world: World, unit: number, count: number): UnitPose {
     facing: facing.get(unit),
     count,
     files: files.get(unit),
-    ranged,
+    spacing: body.spacing,
+    ranged: ranged !== undefined,
   }
 }
 
@@ -135,8 +136,8 @@ export function orderAttack(world: World, units: readonly number[], target: numb
 
   const at = { x: center.x.get(target), z: center.z.get(target) }
   for (const [unit, soldiers] of soldiersByUnit(world, attackers)) {
-    const { x, z, files } = unitPose(world, unit, soldiers.length)
-    const layout = gridLayout(soldiers.length, files)
+    const { x, z, files, spacing } = unitPose(world, unit, soldiers.length)
+    const layout = gridLayout(soldiers.length, files, spacing)
 
     issueOrders(world, [{ unit, layout, center: at, facing: Math.atan2(at.x - x, at.z - z) }])
     world.add(unit, AttackOrder, { target })

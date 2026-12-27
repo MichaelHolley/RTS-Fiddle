@@ -22,7 +22,7 @@ import { UnitsPlugin } from './units/units'
 const UNITS = [Unit]
 const SOLDIERS = [Soldier]
 
-const ARMY = [UnitTypeId.Vanguard, UnitTypeId.Vanguard, UnitTypeId.Trooper, UnitTypeId.Trooper]
+const ARMY = [UnitTypeId.Vanguard, UnitTypeId.Vanguard, UnitTypeId.Trooper, UnitTypeId.Outrider]
 /** One unit of each role, since the replay test plays three battles. */
 const SMALL_ARMY = [UnitTypeId.Vanguard, UnitTypeId.Trooper]
 

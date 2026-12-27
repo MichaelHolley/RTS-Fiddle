@@ -7,10 +7,14 @@ import { Obstacles } from '../src/terrain/obstacles'
 import { Combatant, Soldier, Unit } from '../src/units/components'
 import { slotToWorld } from '../src/units/formation'
 import type { Point } from '../src/units/formation'
+import { bodyOf } from '../src/units/movement'
 
 const HALF_MAP = MAP_SIZE / 2
 /** Metres a soldier may overlap an obstacle, for rounding in 32-bit positions. */
 const OBSTACLE_TOLERANCE = 0.05
+
+/** Share of a machine's radius nobody may stand within; crowds may push a little into the rest. */
+const MACHINE_CORE = 0.6
 
 /** Seconds without progress after which a unit or soldier counts as stuck. */
 const STUCK_SECONDS = 15
@@ -44,6 +48,7 @@ export function createChecks(world: World, report: Report): (seconds: number) =>
 
   return (seconds) => {
     const members = checkSoldiers(world, report)
+    checkMachines(world, report)
     checkMarches(world, marches, seconds, report)
     checkFormations(world, members, strays, seconds, report)
   }
@@ -86,6 +91,25 @@ function checkSoldiers(world: World, report: Report): Map<number, number[]> {
 
   for (const [unit, list] of members) if (list.length === 0) report('unit without soldiers', `unit ${unit}`)
   return members
+}
+
+/** Soldiers go around a machine, never through it. */
+function checkMachines(world: World, report: Report): void {
+  const { unit } = world.storage(Soldier)
+  const { translation } = world.storage(Transform)
+  const everyone = Array.from(world.query(SOLDIERS))
+
+  for (const machine of everyone) {
+    const { walker, radius } = bodyOf(world, unit.get(machine))
+    if (!walker) continue
+
+    for (const eid of everyone) {
+      const dx = translation.x.get(eid) - translation.x.get(machine)
+      const dz = translation.z.get(eid) - translation.z.get(machine)
+      if (eid === machine || Math.hypot(dx, dz) >= radius * MACHINE_CORE) continue
+      report('inside a machine', `soldier ${eid} in ${machine}`)
+    }
+  }
 }
 
 /** Units in melee stay where the fight is, out of formation. */

@@ -3,7 +3,7 @@ import type { MeshHandle, Resource, World } from '@dylanebert/shallot'
 import type { Image } from '@dylanebert/shallot/rendering'
 import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
 import { FACTIONS, SOLDIER_FAR_DISTANCE, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
-import type { UnitType } from '../config'
+import type { Body, UnitType } from '../config'
 import { celMaterial } from '../scene/celMaterial'
 import { loadGlb } from '../scene/gltf'
 import { rgbaImage } from '../scene/image'
@@ -70,9 +70,10 @@ export function cameraPosition(world: World): Point3 {
 
 export type SoldierDetail = 'detail' | 'lod' | 'far'
 
-/** Which of a `SoldierModel`'s frame sets a soldier at `(x, y, z)` shows. */
-export function soldierDetail(camera: Point3, x: number, y: number, z: number): SoldierDetail {
-  const distanceSq = (x - camera.x) ** 2 + (y - camera.y) ** 2 + (z - camera.z) ** 2
+/** Which of a `SoldierModel`'s frame sets a soldier of this size at `(x, y, z)` shows. */
+export function soldierDetail(camera: Point3, { centerHeight }: Body, x: number, y: number, z: number): SoldierDetail {
+  const size = centerHeight / UNIT_TYPES[UnitTypeId.Trooper].body.centerHeight
+  const distanceSq = ((x - camera.x) ** 2 + (y - camera.y) ** 2 + (z - camera.z) ** 2) / (size * size)
   if (distanceSq > FAR_DISTANCE_SQ) return 'far'
   return distanceSq > LOD_DISTANCE_SQ ? 'lod' : 'detail'
 }

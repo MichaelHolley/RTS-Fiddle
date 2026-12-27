@@ -1,21 +1,13 @@
 import { Transform } from '@dylanebert/shallot'
 import type { World } from '@dylanebert/shallot'
 import { BattleSetup } from '../battleSetup'
-import {
-  ATTACK_JITTER,
-  DEPLOY_LINE_UNITS,
-  FORMATION_SPACING,
-  RUN_CYCLE_JITTER,
-  RUN_CYCLE_LENGTH,
-  UNIT_GAP,
-  UNIT_TYPES,
-} from '../config'
+import { ATTACK_JITTER, DEPLOY_LINE_UNITS, RUN_CYCLE_JITTER, UNIT_GAP, UNIT_TYPES } from '../config'
 import type { FactionId, UnitTypeId } from '../config'
 import { BattleRandom } from '../random'
 import { Terrain, terrainHeight } from '../terrain/heightmap'
 import { Combatant, Soldier, SoldierAnimation, Unit } from './components'
 import { deployment } from './deployment'
-import { gridLayout, slotToWorld } from './formation'
+import { depthBeyondSoldier, gridLayout, slotToWorld, widthBeyondSoldier } from './formation'
 import type { Point, SlotOffset } from './formation'
 import { setHeading } from './movement'
 
@@ -36,8 +28,8 @@ function spawnSoldier(
   world.add(soldier, Transform, { translation: [x, terrainHeight(world.resource(Terrain), x, z), z] })
   setHeading(world.storage(Transform).rotation, soldier, facing)
 
-  const cycleLength = RUN_CYCLE_LENGTH * (1 + (roll() * 2 - 1) * RUN_CYCLE_JITTER)
-  world.add(soldier, SoldierAnimation, { phase: roll(), cycleLength, lastX: x, lastZ: z })
+  const cycleLength = stats.body.cycleLength * (1 + (roll() * 2 - 1) * RUN_CYCLE_JITTER)
+  world.add(soldier, SoldierAnimation, { phase: roll(), cycleLength, lastX: x, lastZ: z, lastHeading: facing })
 
   const interval = (stats.ranged ?? stats.melee).interval
   world.add(soldier, Combatant, { health: stats.health, cooldown: roll() * interval * (1 + ATTACK_JITTER) })
@@ -70,11 +62,14 @@ export function spawnArmy(world: World, faction: FactionId): void {
   const army = world.resource(BattleSetup).armies[faction]
   const { origin, facing } = deployment(faction)
 
-  const layouts = army.map((type) => gridLayout(UNIT_TYPES[type].size, UNIT_TYPES[type].startFiles))
-  const maxFiles = Math.max(...layouts.map((layout) => layout.rows[0].length))
-  const maxRanks = Math.max(...layouts.map((layout) => layout.rows.length))
-  const pitchX = (maxFiles - 1) * FORMATION_SPACING + UNIT_GAP
-  const pitchZ = (maxRanks - 1) * FORMATION_SPACING + UNIT_GAP
+  const layouts = army.map((type) => {
+    const { size, startFiles, body } = UNIT_TYPES[type]
+    return gridLayout(size, startFiles, body.spacing)
+  })
+  const widths = layouts.map(({ rows }, i) => widthBeyondSoldier(rows[0].length, UNIT_TYPES[army[i]].body.spacing))
+  const depths = layouts.map(({ rows }, i) => depthBeyondSoldier(rows.length, UNIT_TYPES[army[i]].body.spacing))
+  const pitchX = Math.max(...widths) + UNIT_GAP
+  const pitchZ = Math.max(...depths) + UNIT_GAP
 
   const lines = deployLines(army)
   const placement = new Map<number, Point>()

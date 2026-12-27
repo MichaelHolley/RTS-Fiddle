@@ -21,6 +21,11 @@ right, up = rotation @ Vector((1, 0, 0)), rotation @ Vector((0, 1, 0))
 meshes = {item.name: item for item in scene.objects if item.type == "MESH"}
 for item in meshes.values():
     item.hide_render = True
+
+# The spacing suits a soldier; bigger models push the rows and columns apart.
+size = max(1, max(max(meshes["idle"].dimensions) / 2, meshes["idle"].dimensions.z / 1.9))
+SPACING_X, SPACING_Z = SPACING_X * size, SPACING_Z * size
+
 for row, prefix in enumerate(ROWS):
     for column, name in enumerate(COLUMNS):
         if prefix + name not in meshes:
@@ -35,7 +40,7 @@ camera.type = "ORTHO"
 camera.ortho_scale = len(COLUMNS) * SPACING_X
 scene.camera = bpy.data.objects.new("Camera", camera)
 scene.collection.objects.link(scene.camera)
-center = right * ((len(COLUMNS) - 1) * SPACING_X / 2) - up * ((len(ROWS) - 1) * SPACING_Z / 2) + Vector((0, 0, 0.95))
+center = right * ((len(COLUMNS) - 1) * SPACING_X / 2) - up * ((len(ROWS) - 1) * SPACING_Z / 2) + Vector((0, 0, 0.95 * size))
 scene.camera.location = center + VIEW * 30
 scene.camera.rotation_euler = rotation.to_euler()
 

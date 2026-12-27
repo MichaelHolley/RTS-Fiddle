@@ -3,8 +3,10 @@ import { FORMATION_SPACING, UNIT_SPLIT_MIN_SOLDIERS } from '../config'
 import { assignSlots, gridLayout, planFrontage, planJoin, planMove, planSplit, slotToWorld } from './formation'
 import type { FormationPlan, Point, UnitPose } from './formation'
 
+const ON_FOOT = { files: FORMATION_SPACING, ranks: FORMATION_SPACING }
+
 function pose(unit: number, overrides: Partial<UnitPose> = {}): UnitPose {
-  return { unit, x: 0, z: 0, facing: 0, count: 40, files: 10, ranged: false, ...overrides }
+  return { unit, x: 0, z: 0, facing: 0, count: 40, files: 10, spacing: ON_FOOT, ranged: false, ...overrides }
 }
 
 /** Where the plan's soldiers stand in the world, rank by rank from the front. */

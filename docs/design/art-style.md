@@ -54,6 +54,15 @@ What to aim for:
 - **Restrained color.** Pale armor and dark metal dominate; the [team color](units.md#team-color) is the only strong color.
 - **Worn, not ruined.** Soldiers have seen many battles but look after their gear. Show it with a few large marks, as fine scratches vanish at game distance.
 
+### Walkers
+
+Walkers come from the same armory as the soldiers and follow the same rules, with these on top:
+
+- **A soldier in sight.** The crew sits or stands in the open, in the Trooper's own armor. It shows how big the machine is and that it belongs to the legion.
+- **Legs carry the character.** Thick armored plates over dark joints and pistons, planted firmly: a machine that has weight, never a toy on stilts.
+- **Echoes of the armor.** Shapes from the soldiers return at a larger scale, such as the Outrider's control unit with the helmet's brow and dark T-shaped slit.
+- **No glow**, like the soldiers.
+
 ## Camera
 
 - Zoomed in, the top and bottom of the screen blur (`TILT_SHIFT`), the tilt-shift effect that makes real photos look like miniatures. The blur fades out as the camera zooms out and is gone by `TILT_SHIFT.fadeDistance`, so it never hides the battlefield when commanding the whole army.

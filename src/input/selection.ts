@@ -2,16 +2,10 @@ import { Devices, InputPlugin, Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { drawLine, Gizmo, GizmoAsset, LinesPlugin, registerGizmo } from '@dylanebert/shallot/extras'
 import { worldToViewport } from '@dylanebert/shallot/rendering'
-import {
-  CLICK_SELECT_RADIUS_PX,
-  DOUBLE_CLICK_MS,
-  DRAG_THRESHOLD_PX,
-  KEYS,
-  SELECTION_RING,
-  SOLDIER_CENTER_HEIGHT,
-} from '../config'
+import { CLICK_SELECT_RADIUS_PX, DOUBLE_CLICK_MS, DRAG_THRESHOLD_PX, KEYS, SELECTION_RING } from '../config'
 import { RtsView, WorldPlugin } from '../scene/world'
 import { Selected, Soldier, Unit } from '../units/components'
+import { bodyOf } from '../units/movement'
 import { UnitsPlugin } from '../units/units'
 import { anyKey } from './keys'
 
@@ -42,20 +36,28 @@ export const SelectionRequest: Resource<{ units: number[] | null }> = { create: 
 
 const point: [number, number, number] = [0, 0, 0]
 
-const SelectionRing: Resource<number> = {
-  create(world) {
-    const { radius, lift, segments, color } = SELECTION_RING
-    const ring = new GizmoAsset()
+/** Ring gizmos by body radius. */
+const SelectionRings: Resource<Map<number, number>> = { create: () => new Map() }
 
-    const vertex = (i: number): [number, number, number] => {
-      const angle = (i / segments) * Math.PI * 2
-      return [Math.cos(angle) * radius, lift, Math.sin(angle) * radius]
-    }
+function selectionRing(world: World, bodyRadius: number): number {
+  const rings = world.resource(SelectionRings)
+  const known = rings.get(bodyRadius)
+  if (known !== undefined) return known
 
-    for (let i = 0; i < segments; i++) drawLine(ring, vertex(i), vertex(i + 1), color)
+  const { margin, lift, segments, color } = SELECTION_RING
+  const radius = bodyRadius + margin
+  const ring = new GizmoAsset()
 
-    return registerGizmo(world, ring)
-  },
+  const vertex = (i: number): [number, number, number] => {
+    const angle = (i / segments) * Math.PI * 2
+    return [Math.cos(angle) * radius, lift, Math.sin(angle) * radius]
+  }
+
+  for (let i = 0; i < segments; i++) drawLine(ring, vertex(i), vertex(i + 1), color)
+
+  const handle = registerGizmo(world, ring)
+  rings.set(bodyRadius, handle)
+  return handle
 }
 
 export function selectedUnits(world: World): number[] {
@@ -69,15 +71,17 @@ export function selectedCount(world: World): number {
 }
 
 function syncRings(world: World): void {
-  const handle = world.resource(SelectionRing)
   const soldiers = world.storage(Soldier)
 
   for (const eid of world.query(SOLDIERS)) {
-    const selected = world.has(soldiers.unit.get(eid), Selected)
+    const unit = soldiers.unit.get(eid)
+    const selected = world.has(unit, Selected)
     if (selected === world.has(eid, Gizmo)) continue
 
-    if (selected) world.add(eid, Gizmo, { handle, width: SELECTION_RING.width })
-    else world.remove(eid, Gizmo)
+    if (selected) {
+      const handle = selectionRing(world, bodyOf(world, unit).radius)
+      world.add(eid, Gizmo, { handle, width: SELECTION_RING.width })
+    } else world.remove(eid, Gizmo)
   }
 }
 
@@ -96,18 +100,34 @@ export function setSelection(world: World, units: Iterable<number>, additive: bo
   syncRings(world)
 }
 
-function forEachSoldierOnScreen(world: World, visit: (unit: number, x: number, y: number) => void): void {
+/** Visits every soldier in view with the middle of its body in viewport pixels, and half its height there. */
+function forEachSoldierOnScreen(
+  world: World,
+  visit: (unit: number, x: number, y: number, reach: number) => void,
+): void {
   const camera = world.resource(RtsView).camera
   const { translation } = world.storage(Transform)
   const soldiers = world.storage(Soldier)
 
   for (const eid of world.query(SOLDIERS)) {
+    const unit = soldiers.unit.get(eid)
+    const { centerHeight, walker } = bodyOf(world, unit)
     point[0] = translation.x.get(eid)
-    point[1] = translation.y.get(eid) + SOLDIER_CENTER_HEIGHT
+    point[1] = translation.y.get(eid) + centerHeight
     point[2] = translation.z.get(eid)
 
     const screen = worldToViewport(world, camera, point)
-    if (screen) visit(soldiers.unit.get(eid), screen[0], screen[1])
+    if (!screen) continue
+    const [x, y] = screen
+
+    // On foot everyone is about the size of the click radius, so only machines are measured.
+    let reach = 0
+    if (walker) {
+      point[1] -= centerHeight
+      const feet = worldToViewport(world, camera, point)
+      if (feet) reach = Math.hypot(feet[0] - x, feet[1] - y)
+    }
+    visit(unit, x, y, reach)
   }
 }
 
@@ -125,12 +145,12 @@ function selectRect(world: World, drag: DragState, additive: boolean): void {
   setSelection(world, units, additive)
 }
 
-/** The unit of the soldier nearest to viewport point `(x, y)` within `CLICK_SELECT_RADIUS_PX`, or -1. */
+/** The unit of the soldier nearest to viewport point `(x, y)` within `CLICK_SELECT_RADIUS_PX` or on its body, or -1. */
 export function pickUnit(world: World, x: number, y: number): number {
   let nearest = -1
   let nearestDistance = CLICK_SELECT_RADIUS_PX
-  forEachSoldierOnScreen(world, (unit, sx, sy) => {
-    const distance = Math.hypot(sx - x, sy - y)
+  forEachSoldierOnScreen(world, (unit, sx, sy, reach) => {
+    const distance = Math.max(Math.hypot(sx - x, sy - y) - Math.max(reach - CLICK_SELECT_RADIUS_PX, 0), 0)
     if (distance > nearestDistance) return
 
     nearestDistance = distance

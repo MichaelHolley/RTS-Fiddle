@@ -1,13 +1,14 @@
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { drawLine, LinesPlugin } from '@dylanebert/shallot/extras'
 import { UNIT_TYPES } from '../config'
-import type { UnitTypeId } from '../config'
+import type { Spacing, UnitTypeId } from '../config'
 import { Commands, CommandPlugin } from '../input/commands'
 import { surfaceHeight, Terrain } from '../terrain/heightmap'
 import type { Heightmap } from '../terrain/heightmap'
 import { AttackOrder, Selected, Unit } from '../units/components'
 import { footprint, slotToWorld } from '../units/formation'
 import type { Point, SlotOffset } from '../units/formation'
+import { bodyOf } from '../units/movement'
 
 const LIFT = 0.15
 /** Longest straight piece of a marker line, so lines follow the ground over hills. */
@@ -91,9 +92,10 @@ function drawFootprint(
   facing: number,
   files: number,
   ranks: number,
+  spacing: Spacing,
   color = MARKER_COLOR,
 ): void {
-  const { halfWidth, front, back } = footprint(files, ranks)
+  const { halfWidth, front, back } = footprint(files, ranks, spacing)
 
   setCorner(corners[0], center, facing, -halfWidth, front)
   setCorner(corners[1], center, facing, halfWidth, front)
@@ -119,7 +121,8 @@ function drawDestinations(world: World): void {
     destination.z = units.destination.z.get(unit)
     if (destination.x === units.center.x.get(unit) && destination.z === units.center.z.get(unit)) continue
 
-    drawFootprint(world, destination, units.facing.get(unit), units.files.get(unit), units.ranks.get(unit))
+    const { spacing } = bodyOf(world, unit)
+    drawFootprint(world, destination, units.facing.get(unit), units.files.get(unit), units.ranks.get(unit), spacing)
   }
 }
 
@@ -142,6 +145,7 @@ function drawAttackTargets(world: World): void {
       units.facing.get(target),
       units.files.get(target),
       units.ranks.get(target),
+      bodyOf(world, target).spacing,
       ATTACK_COLOR,
     )
   }
@@ -151,8 +155,8 @@ function drawPreview(world: World): void {
   const { preview } = world.resource(Commands)
   if (!preview) return
 
-  for (const { layout, center, facing } of preview) {
-    drawFootprint(world, center, facing, layout.rows[0].length, layout.rows.length)
+  for (const { unit, layout, center, facing } of preview) {
+    drawFootprint(world, center, facing, layout.rows[0].length, layout.rows.length, bodyOf(world, unit).spacing)
   }
 }
 

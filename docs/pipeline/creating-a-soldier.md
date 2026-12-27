@@ -43,7 +43,16 @@ A piece gets its color by placing all texture coordinates of a face on one palet
 - Each piece has one Armature modifier pointing at `Rig`.
 - Don't use Rigify or automatic weights: Rigify makes a different skeleton that the shared actions don't fit, and automatic weights bend armor.
 
-Pose feet and two-handed grips with IK (inverse kinematics: joint angles worked out from where a hand or foot must be), then bake to plain keyframes with `bpy.ops.nla.bake(visual_keying=True, clear_constraints=True)`. In `Run`, a planted foot moves backward by `RUN_CYCLE_LENGTH` / 12 metres per frame, so it doesn't slide over the ground.
+Pose feet and two-handed grips with IK (inverse kinematics: joint angles worked out from where a hand or foot must be), then bake to plain keyframes with `bpy.ops.nla.bake(visual_keying=True, clear_constraints=True)`. In `Run`, a planted foot moves backward by the unit type's `cycleLength` / 12 metres per frame, so it doesn't slide over the ground.
+
+## Walkers
+
+A walker goes through the same steps, with these differences:
+
+- Start from the `.blend` of an existing walker. Its `Rig` has the custom property `skeleton = "walker"`, which tells the exporter to accept any bones. Name the bones the feet hang from `foot.…`, so the check on planted feet finds them.
+- The crew is a Trooper from `trooper_v2.blend`, posed and then baked into rigid pieces called `Rider_…` that follow one bone.
+- Every joint of a leg turns around the same axis, so the poses are computed instead of posed by hand: place the foot, then work out the angles of the joints above it.
+- Add the unit type to `UNIT_TYPES` first: the exporter reads `cycleLength` from it, and the checks `centerHeight` and `walker`, which allows more triangles.
 
 ## Detail levels
 

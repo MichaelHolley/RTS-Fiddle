@@ -1,10 +1,10 @@
 import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
-import { FACTIONS, LASER_BOLT, LASER_MISS_SPREAD, SOLDIER_CENTER_HEIGHT, UNIT_TYPES } from '../config'
+import { FACTIONS, LASER_MISS_SPREAD, UNIT_TYPES } from '../config'
 import type { FactionId, RangedStats, UnitTypeId } from '../config'
 import { BattleRandom } from '../random'
 import { AttackOrder, Combatant, MoveTarget, Soldier, Unit } from '../units/components'
-import { MoveSystem, UnitScratch } from '../units/movement'
+import { bodyOf, headingOf, headingOffset, MoveSystem, UnitScratch } from '../units/movement'
 import { BoltSystem, launchBolt } from './bolts'
 import type { Vec3 } from './bolts'
 import { cooldownAfter, Melee } from './engagement'
@@ -21,6 +21,9 @@ interface RangedState {
 export const Ranged: Resource<RangedState> = {
   create: () => ({ members: new Map(), targets: new Map() }),
 }
+
+/** Radians off its target a soldier with a firing arc doesn't bother to turn for. */
+const AIM_TOLERANCE = 0.01
 
 const muzzle: Vec3 = [0, 0, 0]
 const aim: Vec3 = [0, 0, 0]
@@ -47,6 +50,7 @@ function rangedStats(world: World, unit: number): RangedStats | undefined {
 function pickTargets(world: World, targets: Map<number, number>): void {
   targets.clear()
   const { marching } = world.resource(UnitScratch)
+  const { engaged } = world.resource(Melee)
   const { center, faction } = world.storage(Unit)
   const orders = world.storage(AttackOrder)
   const all = Array.from(world.query(UNITS))
@@ -59,8 +63,10 @@ function pickTargets(world: World, targets: Map<number, number>): void {
     if (!ranged || marching.has(unit)) continue
     const ordered = world.has(unit, AttackOrder) ? orders.target.get(unit) : 0
     if (ordered !== 0) {
-      if (world.has(ordered, Unit) && distanceBetween(unit, ordered) <= ranged.range) targets.set(unit, ordered)
-      continue
+      const inRange = world.has(ordered, Unit) && distanceBetween(unit, ordered) <= ranged.range
+      if (inRange) targets.set(unit, ordered)
+      // A walker held up on its way fires at whoever is near instead.
+      if (inRange || !(bodyOf(world, unit).walker && engaged.has(unit))) continue
     }
 
     let nearest = ranged.range
@@ -79,8 +85,16 @@ function faceTarget(world: World, eid: number, x: number, z: number, heading: nu
   else world.add(eid, MoveTarget, { x, z, heading })
 }
 
-function shoot(world: World, eid: number, target: number, ranged: RangedStats, faction: FactionId): boolean {
-  const { translation } = world.storage(Transform)
+/** Fires one of the soldier's muzzles; returns false, firing nothing, while the target is out of range. */
+function shoot(
+  world: World,
+  eid: number,
+  [right, up, ahead]: RangedStats['muzzles'][number],
+  target: number,
+  ranged: RangedStats,
+  faction: FactionId,
+): boolean {
+  const { translation, rotation } = world.storage(Transform)
   const x = translation.x.get(eid)
   const z = translation.z.get(eid)
   const tx = translation.x.get(target)
@@ -92,16 +106,31 @@ function shoot(world: World, eid: number, target: number, ranged: RangedStats, f
   const spread = hit ? 0 : LASER_MISS_SPREAD
   const angle = roll() * Math.PI * 2
 
-  muzzle[0] = x
-  muzzle[1] = translation.y.get(eid) + LASER_BOLT.muzzleHeight
-  muzzle[2] = z
+  const forwardX = Math.sin(headingOf(rotation, eid))
+  const forwardZ = Math.cos(headingOf(rotation, eid))
+  muzzle[0] = x + forwardX * ahead - forwardZ * right
+  muzzle[1] = translation.y.get(eid) + up
+  muzzle[2] = z + forwardZ * ahead + forwardX * right
   aim[0] = tx + Math.cos(angle) * spread
-  aim[1] = translation.y.get(target) + SOLDIER_CENTER_HEIGHT
+  aim[1] = translation.y.get(target) + bodyOf(world, world.storage(Soldier).unit.get(target)).centerHeight
   aim[2] = tz + Math.sin(angle) * spread
 
-  launchBolt(world, muzzle, aim, hit ? world.ref(target) : 0, ranged.damage, FACTIONS[faction].color)
-  faceTarget(world, eid, x, z, Math.atan2(tx - x, tz - z))
+  launchBolt(world, ranged.bolt, muzzle, aim, hit ? world.ref(target) : 0, ranged.damage, FACTIONS[faction].color)
+  if (ranged.arc === undefined) faceTarget(world, eid, x, z, Math.atan2(tx - x, tz - z))
   return true
+}
+
+/** Turns a soldier with a firing arc toward the unit it fires at; returns whether that is in its arc yet. */
+function bringToBear(world: World, eid: number, enemy: number, arc: number): boolean {
+  const { translation, rotation } = world.storage(Transform)
+  const { center } = world.storage(Unit)
+  const x = translation.x.get(eid)
+  const z = translation.z.get(eid)
+
+  const bearing = Math.atan2(center.x.get(enemy) - x, center.z.get(enemy) - z)
+  const offset = Math.abs(headingOffset(rotation, eid, bearing))
+  if (offset > AIM_TOLERANCE) faceTarget(world, eid, x, z, bearing)
+  return offset <= arc
 }
 
 /** Each ready soldier of a halted ranged unit fires at a random soldier of its unit's target, if that one is in range. */
@@ -117,14 +146,20 @@ function fire(world: World): void {
 
   for (const [unit, enemy] of targets) {
     const ranged = rangedStats(world, unit)!
+    const { walker } = bodyOf(world, unit)
     const victims = members.get(enemy)
     if (!victims) continue
     for (const eid of members.get(unit) ?? []) {
-      if (cooldown.get(eid) > 0 || fighting.has(eid)) continue
-      const victim = victims[Math.floor(roll() * victims.length)]
-      if (shoot(world, eid, victim, ranged, faction.get(unit) as FactionId)) {
-        cooldown.set(eid, cooldownAfter(world, ranged.interval))
+      if (fighting.has(eid) && !walker) continue
+      if (ranged.arc !== undefined && !bringToBear(world, eid, enemy, ranged.arc)) continue
+      if (cooldown.get(eid) > 0) continue
+
+      let fired = false
+      for (const from of ranged.muzzles) {
+        const victim = victims[Math.floor(roll() * victims.length)]
+        if (shoot(world, eid, from, victim, ranged, faction.get(unit) as FactionId)) fired = true
       }
+      if (fired) cooldown.set(eid, cooldownAfter(world, ranged.interval))
     }
   }
 }

@@ -5,6 +5,18 @@ export interface MeleeStats {
   interval: number
 }
 
+/** A laser bolt as it flies and looks. */
+export interface BoltType {
+  /** Metres per second. */
+  speed: number
+  /** Metres from the bolt's head to its tail. */
+  length: number
+  /** Screen pixels; thicker bolts never get thinner than this when zoomed out. */
+  width: number
+  /** Metres across, for bolts big enough to show their size up close. */
+  thickness?: number
+}
+
 export interface RangedStats {
   /** Metres from a soldier to the enemy soldier it fires at. */
   range: number
@@ -14,6 +26,32 @@ export interface RangedStats {
   interval: number
   /** Chance from 0 to 1 that a shot hits. */
   accuracy: number
+  bolt: BoltType
+  /** Where bolts leave the soldier, in metres to its right, up and forward. All of them fire at once, each at its own target. */
+  muzzles: readonly (readonly [number, number, number])[]
+  /** Radians either side of straight ahead it can fire in. Without one it fires at once and turns to its target meanwhile. */
+  arc?: number
+}
+
+/** What one soldier or machine takes up on the battlefield, and how it moves. */
+export interface Body {
+  /** Metres from its center that others are kept out of. Obstacles only keep out `SOLDIER_RADIUS`: legs step around trees. */
+  radius: number
+  /** Metres above the ground of its middle, which bolts aim at and clicks hit. */
+  centerHeight: number
+  /** Metres between neighbouring files and ranks of its unit. */
+  spacing: Spacing
+  /** Radians per second it can turn. */
+  turnSpeed: number
+  /** Too heavy to step sideways: it turns on the spot before it walks, and lighter bodies make way for it. */
+  walker?: boolean
+  /** Metres it covers in one loop of its run animation. */
+  cycleLength: number
+}
+
+export interface Spacing {
+  files: number
+  ranks: number
 }
 
 export interface UnitType {
@@ -27,6 +65,7 @@ export interface UnitType {
   /** GLB of the soldier's baked frames, see `docs/pipeline/soldier-model.md`. */
   model: string
 
+  body: Body
   /** Health of one soldier. */
   health: number
   melee: MeleeStats
@@ -34,7 +73,19 @@ export interface UnitType {
   ranged?: RangedStats
 }
 
-export const UnitTypeId = { Trooper: 0, Vanguard: 1 } as const
+/** Radius of a soldier on foot, and of what every body keeps clear of obstacles. */
+export const SOLDIER_RADIUS = 0.5
+export const FORMATION_SPACING = 1.5
+
+const SOLDIER_BODY: Body = {
+  radius: SOLDIER_RADIUS,
+  centerHeight: 0.9,
+  spacing: { files: FORMATION_SPACING, ranks: FORMATION_SPACING },
+  turnSpeed: Math.PI * 3,
+  cycleLength: 3,
+}
+
+export const UnitTypeId = { Trooper: 0, Vanguard: 1, Outrider: 2 } as const
 export type UnitTypeId = (typeof UnitTypeId)[keyof typeof UnitTypeId]
 
 export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
@@ -44,9 +95,17 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     startFiles: 10,
     speed: 5,
     model: '/models/trooper_v2.glb',
+    body: SOLDIER_BODY,
     health: 30,
     melee: { damage: 4, interval: 1.5 },
-    ranged: { range: 60, damage: 10, interval: 2.5, accuracy: 0.4 },
+    ranged: {
+      range: 60,
+      damage: 10,
+      interval: 2.5,
+      accuracy: 0.4,
+      bolt: { speed: 90, length: 2.5, width: 3 },
+      muzzles: [[0, 1.43, 0]],
+    },
   },
 
   [UnitTypeId.Vanguard]: {
@@ -55,15 +114,48 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     startFiles: 10,
     speed: 4,
     model: '/models/vanguard_v2.glb',
+    body: SOLDIER_BODY,
     health: 60,
     melee: { damage: 12, interval: 1.2 },
   },
+
+  [UnitTypeId.Outrider]: {
+    name: 'Outrider',
+    size: 1,
+    startFiles: 1,
+    speed: 7,
+    model: '/models/outrider.glb',
+    body: {
+      radius: 1,
+      centerHeight: 1.9,
+      spacing: { files: 3, ranks: 3.5 },
+      turnSpeed: 2.5,
+      walker: true,
+      cycleLength: 4.5,
+    },
+    health: 1400,
+    melee: { damage: 30, interval: 1.5 },
+    ranged: {
+      range: 75,
+      damage: 60,
+      interval: 4,
+      accuracy: 0.75,
+      bolt: { speed: 75, length: 3.5, width: 5, thickness: 0.28 },
+      muzzles: [
+        [-0.8, 2.16, 1.1],
+        [0.8, 2.16, 1.1],
+      ],
+      arc: 0.12,
+    },
+  },
 }
 
-/** The starting army both factions field: 500 soldiers. */
+/** The starting army both factions field: 500 soldiers on foot, with an Outrider on either end of the ranged line. */
 export const ARMY: readonly UnitTypeId[] = [
   ...Array<UnitTypeId>(5).fill(UnitTypeId.Vanguard),
+  UnitTypeId.Outrider,
   ...Array<UnitTypeId>(6).fill(UnitTypeId.Trooper),
+  UnitTypeId.Outrider,
 ]
 
 /** Most units side by side in one deployment line; a longer run of melee or ranged units deploys in several lines. */
@@ -105,21 +197,14 @@ export const UNIT_DRIFT_DISTANCE = 0.75
 export const SOLDIER_CATCH_UP = 1.2
 /** Run speed multiple for a soldier further than `UNIT_REFORM_DISTANCE` from its slot, so stragglers rejoin quickly. */
 export const SOLDIER_SPRINT = 1.6
-/** Radians per second a soldier can turn. */
-export const SOLDIER_TURN_SPEED = Math.PI * 3
 
-export const SOLDIER_RADIUS = 0.5
-export const SOLDIER_CENTER_HEIGHT = 0.9
-
+/** Both detail distances grow with the size of the body, as a big machine fills as many pixels from further away. */
 export const SOLDIER_LOD_DISTANCE = 35
 /** Metres from the camera beyond which soldiers show the cheapest `far_` frames; a soldier there is ~30 px tall. */
 export const SOLDIER_FAR_DISTANCE = 80
 
-export const RUN_CYCLE_LENGTH = 3
 export const RUN_CYCLE_JITTER = 0.15
 export const RUN_MIN_SPEED = 1
-
-export const FORMATION_SPACING = 1.5
 
 /** Metres beyond body contact a soldier's melee blows reach. */
 export const MELEE_REACH = 0.6
@@ -134,17 +219,6 @@ export const ATTACK_APPROACH = 0.9
 export const ATTACK_JITTER = 0.25
 /** Metres a missed laser bolt lands off its target. */
 export const LASER_MISS_SPREAD = 2.5
-
-export const LASER_BOLT = {
-  /** Metres per second. */
-  speed: 90,
-  /** Metres from the bolt's head to its tail. */
-  length: 2.5,
-  /** Screen pixels. */
-  width: 3,
-  /** Metres above the soldier's feet the bolt leaves the rifle. */
-  muzzleHeight: 1.43,
-}
 
 export const MAP_SIZE = 800
 
@@ -1375,7 +1449,8 @@ export const CLICK_SELECT_RADIUS_PX = 20
 export const DOUBLE_CLICK_MS = 300
 
 export const SELECTION_RING = {
-  radius: 0.55,
+  /** Metres outside the body's `radius`. */
+  margin: 0.05,
   lift: 0.03,
   segments: 24,
   width: 2,

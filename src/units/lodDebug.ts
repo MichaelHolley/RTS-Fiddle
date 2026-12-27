@@ -5,6 +5,7 @@ import { KEYS } from '../config'
 import { anyKey } from '../input/keys'
 import { Soldier, Unit } from './components'
 import { cameraPosition, soldierDetail, soldierMaterial, SoldierModels } from './model'
+import { bodyOf } from './movement'
 
 const LOD_DEBUG_TINT = [1, 0.1, 1, 1] as const
 const FAR_DEBUG_TINT = [0.1, 1, 1, 1] as const
@@ -40,10 +41,11 @@ function updateLodDebug(world: World): void {
   state.lod = 0
   state.far = 0
   for (const eid of world.query(SOLDIERS)) {
-    const detail = soldierDetail(camera, translation.x.get(eid), translation.y.get(eid), translation.z.get(eid))
+    const unit = soldiers.unit.get(eid)
+    const [x, y, z] = [translation.x.get(eid), translation.y.get(eid), translation.z.get(eid)]
+    const detail = soldierDetail(camera, bodyOf(world, unit), x, y, z)
     if (detail !== 'detail') state[detail]++
 
-    const unit = soldiers.unit.get(eid)
     const type = units.type.get(unit)
     const tinted = state.highlight && detail !== 'detail'
     const wanted = (tinted ? tints[type][detail] : models[type].materials[units.faction.get(unit)]).material

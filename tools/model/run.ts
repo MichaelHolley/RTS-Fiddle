@@ -1,7 +1,8 @@
 import { copyFile, mkdir, rm } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { parseArgs } from 'node:util'
-import { RUN_CYCLE_LENGTH } from '../../src/config'
+import { UNIT_TYPES } from '../../src/config'
+import type { UnitType } from '../../src/config'
 import { parseGlb } from '../../src/scene/gltf'
 import { checkModel, RUN_FRAMES } from './checks'
 
@@ -50,8 +51,8 @@ async function blender(script: string, args: string[], blend?: string): Promise<
   return stdout
 }
 
-async function exportModel(blend: string, output: string): Promise<Report> {
-  const options = { runFrames: RUN_FRAMES, cycleLength: RUN_CYCLE_LENGTH, output }
+async function exportModel(blend: string, output: string, { body }: UnitType): Promise<Report> {
+  const options = { runFrames: RUN_FRAMES, cycleLength: body.cycleLength, output }
   const stdout = await blender('export.py', [JSON.stringify(options)], blend)
 
   const line = stdout.split('\n').find((text) => text.startsWith('MODEL_REPORT '))
@@ -77,14 +78,17 @@ if (!(await Bun.file(blend).exists())) {
   process.exit(2)
 }
 
+// The game's own numbers for the unit decide how big the model may be and how far it steps.
+const type = Object.values(UNIT_TYPES).find(({ model }) => model === `/models/${name}.glb`) ?? UNIT_TYPES[0]
+
 const glb = join(OUTPUT, `${name}.glb`)
 const preview = join(OUTPUT, `${name}.png`)
 await mkdir(OUTPUT, { recursive: true })
 await Promise.all([rm(glb, { force: true }), rm(preview, { force: true })])
 
-const { errors, warnings } = await exportModel(blend, glb)
+const { errors, warnings } = await exportModel(blend, glb, type)
 if (await Bun.file(glb).exists()) {
-  errors.push(...checkModel(await parseGlb(await Bun.file(glb).arrayBuffer())))
+  errors.push(...checkModel(await parseGlb(await Bun.file(glb).arrayBuffer()), type))
   await blender('preview.py', [glb, preview])
 }
 
