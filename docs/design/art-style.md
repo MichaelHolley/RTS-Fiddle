@@ -35,6 +35,25 @@ The battlefield should look like a painted tabletop miniature: bright, warm and 
 - Broadleaf trees have round canopies built from a few overlapping blobs; one in three is a drier, yellower green so woods don't look uniform.
 - Every soldier has a thin dark outline (`SOLDIER_OUTLINE`), so units read against the ground at any zoom. Trees and hills in front of a soldier hide its outline too.
 
+## Soldiers
+
+Every soldier belongs to the same army: a futuristic Roman legion of disciplined, heavily armored, battle-worn professionals. Three references set the direction, each for one quality, and none is copied part by part:
+
+- **Star Wars Episode II clone troopers:** the uniformity of a mass army in clean, pale, practical armor.
+- **Warhammer 40k Space Marines:** weight and bulk, with exaggerated proportions and oversized weapons.
+- **Roman Praetorians:** ceremony and pride, with classical shapes translated into sci-fi armor.
+
+What to aim for:
+
+- **Outline first.** A unit type is recognised by its silhouette from the game camera, before any color or detail. Exaggerate the few shapes that set it apart and keep the rest calm.
+- **One army.** Types share their proportions, materials and shape language, and differ in role, bulk and equipment. Side by side they look made by the same armorer.
+- **Heavy but human.** Armor looks thick and protective, on a body that can clearly run and fight in it.
+- **Hard over soft.** Large, angular, pale plates over a dark suit give strong contrast. Softer materials are a rare accent that adds movement.
+- **Functional, with a touch of ceremony.** Everything looks usable in battle. Decoration is sparse and shows rank and pride.
+- **Weapons with presence.** Oversized, solid and simple, so the role is obvious at a glance.
+- **Restrained color.** Pale armor and dark metal dominate; the [team color](units.md#team-color) is the only strong color.
+- **Worn, not ruined.** Soldiers have seen many battles but look after their gear. Show it with a few large marks, as fine scratches vanish at game distance.
+
 ## Camera
 
 - Zoomed in, the top and bottom of the screen blur (`TILT_SHIFT`), the tilt-shift effect that makes real photos look like miniatures. The blur fades out as the camera zooms out and is gone by `TILT_SHIFT.fadeDistance`, so it never hides the battlefield when commanding the whole army.
