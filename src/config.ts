@@ -1497,12 +1497,18 @@ export const DOUBLE_CLICK_MS = 300
 export const SELECTION_RING = {
   /** Metres outside the body. */
   margin: 0.05,
-  lift: 0.03,
+  lift: 0.08,
   segments: 24,
-  width: 2,
+  /** Device pixels. */
+  width: 4,
   /** White like the selected unit cards in the HUD. */
   color: 0xffffff,
+  /** Metres from the ring to the dark edges inside and outside it, which keep it visible on snow and pale ground. */
+  edge: 0.12,
 }
+
+/** Metres above the top of a unit's soldiers that its health bar floats. */
+export const HEALTH_BAR_LIFT = 1.2
 
 export const KEYS = {
   panForward: ['KeyW', 'ArrowUp'],

@@ -7,6 +7,7 @@ import { SoldierLod } from '../units/lodDebug'
 import { mountActionPanel } from './actionPanel'
 import { mountBalance } from './balance'
 import { part, setText } from './dom'
+import { mountHealthBars } from './healthBars'
 import { mountSpeedControls } from './speedControls'
 import { countArmies } from './tally'
 import { mountUnitCards } from './unitCards'
@@ -30,6 +31,10 @@ function positionBox(box: HTMLElement, world: World): void {
 
 export function mountUi(container: HTMLElement, world: World): () => void {
   const unblockShortcuts = blockBrowserShortcuts()
+  const tally = countArmies(world)
+
+  // First, so the rest of the HUD covers the bars.
+  const unmountBars = mountHealthBars(container, world, tally)
 
   const debug = document.createElement('div')
   debug.id = 'debug'
@@ -44,8 +49,6 @@ export function mountUi(container: HTMLElement, world: World): () => void {
   bottom.id = 'bottom'
   const updateActions = mountActionPanel(bottom, world)
   const updateCards = mountUnitCards(bottom, world)
-
-  const tally = countArmies(world)
 
   let lastDebug = 0
   const updateDebug = (now: number): void => {
@@ -75,6 +78,7 @@ export function mountUi(container: HTMLElement, world: World): () => void {
 
   return () => {
     unblockShortcuts()
+    unmountBars()
     cancelAnimationFrame(raf)
     container.replaceChildren()
   }

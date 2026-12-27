@@ -1,11 +1,13 @@
+import { Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { drawLine, LinesPlugin } from '@dylanebert/shallot/extras'
-import { UNIT_TYPES } from '../config'
+import { SELECTION_RING, SOLDIER_OUTLINE, UNIT_TYPES } from '../config'
 import type { Spacing, UnitTypeId } from '../config'
 import { Commands, CommandPlugin } from '../input/commands'
 import { surfaceHeight, Terrain } from '../terrain/heightmap'
 import type { Heightmap } from '../terrain/heightmap'
-import { AttackOrder, Selected, Unit } from '../units/components'
+import { bodyReach } from '../units/bodyLine'
+import { AttackOrder, Selected, Soldier, Unit } from '../units/components'
 import { footprint, slotToWorld } from '../units/formation'
 import type { Point, SlotOffset } from '../units/formation'
 import { bodyOf } from '../units/movement'
@@ -32,6 +34,7 @@ const LINE = { width: LINE_WIDTH }
 /** How far the range circle's color fades from `MARKER_COLOR` toward the ground, so it reads as a hint, not an order. */
 const RANGE_FADE = 0.6
 const RANGE_LINE = { width: 1 }
+const SELECTION_LINE = { width: SELECTION_RING.width }
 
 interface Ring {
   point: Point
@@ -40,6 +43,7 @@ interface Ring {
 
 const MoveRing: Resource<{ ring: Ring | null }> = { create: () => ({ ring: null }) }
 
+const SOLDIERS = [Soldier]
 const SELECTED_UNITS = [Unit, Selected]
 const SELECTED_ATTACKERS = [Unit, Selected, AttackOrder]
 
@@ -50,6 +54,7 @@ const arrow: Point[] = Array.from({ length: 3 }, () => ({ x: 0, z: 0 }))
 
 const destination: Point = { x: 0, z: 0 }
 const rangeCenter: Point = { x: 0, z: 0 }
+const walkerCenter: Point = { x: 0, z: 0 }
 
 const segmentStart: [number, number, number] = [0, 0, 0]
 const segmentEnd: [number, number, number] = [0, 0, 0]
@@ -218,6 +223,28 @@ function drawRanges(world: World): void {
   }
 }
 
+/** Selection rings of walkers, following the ground under them; soldiers on foot get theirs in `selection.ts`. */
+function drawWalkerRings(world: World): void {
+  const owner = world.storage(Soldier).unit
+  const { translation } = world.storage(Transform)
+  const { margin, edge, segments, color } = SELECTION_RING
+
+  for (const eid of world.query(SOLDIERS)) {
+    const unit = owner.get(eid)
+    if (!world.has(unit, Selected)) continue
+    const body = bodyOf(world, unit)
+    if (!body.walker) continue
+
+    walkerCenter.x = translation.x.get(eid)
+    walkerCenter.z = translation.z.get(eid)
+
+    const radius = bodyReach(body) + margin
+    drawGroundCircle(world, walkerCenter, radius - edge, segments, SOLDIER_OUTLINE.color, SELECTION_LINE)
+    drawGroundCircle(world, walkerCenter, radius + edge, segments, SOLDIER_OUTLINE.color, SELECTION_LINE)
+    drawGroundCircle(world, walkerCenter, radius, segments, color, SELECTION_LINE)
+  }
+}
+
 function drawMoveRing(world: World): void {
   const commands = world.resource(Commands)
   const state = world.resource(MoveRing)
@@ -246,6 +273,7 @@ const MarkersSystem: System = {
     drawDestinations(world)
     drawAttackTargets(world)
     drawRanges(world)
+    drawWalkerRings(world)
     drawPreview(world)
     drawMoveRing(world)
   },

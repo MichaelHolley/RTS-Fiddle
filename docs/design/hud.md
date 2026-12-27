@@ -9,7 +9,7 @@ The HUD belongs to the same painted tabletop as the battlefield (see [art style]
 - **Army paint**: everything that belongs to a faction is a flat block of its color, derived from its [team color](units.md#team-color), with a lit and a shaded step like the cel shading.
 - **Bare plastic**: controls that belong to no faction are the grey of an unpainted miniature.
 - **Ink**: every block, and all text standing on the battlefield, has the soldiers' dark outline (`SOLDIER_OUTLINE`).
-- **Yellow means an order** and **white means selected**, on the cards as on the ground: order markers are yellow, and selection rings and selected cards are white.
+- **Yellow means an order** and **white means selected**, on the cards as on the ground: order markers are yellow, and selection rings, selected cards and the frames of selected health bars are white. White on the battlefield always has an ink edge, or it would vanish on snow and next to the soldiers' white armor.
 - Text is set in Jersey 15, a blocky face modelled on team jersey numbers. Its open zeros keep soldier counts readable at card size.
 
 ## Balance of power
@@ -27,6 +27,14 @@ While units are selected, a panel at the bottom left shows what they can be told
 Follow stays on until it is ended, so its button is yellow and pressed in while the camera follows, like the chosen game speed.
 
 An action the selection can't take is greyed out instead of hidden, so buttons keep their places; hovering it says what it needs. The unit cards wrap rather than run into the panel, and in a narrow window it stands above them.
+
+## Health bars
+
+As in Total War, a health bar floats over every unit of both factions, in its faction's color, so the state of a fight reads without looking away to the cards. It shows the same share as the [unit card](#unit-cards)'s bar: the unit's summed soldier health against a full-strength unit's. It hovers `HEALTH_BAR_LIFT` above the middle of the living soldiers and stays the same size at every zoom, as units shrink but their state matters just as much.
+
+Bars are subtle: small, thin and slightly see-through, so the soldiers stay the main thing to look at. A selected unit's bar is solid with a thin white frame. It backs up the rings under the soldiers, which are only a few pixels across from far away.
+
+Bars show through hills and never take clicks.
 
 ## Unit cards
 

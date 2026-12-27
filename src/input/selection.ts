@@ -2,7 +2,14 @@ import { Devices, InputPlugin, Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { drawLine, Gizmo, GizmoAsset, LinesPlugin, registerGizmo } from '@dylanebert/shallot/extras'
 import { worldToViewport } from '@dylanebert/shallot/rendering'
-import { CLICK_SELECT_RADIUS_PX, DOUBLE_CLICK_MS, DRAG_THRESHOLD_PX, KEYS, SELECTION_RING } from '../config'
+import {
+  CLICK_SELECT_RADIUS_PX,
+  DOUBLE_CLICK_MS,
+  DRAG_THRESHOLD_PX,
+  KEYS,
+  SELECTION_RING,
+  SOLDIER_OUTLINE,
+} from '../config'
 import { RtsView, WorldPlugin } from '../scene/world'
 import { Selected, Soldier, Unit } from '../units/components'
 import { bodyReach } from '../units/bodyLine'
@@ -45,16 +52,23 @@ function selectionRing(world: World, reach: number): number {
   const known = rings.get(reach)
   if (known !== undefined) return known
 
-  const { margin, lift, segments, color } = SELECTION_RING
+  const { margin, lift, segments, color, edge } = SELECTION_RING
   const radius = reach + margin
   const ring = new GizmoAsset()
 
-  const vertex = (i: number): [number, number, number] => {
-    const angle = (i / segments) * Math.PI * 2
-    return [Math.cos(angle) * radius, lift, Math.sin(angle) * radius]
+  const circle = (r: number, lineColor: number): void => {
+    const vertex = (i: number): [number, number, number] => {
+      const angle = (i / segments) * Math.PI * 2
+      return [Math.cos(angle) * r, lift, Math.sin(angle) * r]
+    }
+
+    for (let i = 0; i < segments; i++) drawLine(ring, vertex(i), vertex(i + 1), lineColor)
   }
 
-  for (let i = 0; i < segments; i++) drawLine(ring, vertex(i), vertex(i + 1), color)
+  // Later lines cover earlier ones, so from far away the edges disappear under the white instead of darkening it.
+  circle(radius - edge, SOLDIER_OUTLINE.color)
+  circle(radius + edge, SOLDIER_OUTLINE.color)
+  circle(radius, color)
 
   const handle = registerGizmo(world, ring)
   rings.set(reach, handle)
@@ -71,16 +85,18 @@ export function selectedCount(world: World): number {
   return count
 }
 
+/** Rings soldiers on foot. A walker's ring is wide enough to sink into slopes, so `markers.ts` drapes it on the ground. */
 function syncRings(world: World): void {
   const soldiers = world.storage(Soldier)
 
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
-    const selected = world.has(unit, Selected)
-    if (selected === world.has(eid, Gizmo)) continue
+    const body = bodyOf(world, unit)
+    const ringed = world.has(unit, Selected) && !body.walker
+    if (ringed === world.has(eid, Gizmo)) continue
 
-    if (selected) {
-      const handle = selectionRing(world, bodyReach(bodyOf(world, unit)))
+    if (ringed) {
+      const handle = selectionRing(world, bodyReach(body))
       world.add(eid, Gizmo, { handle, width: SELECTION_RING.width })
     } else world.remove(eid, Gizmo)
   }

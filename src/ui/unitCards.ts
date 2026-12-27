@@ -7,9 +7,11 @@ import { AttackOrder, Selected, Unit } from '../units/components'
 import { cssColor, hudButton, part, setLabel, setText } from './dom'
 import { formationGlyph } from './formationGlyph'
 import { addPath, icon, ICONS, pixelSvg, STATE_MARK_SIZE, STATE_MARKS } from './pixelArt'
-import type { Tally } from './tally'
+import { healthShare } from './tally'
+import type { Strength, Tally } from './tally'
 
 const UNITS = [Unit]
+const NO_STRENGTH: Strength = { soldiers: 0, health: 0 }
 
 interface Card {
   root: HTMLButtonElement
@@ -120,8 +122,9 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
         cards.set(unit, card)
       }
 
-      const { soldiers, health } = tally.units.get(unit) ?? { soldiers: 0, health: 0 }
-      const fraction = health / (Math.max(stats.size, soldiers) * stats.health)
+      const strength = tally.units.get(unit) ?? NO_STRENGTH
+      const { soldiers } = strength
+      const fraction = healthShare(world, unit, strength)
       const state = unitState(world, unit)
 
       if (card.state !== state) {

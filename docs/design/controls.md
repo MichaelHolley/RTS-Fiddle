@@ -28,7 +28,7 @@ Every key's browser default is cancelled except reload (F5, Ctrl+R), fullscreen 
 - Both factions are selectable and can be selected together in the demo.
 - The HUD's unit cards select by mouse too (see [HUD](hud.md#unit-cards)).
 - Shift adds to the selection. Ctrl+A selects all.
-- Selected units show a ring under each soldier and their destination footprint until they arrive, or a red outline around the unit they are attacking.
+- Selected units show a thick white, dark-edged ring under each soldier, a white frame around their [health bar](hud.md#health-bars) and their destination footprint until they arrive, or a red outline around the unit they are attacking.
 - Selected ranged units show a faint circle on the ground at their `range` around the unit's center. It is a full circle because units fire in every direction; Total War draws a forward arc. Deviation, see [total-war.md](total-war.md).
 
 ## Control groups

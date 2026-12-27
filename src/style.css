@@ -81,6 +81,37 @@ body {
   background: rgb(255 255 255 / 0.12);
 }
 
+/* Health bars floating over the units */
+
+.health-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 32px;
+  height: 3px;
+  margin: -3px 0 0 -16px;
+  background: var(--shade);
+  box-shadow: 0 0 0 1px var(--ink);
+  opacity: 0.7;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.health-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--faction);
+  transform-origin: left;
+}
+
+/* A white frame inside the ink, so selected units stand out from any distance. */
+.health-bar.selected {
+  z-index: 1;
+  outline: 1px solid var(--selected);
+  box-shadow: 0 0 0 2px var(--ink);
+  opacity: 1;
+}
+
 /* Balance of power */
 
 #balance {
