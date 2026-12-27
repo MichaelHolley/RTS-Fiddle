@@ -72,6 +72,23 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). W
 
 - Never hand-edit exported files in `public/`. Change the source in `assets/` and re-export, as described in `docs/pipeline/`.
 
+### Blender MCP
+
+Create and edit models through the `blender` MCP server, which controls the Blender window the user has open. To install it, see the [official docs](https://www.mcp-for-blender.com/docs).
+
+- If its tools are missing or can't connect, ask the user to open Blender, check that the MCP for Blender addon is running, and start a new session.
+- Call `get_scene_info` before changing anything: the user may have another file or unsaved work open. Build experiments in a new scene, and never delete or overwrite objects you didn't create without asking.
+- Work in small `execute_blender_code` steps and check each one with `look`.
+- Safe mode is on. It rejects `lambda`, `open`, `exec`, `os` and network access, among others. Rewrite a rejected script within the rules; never turn safe mode off or work around it.
+- Changes exist only in the open Blender window until the `.blend` is saved. Ask before saving over a file in `assets/`.
+- The export scripts import `os`, so safe mode rejects them. After saving, export from the shell instead:
+
+  ```sh
+  /Applications/Blender.app/Contents/MacOS/Blender --background assets/trooper.blend --python-exit-code 1 --python-expr "import bpy; exec(bpy.data.texts['export_trooper.py'].as_string())"
+  ```
+
+- Don't use the paid or generative tools (`generate_*`, `rig_model`, `render_cloud`) or import third-party assets unless the user asks.
+
 ## Shallot rules
 
 - Import from `@dylanebert/shallot` and its subpaths: `/extras` (`LinesPlugin`, `drawLine`), `/rendering` (`viewportToWorld`, `worldToViewport`), `/standard/rendering`.
