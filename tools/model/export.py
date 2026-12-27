@@ -255,7 +255,7 @@ def sources_from_legacy():
     for source in {source for source, _, _ in sources}:
         check_weights(source, rig, MAX_INFLUENCES)
 
-    return rig, sources, legacy.get("idle")
+    return rig, sources, None
 
 
 # Baking
@@ -268,17 +268,12 @@ def decimate_far(source, ratio):
     modifier.use_symmetry = True
     modifier.symmetry_axis = "X"
 
-    # Thin boxes like a rifle would collapse into a spike, so they keep their triangles.
-    if legacy.get("farKeep"):
-        modifier.vertex_group = legacy["farKeep"]
-        modifier.invert_vertex_group = True
-
     source.modifiers.move(len(source.modifiers) - 1, 0)
     return modifier
 
 
 def pose(rig, action_name, frame):
-    # A legacy model without an idle action stands in its rest pose.
+    # A legacy model has no idle action and stands in its rest pose.
     rig.data.pose_position = "POSE" if action_name else "REST"
     if action_name:
         action = bpy.data.actions[action_name]

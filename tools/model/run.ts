@@ -12,17 +12,12 @@ const BLENDER = process.env.BLENDER ?? '/Applications/Blender.app/Contents/MacOS
 interface LegacyModel {
   /** What its objects are named after. */
   name: string
-  /** Its idle action; without one it stands in the rest pose. */
-  idle?: string
   /** Share of the LOD mesh's triangles kept for the far mesh. */
   farRatio: number
-  /** Bone whose parts the far mesh doesn't simplify, for thin shapes like a rifle. */
-  farKeep?: string
 }
 
 /** Models built by script as one mesh, by `.blend` name. A model built from pieces needs no entry. */
 const LEGACY_MODELS: Record<string, LegacyModel> = {
-  trooper: { name: 'Trooper', idle: 'Aim', farRatio: 0.22, farKeep: 'gun' },
   vanguard: { name: 'Vanguard', farRatio: 0.2 },
 }
 

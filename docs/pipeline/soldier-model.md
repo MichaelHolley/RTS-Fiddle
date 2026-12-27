@@ -4,21 +4,19 @@ Shallot has no skinning or glTF loader, so the rig is baked into static meshes. 
 
 ## Two kinds of source
 
-New soldiers are built from **pieces**, as described in `docs/pipeline/creating-a-soldier.md`. The Vanguard and the first Trooper are **legacy** models: scripts inside their `.blend` build each as one mesh. The game no longer uses the first Trooper; it is kept for comparison.
+New soldiers are built from **pieces**, as described in `docs/pipeline/creating-a-soldier.md`. The Vanguard is a **legacy** model: scripts inside its `.blend` build it as one mesh. It stays as it is until it is rebuilt from pieces.
 
-| Unit type           | Source                    | Kind   | Output                         |
-| ------------------- | ------------------------- | ------ | ------------------------------ |
-| Trooper             | `assets/trooper_v2.blend` | pieces | `public/models/trooper_v2.glb` |
-| Vanguard            | `assets/vanguard.blend`   | legacy | `public/models/vanguard.glb`   |
-| Old Trooper, unused | `assets/trooper.blend`    | legacy | `public/models/trooper.glb`    |
+| Unit type | Source                    | Kind   | Output                         |
+| --------- | ------------------------- | ------ | ------------------------------ |
+| Trooper   | `assets/trooper_v2.blend` | pieces | `public/models/trooper_v2.glb` |
+| Vanguard  | `assets/vanguard.blend`   | legacy | `public/models/vanguard.glb`   |
 
-`bun run model <name>` exports, checks and previews both kinds with `tools/model/export.py`. The `export_<type>.py` text blocks inside the legacy files are superseded; don't run them.
+`bun run model <name>` exports, checks and previews both kinds with `tools/model/export.py`. The `export_vanguard.py` text block inside the legacy file is superseded; don't run it.
 
-### Legacy models
+### The legacy Vanguard
 
-- `build_<type>.py` rebuilds the mesh, the rig and the palette from scratch, which discards any edit made by hand.
-- `animate_trooper.py` generates the Trooper's `Run` and `Aim` actions. Re-run it after `build_trooper.py`.
-- Their far mesh is `<Type>_LOD` simplified as a whole, set up in `LEGACY_MODELS` in `tools/model/run.ts`. This tears thin parts: the Vanguard's far arms and knees have holes. Pieces are simplified one by one to avoid that.
+- `build_vanguard.py` rebuilds the mesh, the rig and the palette from scratch, which discards any edit made by hand.
+- Its far mesh is `Vanguard_LOD` simplified as a whole, set up in `LEGACY_MODELS` in `tools/model/run.ts`. This tears thin parts: its far arms and knees have holes. Pieces are simplified one by one to avoid that.
 
 ## GLB layout
 
