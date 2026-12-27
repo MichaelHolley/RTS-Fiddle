@@ -37,7 +37,7 @@ function spawnSoldier(
   setHeading(world.storage(Transform).rotation, soldier, facing)
 
   const cycleLength = RUN_CYCLE_LENGTH * (1 + (roll() * 2 - 1) * RUN_CYCLE_JITTER)
-  world.add(soldier, SoldierAnimation, { phase: roll(), cycleLength, lastX: x, lastZ: z, frame: -1 })
+  world.add(soldier, SoldierAnimation, { phase: roll(), cycleLength, lastX: x, lastZ: z })
 
   const interval = (stats.ranged ?? stats.melee).interval
   world.add(soldier, Combatant, { health: stats.health, cooldown: roll() * interval * (1 + ATTACK_JITTER) })

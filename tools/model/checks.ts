@@ -5,7 +5,6 @@ export const RUN_FRAMES = 12
 
 /** Triangles one soldier may have per detail level. Zoomed out nearly every soldier is `far_`, so that one matters most. */
 const TRIANGLE_LIMITS = { '': 8500, lod_: 3600, far_: 800 } as const
-const GLOW_TRIANGLE_LIMIT = 500
 
 /** Metres from sole to the top of the head or helmet, standing. */
 const HEIGHT = { min: 1.6, max: 2.1 }
@@ -23,13 +22,10 @@ export function checkModel({ meshes, images }: GlbAsset): string[] {
   if (images.length !== 1) problems.push(`has ${images.length} images instead of one palette`)
 
   const poses = ['idle', ...Array.from({ length: RUN_FRAMES }, (_, i) => `run_${String(i).padStart(2, '0')}`)]
-  const glows = [...meshes.keys()].some((name) => name.startsWith('fx_'))
-  const limits = { ...TRIANGLE_LIMITS, ...(glows && { fx_: GLOW_TRIANGLE_LIMIT }) }
-
-  const expected = new Set(Object.keys(limits).flatMap((prefix) => poses.map((pose) => prefix + pose)))
+  const expected = new Set(Object.keys(TRIANGLE_LIMITS).flatMap((prefix) => poses.map((pose) => prefix + pose)))
   for (const name of meshes.keys()) if (!expected.has(name)) problems.push(`has an unexpected mesh "${name}"`)
 
-  for (const [prefix, limit] of Object.entries(limits)) {
+  for (const [prefix, limit] of Object.entries(TRIANGLE_LIMITS)) {
     for (const pose of poses) {
       const mesh = meshes.get(prefix + pose)
       if (!mesh) {
@@ -44,7 +40,7 @@ export function checkModel({ meshes, images }: GlbAsset): string[] {
     }
 
     const idle = meshes.get(`${prefix}idle`)
-    if (!idle || prefix === 'fx_') continue
+    if (!idle) continue
     problems.push(...checkStance(idle).map((problem) => `${prefix}idle: ${problem}`))
     if (images.length > 0) problems.push(...checkColors(idle, images[0]).map((problem) => `${prefix}idle: ${problem}`))
   }

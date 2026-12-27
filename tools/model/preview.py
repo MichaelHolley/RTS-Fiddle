@@ -23,13 +23,12 @@ for item in meshes.values():
     item.hide_render = True
 for row, prefix in enumerate(ROWS):
     for column, name in enumerate(COLUMNS):
-        for part in (prefix + name, "fx_" + name):
-            if part not in meshes:
-                continue
-            item = meshes[part].copy()
-            item.hide_render = False
-            item.location = right * (column * SPACING_X) - up * (row * SPACING_Z)
-            scene.collection.objects.link(item)
+        if prefix + name not in meshes:
+            continue
+        item = meshes[prefix + name].copy()
+        item.hide_render = False
+        item.location = right * (column * SPACING_X) - up * (row * SPACING_Z)
+        scene.collection.objects.link(item)
 
 camera = bpy.data.cameras.new("Camera")
 camera.type = "ORTHO"

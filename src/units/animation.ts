@@ -30,15 +30,13 @@ function animateSoldiers(world: World): void {
     const model = models[unitType.get(soldiers.unit.get(eid))]
     const { idle, run } = model[soldierDetail(camera, x, y, z)]
 
-    let frame = -1
+    let wanted = idle
     if (step > minStep) {
       const phase = (animation.phase.get(eid) + step / animation.cycleLength.get(eid)) % 1
       animation.phase.set(eid, phase)
-      frame = Math.floor(phase * run.length)
+      wanted = run[Math.floor(phase * run.length)]
     }
 
-    animation.frame.set(eid, frame)
-    const wanted = frame < 0 ? idle : run[frame]
     if (mesh.get(eid) !== wanted) mesh.set(eid, wanted)
   }
 }

@@ -32,7 +32,6 @@ SLIDE_TOLERANCE = 0.25
 LOOP_TOLERANCE = 1.25
 
 options = json.loads(sys.argv[sys.argv.index("--") + 1])
-legacy = options.get("legacy")
 run_frames = options["runFrames"]
 
 scene = bpy.context.scene
@@ -205,11 +204,10 @@ def sources_from_pieces():
     by_name = {piece.name: piece for piece in everything}
     suffixes = tuple(f"_{level.upper()}" for level in RATIOS)
     pieces = [piece for piece in everything if not piece.name.endswith(suffixes)]
-    glow = pieces_of("Glow")
     if not pieces:
         stop('no meshes in the collection "Pieces"')
 
-    for piece in everything + glow:
+    for piece in everything:
         check_piece(piece, rig)
     for name in by_name:
         if name.endswith(suffixes) and name.rpartition("_")[0] not in by_name:
@@ -219,7 +217,7 @@ def sources_from_pieces():
         sys.exit(0)
 
     rig.data.pose_position = "REST"
-    sources = [(joined("Detail", [reduced(piece, 1) for piece in pieces], rig), "", None)]
+    sources = [(joined("Detail", [reduced(piece, 1) for piece in pieces], rig), "")]
 
     # Piece by piece, because simplifying a whole body at once tears its thin parts and joints open.
     for level, default in RATIOS.items():
@@ -232,65 +230,30 @@ def sources_from_pieces():
                 copies.append(reduced(replacement, 1))
             elif ratio > 0:
                 copies.append(reduced(piece, ratio))
-        sources.append((joined(level, copies, rig), f"{level}_", None))
-
-    if glow:
-        sources.append((joined("GlowParts", [reduced(piece, 1) for piece in glow], rig), "fx_", None))
+        sources.append((joined(level, copies, rig), f"{level}_"))
     rig.data.pose_position = "POSE"
 
-    return rig, sources, "Idle"
-
-
-def sources_from_legacy():
-    """The models from before pieces: one hand-scripted mesh per detail level."""
-    name = legacy["name"]
-    rig = bpy.data.objects[f"{name}_Rig"]
-    detail, lod = bpy.data.objects[name], bpy.data.objects[f"{name}_LOD"]
-    glow = bpy.data.objects.get(f"{name}_FX")
-    check_rig(rig)
-
-    sources = [(detail, "", None), (lod, "lod_", None), (lod, "far_", legacy["farRatio"])]
-    if glow:
-        sources.append((glow, "fx_", None))
-    for source in {source for source, _, _ in sources}:
-        check_weights(source, rig, MAX_INFLUENCES)
-
-    return rig, sources, None
+    return rig, sources
 
 
 # Baking
 
 
-def decimate_far(source, ratio):
-    """The legacy models' far mesh: their LOD mesh simplified as a whole."""
-    modifier = source.modifiers.new("FarDecimate", "DECIMATE")
-    modifier.ratio = ratio
-    modifier.use_symmetry = True
-    modifier.symmetry_axis = "X"
-
-    source.modifiers.move(len(source.modifiers) - 1, 0)
-    return modifier
-
-
 def pose(rig, action_name, frame):
-    # A legacy model has no idle action and stands in its rest pose.
-    rig.data.pose_position = "POSE" if action_name else "REST"
-    if action_name:
-        action = bpy.data.actions[action_name]
-        rig.animation_data_create()
-        rig.animation_data.action = action
-        rig.animation_data.action_slot = action.slots[0]
+    action = bpy.data.actions[action_name]
+    rig.animation_data_create()
+    rig.animation_data.action = action
+    rig.animation_data.action_slot = action.slots[0]
     scene.frame_set(frame)
 
 
-def bake(rig, sources, idle):
+def bake(rig, sources):
     frames = []
-    for source, prefix, far_ratio in sources:
+    for source, prefix in sources:
         source.hide_set(False)
-        decimate = decimate_far(source, far_ratio) if far_ratio else None
 
         run = []
-        for name, action, frame in [("idle", idle, 0)] + [(f"run_{i:02}", "Run", i) for i in range(run_frames)]:
+        for name, action, frame in [("idle", "Idle", 0)] + [(f"run_{i:02}", "Run", i) for i in range(run_frames)]:
             pose(rig, action, frame)
             mesh = evaluated_mesh(source)
             mesh.name = prefix + name
@@ -300,8 +263,6 @@ def bake(rig, sources, idle):
 
         if prefix == "" and run_frames > 1:
             check_run(source, run)
-        if decimate:
-            source.modifiers.remove(decimate)
     return frames
 
 
@@ -319,10 +280,10 @@ def export(frames):
     )
 
 
-rig, sources, idle = sources_from_legacy() if legacy else sources_from_pieces()
-missing = [name for name in (idle, "Run") if name and name not in bpy.data.actions]
+rig, sources = sources_from_pieces()
+missing = [name for name in ("Idle", "Run") if name not in bpy.data.actions]
 if missing:
     stop(f"missing action: {', '.join(missing)}")
 
-export(bake(rig, sources, idle))
+export(bake(rig, sources))
 report()

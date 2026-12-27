@@ -21,16 +21,12 @@ export const Soldier = component('Soldier', { unit: entity, slotX: f32, slotZ: f
 /** `turn` counts down the ticks a soldier sticks to the side it is passing an obstacle on, its sign being that side. */
 export const MoveTarget = component('MoveTarget', { x: f32, z: f32, heading: f32, turn: i32 })
 
-/** `frame` is the shown run frame, or -1 while idle. */
 export const SoldierAnimation = component('SoldierAnimation', {
   phase: f32,
   cycleLength: f32,
   lastX: f32,
   lastZ: f32,
-  frame: i32,
 })
 
 /** `cooldown` is the seconds until the soldier's next blow or shot. */
 export const Combatant = component('Combatant', { health: f32, cooldown: f32 })
-/** The entity drawing this soldier's glowing parts (see `glow.ts`). */
-export const SoldierGlow = component('SoldierGlow', { entity: entity })

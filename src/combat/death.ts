@@ -1,6 +1,6 @@
 import type { Resource, System, World } from '@dylanebert/shallot'
 import { FORMATION_SPACING } from '../config'
-import { Combatant, Soldier, SoldierGlow, Unit } from '../units/components'
+import { Combatant, Soldier, Unit } from '../units/components'
 import { gridLayout } from '../units/formation'
 import type { GridLayout, SlotOffset } from '../units/formation'
 import { MoveSystem } from '../units/movement'
@@ -98,12 +98,10 @@ function removeDead(world: World): void {
   const { targets } = world.resource(Ranged)
   const soldiers = world.storage(Soldier)
   const { health } = world.storage(Combatant)
-  const glows = world.storage(SoldierGlow)
 
   const dead = [...world.query(SOLDIERS)].filter((eid) => health.get(eid) <= 0)
   for (const eid of dead) {
     depleted.add(soldiers.unit.get(eid))
-    if (world.has(eid, SoldierGlow)) world.destroy(glows.entity.get(eid))
     world.destroy(eid)
   }
 

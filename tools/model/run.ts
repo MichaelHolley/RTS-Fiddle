@@ -9,18 +9,6 @@ const ROOT = join(import.meta.dir, '../..')
 const OUTPUT = join(import.meta.dir, 'out')
 const BLENDER = process.env.BLENDER ?? '/Applications/Blender.app/Contents/MacOS/Blender'
 
-interface LegacyModel {
-  /** What its objects are named after. */
-  name: string
-  /** Share of the LOD mesh's triangles kept for the far mesh. */
-  farRatio: number
-}
-
-/** Models built by script as one mesh, by `.blend` name. A model built from pieces needs no entry. */
-const LEGACY_MODELS: Record<string, LegacyModel> = {
-  vanguard: { name: 'Vanguard', farRatio: 0.2 },
-}
-
 const USAGE = `Exports a soldier model, checks it and renders a preview.
 
 bun run model <name|file.blend> [--check]
@@ -62,8 +50,8 @@ async function blender(script: string, args: string[], blend?: string): Promise<
   return stdout
 }
 
-async function exportModel(blend: string, name: string, output: string): Promise<Report> {
-  const options = { runFrames: RUN_FRAMES, cycleLength: RUN_CYCLE_LENGTH, output, legacy: LEGACY_MODELS[name] }
+async function exportModel(blend: string, output: string): Promise<Report> {
+  const options = { runFrames: RUN_FRAMES, cycleLength: RUN_CYCLE_LENGTH, output }
   const stdout = await blender('export.py', [JSON.stringify(options)], blend)
 
   const line = stdout.split('\n').find((text) => text.startsWith('MODEL_REPORT '))
@@ -94,7 +82,7 @@ const preview = join(OUTPUT, `${name}.png`)
 await mkdir(OUTPUT, { recursive: true })
 await Promise.all([rm(glb, { force: true }), rm(preview, { force: true })])
 
-const { errors, warnings } = await exportModel(blend, isFile ? '' : name, glb)
+const { errors, warnings } = await exportModel(blend, glb)
 if (await Bun.file(glb).exists()) {
   errors.push(...checkModel(await parseGlb(await Bun.file(glb).arrayBuffer())))
   await blender('preview.py', [glb, preview])

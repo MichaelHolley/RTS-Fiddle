@@ -25,7 +25,6 @@ To change an existing soldier, open its `.blend`, edit the pieces concerned and 
 | -------------------- | -------------------------------------------------------------------------------------------- |
 | `Rig`                | The skeleton. Joints may move to fit the body; bone names and parents may not change         |
 | `Pieces`             | Collection with one mesh object per part: `Helmet`, `Chest`, `Shin_L`…                       |
-| `Glow`               | Collection for unlit glowing parts, usually empty                                            |
 | `Idle`, `Run`        | Actions. `Idle` uses frame 0, `Run` frames 0 to 11. The base's are the Trooper's rifle poses |
 | `Soldier`, `palette` | The only material and its image. The game draws a soldier with one material                  |
 
@@ -63,4 +62,4 @@ Triangle limits are in `tools/model/checks.ts`. Every pose is stored as a full m
 
 ## Checks
 
-`bun run model` never replaces the game's model while there is an error (✗). Warnings (!) are about running feet and the run loop: fix them on new models. The preview has a row per detail level and a column per pose, rendered from the exported GLB itself; glowing parts look solid grey there.
+`bun run model` never replaces the game's model while there is an error (✗). Warnings (!) are about running feet and the run loop: fix them on new models. The preview has a row per detail level and a column per pose, rendered from the exported GLB itself.

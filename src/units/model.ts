@@ -1,11 +1,10 @@
-import { ImageFilterMode, Materials, Meshes, registerImage, StandardMaterial, Transform } from '@dylanebert/shallot'
+import { ImageFilterMode, Meshes, registerImage, Transform } from '@dylanebert/shallot'
 import type { MeshHandle, Resource, World } from '@dylanebert/shallot'
 import type { Image } from '@dylanebert/shallot/rendering'
 import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
 import { FACTIONS, SOLDIER_FAR_DISTANCE, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
 import type { UnitType } from '../config'
 import { celMaterial } from '../scene/celMaterial'
-import { linearColor } from '../scene/color'
 import { loadGlb } from '../scene/gltf'
 import { rgbaImage } from '../scene/image'
 import { RtsView } from '../scene/world'
@@ -19,20 +18,12 @@ export interface SoldierFrames {
   run: MeshHandle[]
 }
 
-/** The `fx_` frames of a model's glowing parts, drawn on a second entity per soldier. */
-export interface GlowModel {
-  frames: SoldierFrames
-  /** Indexed by `FactionId`. */
-  materials: MaterialHandle[]
-}
-
 /** One unit type's soldier meshes. */
 export interface SoldierModel {
   detail: SoldierFrames
   lod: SoldierFrames
   far: SoldierFrames
 
-  glow: GlowModel | undefined
   /** The palette as exported, with the team marker unpainted. */
   palette: number
   /** Indexed by `FactionId`, each with the team-colored parts in the faction's color. */
@@ -48,21 +39,6 @@ export function soldierMaterial(
   baseColor?: readonly [number, number, number, number],
 ): MaterialHandle {
   return celMaterial(world, { baseColor, baseColorTexture: palette, perceptualRoughness: 0.6 })
-}
-
-// Additive and unlit so the glow brightens whatever is behind it and stays bright in shadow.
-function glowMaterial(world: World, palette: number, color: number): MaterialHandle {
-  const [r, g, b] = linearColor(color)
-
-  // Scaled to full brightness, as a dark color would add next to no light.
-  const peak = Math.max(r, g, b) || 1
-
-  return world
-    .resource(Materials)
-    .add(StandardMaterial({ baseColor: [r / peak, g / peak, b / peak, 1], baseColorTexture: palette, unlit: true }), {
-      alphaMode: { kind: 'add' },
-      cullMode: 'none',
-    })
 }
 
 /** A copy of the palette with every `TEAM_MARKER` pixel in `color`, so painting a team costs nothing per frame. */
@@ -125,22 +101,15 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
       sampler: { magFilter: nearest, minFilter: nearest, mipmapFilter: nearest },
     })
 
-  const palette = register(images[0])
-  const factions = Object.values(FACTIONS).map(({ color }) => ({
-    color,
-    palette: register(paintTeam(images[0], color, type.model)),
-  }))
-
   return {
     detail: frames(''),
     lod: frames('lod_'),
     far: frames('far_'),
 
-    glow: meshes.has('fx_idle')
-      ? { frames: frames('fx_'), materials: factions.map(({ color }) => glowMaterial(world, palette, color)) }
-      : undefined,
-    palette,
-    materials: factions.map((faction) => soldierMaterial(world, faction.palette)),
+    palette: register(images[0]),
+    materials: Object.values(FACTIONS).map(({ color }) =>
+      soldierMaterial(world, register(paintTeam(images[0], color, type.model))),
+    ),
   }
 }
 
