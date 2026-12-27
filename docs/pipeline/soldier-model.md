@@ -4,12 +4,13 @@ Shallot has no skinning or glTF loader, so the rig is baked into static meshes. 
 
 ## Two kinds of source
 
-New soldiers are built from **pieces**, as described in `docs/pipeline/creating-a-soldier.md`. The Trooper and Vanguard are **legacy** models: scripts inside their `.blend` build each as one mesh. They stay as they are until they are rebuilt from pieces.
+New soldiers are built from **pieces**, as described in `docs/pipeline/creating-a-soldier.md`. The Vanguard and the first Trooper are **legacy** models: scripts inside their `.blend` build each as one mesh. The game no longer uses the first Trooper; it is kept for comparison.
 
-| Unit type | Source                  | Kind   | Output                       |
-| --------- | ----------------------- | ------ | ---------------------------- |
-| Trooper   | `assets/trooper.blend`  | legacy | `public/models/trooper.glb`  |
-| Vanguard  | `assets/vanguard.blend` | legacy | `public/models/vanguard.glb` |
+| Unit type           | Source                    | Kind   | Output                         |
+| ------------------- | ------------------------- | ------ | ------------------------------ |
+| Trooper             | `assets/trooper_v2.blend` | pieces | `public/models/trooper_v2.glb` |
+| Vanguard            | `assets/vanguard.blend`   | legacy | `public/models/vanguard.glb`   |
+| Old Trooper, unused | `assets/trooper.blend`    | legacy | `public/models/trooper.glb`    |
 
 `bun run model <name>` exports, checks and previews both kinds with `tools/model/export.py`. The `export_<type>.py` text blocks inside the legacy files are superseded; don't run them.
 
@@ -21,7 +22,7 @@ New soldiers are built from **pieces**, as described in `docs/pipeline/creating-
 
 ## GLB layout
 
-- Static meshes `idle` (the Trooper's is its `Aim` pose, the Vanguard's the rest pose) and `run_00`…`run_NN`: Y up, facing +Z, feet at the origin.
+- Static meshes `idle` (the Trooper aims in it, the Vanguard stands in its rest pose) and `run_00`…`run_NN`: Y up, facing +Z, feet at the origin.
 - The same set prefixed `lod_`, with fewer triangles, and prefixed `far_`, with a few hundred.
 - Optionally the same set prefixed `fx_`: glowing parts (the Vanguard's holo shield, blade aura and lightning arcs). The game draws these unlit and additively, multiplied by the team color, so their palette colors are greys that set how much light they add.
 - All meshes share one embedded palette PNG that their UVs point into.

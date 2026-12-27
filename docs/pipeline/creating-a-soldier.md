@@ -38,7 +38,8 @@ A piece gets its color by placing all texture coordinates of a face on one palet
 ## Rigging
 
 - **Armor and weapons are rigid.** All vertices of a piece follow one bone with weight 1, so plates never bend.
-- **Only the suit under the armor bends.** Mark such a piece with the custom property `soft = True`. Blend its weights across the joint, between at most two bones per vertex.
+- **Only cloth and the suit under the armor bend.** Mark such a piece with the custom property `soft = True`. Blend its weights across the joint, between at most two bones per vertex. Hanging cloth follows the thighs, so legs don't cut through it.
+- A shoulder plate follows `chest`, so it stays level while the arm moves underneath. Hip plates follow the thighs.
 - A two-handed weapon follows the `gun` bone, a child of `chest`; a one-handed one follows its hand.
 - Each piece has one Armature modifier pointing at `Rig`.
 - Don't use Rigify or automatic weights: Rigify makes a different skeleton that the shared actions don't fit, and automatic weights bend armor.
@@ -56,7 +57,7 @@ The exporter simplifies each piece on its own and joins the results. Steer it pe
 
 Defaults are `RATIOS` in `tools/model/export.py`. Every kept piece costs at least `MIN_TRIANGLES`, so drop small parts from the far mesh. Boxes and thin shapes usually need 1.
 
-Where a simplified piece looks bad, model a replacement by hand: a mesh in `Pieces` named after the piece plus `_LOD` or `_FAR`. If the suit pokes through simplified armor, raise the armor's `far`, or give the suit a thinner `_FAR` replacement.
+Where a simplified piece looks bad, model a replacement by hand: a mesh in `Pieces` named after the piece plus `_LOD` or `_FAR`. A `_LOD` that is the same mesh without its Bevel modifier keeps the shape exactly; link the mesh data, so an edit changes both. If the suit pokes through simplified armor, raise the armor's `far`, or give the suit a thinner `_FAR` replacement.
 
 Triangle limits are in `tools/model/checks.ts`. Every pose is stored as a full mesh per detail level, so each extra animation makes the download noticeably bigger.
 

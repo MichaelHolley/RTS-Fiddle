@@ -18,7 +18,7 @@ A unit type (`UnitTypeId`) has its stats in `UNIT_TYPES`: name, full-strength si
 
 Each faction has one `color` in `FACTIONS`, and any color works: its soldiers' accent armor, its Vanguards' glow, its laser bolts and its side of the HUD all follow it.
 
-- Every unit type wears the color on both pauldrons and on the helmet (the Trooper's crown, the Vanguard's crest), the parts seen best from a camera looking down. The rest of the armor stays white, so the accent stands out. A new unit type needs an accent of the same weight.
+- Every unit type wears the color on both pauldrons and on the helmet's crest, the parts seen best from a camera looking down. The Trooper also wears it on the cloth hanging from its belt, front and back. The rest of the armor stays white, so the accent stands out. A new unit type needs an accent of the same weight.
 - Only those parts are colored, at every distance. Far soldiers don't take on more of the color, as the switch would show inside a unit.
 - Greens and yellow-greens work but blend into the grass of some planets, and orange into lava and machine stripes, so they make poor team colors.
 - The Vanguard's holo shield, sword and armor lights glow in the color too. The glow is always at full brightness, so a dark team color still shows.

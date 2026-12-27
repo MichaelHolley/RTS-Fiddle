@@ -43,7 +43,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     size: 50,
     startFiles: 10,
     speed: 5,
-    model: '/models/trooper.glb',
+    model: '/models/trooper_v2.glb',
     health: 30,
     melee: { damage: 4, interval: 1.5 },
     ranged: { range: 60, damage: 10, interval: 2.5, accuracy: 0.4 },
