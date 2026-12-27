@@ -54,7 +54,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     size: 40,
     startFiles: 10,
     speed: 4,
-    model: '/models/vanguard.glb',
+    model: '/models/vanguard_v2.glb',
     health: 60,
     melee: { damage: 12, interval: 1.2 },
   },

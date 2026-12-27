@@ -13,7 +13,7 @@ The battlefield should look like a painted tabletop miniature: bright, warm and 
 
 ## Glow
 
-- Lava, crystals, glyphs, lamps, screens and some swamp plants shine by themselves (`PROP_GLOW`, `GLOW`), untouched by shadow, with a soft halo. Glow marks energy or heat and nothing else, so laser bolts and the Vanguard's sword stay easy to spot.
+- Lava, crystals, glyphs, lamps, screens and some swamp plants shine by themselves (`PROP_GLOW`, `GLOW`), untouched by shadow, with a soft halo. Glow marks energy or heat and nothing else, so laser bolts stay easy to spot. Soldiers don't glow.
 
 ## Colour
 
