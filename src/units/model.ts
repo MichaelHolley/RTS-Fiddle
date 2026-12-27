@@ -9,12 +9,10 @@ import { linearColor } from '../scene/color'
 import { loadGlb } from '../scene/gltf'
 import { rgbaImage } from '../scene/image'
 import { RtsView } from '../scene/world'
+import { TEAM_MARKER } from './teamMarker'
 
 const LOD_DISTANCE_SQ = SOLDIER_LOD_DISTANCE * SOLDIER_LOD_DISTANCE
 const FAR_DISTANCE_SQ = SOLDIER_FAR_DISTANCE * SOLDIER_FAR_DISTANCE
-
-/** sRGB hex of the palette cell the models use for team-colored parts (`ACCENT` in their Blender build scripts). */
-const TEAM_MARKER = 0xff00ff
 
 export interface SoldierFrames {
   idle: MeshHandle

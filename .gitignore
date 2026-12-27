@@ -13,6 +13,8 @@ dist-ssr
 
 # Screenshots from `bun run sim`
 sim/out
+# Exports and previews from `bun run model`
+tools/model/out
 *.local
 
 # Editor directories and files

@@ -50,7 +50,7 @@ export async function loadGlb(url: string): Promise<GlbAsset> {
   return parseGlb(await response.arrayBuffer())
 }
 
-async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
+export async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
   const view = new DataView(buffer)
   if (view.getUint32(0, true) !== GLB_MAGIC) throw new Error('not a GLB file')
 
@@ -100,6 +100,8 @@ async function parseGlb(buffer: ArrayBuffer): Promise<GlbAsset> {
   const meshes = new Map<string, Geometry>()
   for (const mesh of gltf.meshes) {
     const [primitive] = mesh.primitives
+    if (mesh.primitives.length > 1) throw new Error(`mesh ${mesh.name} has more than one material`)
+
     const { POSITION, NORMAL, TEXCOORD_0 } = primitive.attributes
 
     if (POSITION === undefined || NORMAL === undefined || TEXCOORD_0 === undefined || primitive.indices === undefined) {

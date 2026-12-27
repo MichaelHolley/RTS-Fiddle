@@ -81,12 +81,7 @@ Create and edit models through the `blender` MCP server, which controls the Blen
 - Work in small `execute_blender_code` steps and check each one with `look`.
 - Safe mode is on. It rejects `lambda`, `open`, `exec`, `os` and network access, among others. Rewrite a rejected script within the rules; never turn safe mode off or work around it.
 - Changes exist only in the open Blender window until the `.blend` is saved. Ask before saving over a file in `assets/`.
-- The export scripts import `os`, so safe mode rejects them. After saving, export from the shell instead:
-
-  ```sh
-  /Applications/Blender.app/Contents/MacOS/Blender --background assets/trooper.blend --python-exit-code 1 --python-expr "import bpy; exec(bpy.data.texts['export_trooper.py'].as_string())"
-  ```
-
+- Build and rig soldiers as described in `docs/pipeline/creating-a-soldier.md`. Export from the shell with `bun run model <name>`, which checks the model and renders a preview to look at; `--check` leaves `public/` alone.
 - Don't use the paid or generative tools (`generate_*`, `rig_model`, `render_cloud`) or import third-party assets unless the user asks.
 
 ## Shallot rules

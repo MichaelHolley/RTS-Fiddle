@@ -2,30 +2,32 @@
 
 Shallot has no skinning or glTF loader, so the rig is baked into static meshes. Each unit type has its own model, named by `model` in `UNIT_TYPES`.
 
-## Source
+## Two kinds of source
 
-Each unit type has a `.blend` in `assets/` holding the mesh, the rig, the `Run` action and text blocks (the Trooper also has an `Aim` action):
+New soldiers are built from **pieces**, as described in `docs/pipeline/creating-a-soldier.md`. The Trooper and Vanguard are **legacy** models: scripts inside their `.blend` build each as one mesh. They stay as they are until they are rebuilt from pieces.
 
-| Unit type | Source                  | Scripts                                                       | Output                       |
-| --------- | ----------------------- | ------------------------------------------------------------- | ---------------------------- |
-| Trooper   | `assets/trooper.blend`  | `build_trooper.py`, `animate_trooper.py`, `export_trooper.py` | `public/models/trooper.glb`  |
-| Vanguard  | `assets/vanguard.blend` | `build_vanguard.py`, `export_vanguard.py`                     | `public/models/vanguard.glb` |
+| Unit type | Source                  | Kind   | Output                       |
+| --------- | ----------------------- | ------ | ---------------------------- |
+| Trooper   | `assets/trooper.blend`  | legacy | `public/models/trooper.glb`  |
+| Vanguard  | `assets/vanguard.blend` | legacy | `public/models/vanguard.glb` |
 
-- `build_<type>.py` rebuilds the mesh, the rig and the palette.
-- `animate_trooper.py` generates the Trooper's `Run` and `Aim` actions: foot placement and the two-handed grip are solved with IK (inverse kinematics: joint angles worked out from where the feet and hands must be). Re-run it after `build_trooper.py`.
-- `export_<type>.py` bakes the frames and writes the GLB. It derives the far mesh itself by decimating `<Type>_LOD` to `FAR_DECIMATE` of its triangles (a symmetric collapse, which keeps the palette UVs clean; the Trooper's rifle is left out of it, as its thin boxes would collapse into a spike), so rebuilding a mesh never leaves the far mesh stale.
+`bun run model <name>` exports, checks and previews both kinds with `tools/model/export.py`. The `export_<type>.py` text blocks inside the legacy files are superseded; don't run them.
 
-To change a model, edit it in Blender and run its export script. All rigs share the trooper's joints and bone names, so a new unit type can copy the `Run` action from `trooper.blend`. The Trooper's rig also has a `gun` bone (child of `chest`) that carries the rifle, so both hands can hold it.
+### Legacy models
+
+- `build_<type>.py` rebuilds the mesh, the rig and the palette from scratch, which discards any edit made by hand.
+- `animate_trooper.py` generates the Trooper's `Run` and `Aim` actions. Re-run it after `build_trooper.py`.
+- Their far mesh is `<Type>_LOD` simplified as a whole, set up in `LEGACY_MODELS` in `tools/model/run.ts`. This tears thin parts: the Vanguard's far arms and knees have holes. Pieces are simplified one by one to avoid that.
 
 ## GLB layout
 
 - Static meshes `idle` (the Trooper's is its `Aim` pose, the Vanguard's the rest pose) and `run_00`…`run_NN`: Y up, facing +Z, feet at the origin.
-- The same set prefixed `lod_`, baked from the low-detail `<Type>_LOD` mesh.
-- The same set prefixed `far_`, baked from `<Type>_LOD` after the export script's decimation: a few hundred triangles.
-- Optionally the same set prefixed `fx_`, baked from `<Type>_FX`: glowing parts (the Vanguard's holo shield, blade aura and lightning arcs). The game draws these unlit and additively, multiplied by the team color, so their palette colors are greys that set how much light they add.
+- The same set prefixed `lod_`, with fewer triangles, and prefixed `far_`, with a few hundred.
+- Optionally the same set prefixed `fx_`: glowing parts (the Vanguard's holo shield, blade aura and lightning arcs). The game draws these unlit and additively, multiplied by the team color, so their palette colors are greys that set how much light they add.
 - All meshes share one embedded palette PNG that their UVs point into.
-- Team-colored parts (`ACCENT` in the build scripts) use a pure magenta palette cell. The game replaces exactly that color with each faction's `color` when it loads the model, and refuses a model without it. Use magenta for nothing else.
-- `src/scene/gltf.ts` only reads unstrided float POSITION/NORMAL/TEXCOORD_0 with one primitive per mesh.
+- Team-colored parts use a pure magenta palette cell. The game replaces exactly that color with each faction's `color` when it loads the model, and refuses a model without it. Use magenta for nothing else.
+- `src/scene/gltf.ts` only reads unstrided float POSITION/NORMAL/TEXCOORD_0 with one primitive per mesh, so a model has a single material.
+- `tools/model/checks.ts` holds the limits and rules for a finished GLB. `bun run test` applies them to every model in `UNIT_TYPES`.
 
 The Vanguard's lightning arcs move between run frames: a geometry nodes modifier (`Arcs`) offsets each arc by a random amount seeded by the frame number, so the baked frames flicker.
 

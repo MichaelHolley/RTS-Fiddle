@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["bun", "vite/client"]
   },
-  "include": ["src", "sim", "vite.config.ts"]
+  "include": ["src", "sim", "tools", "vite.config.ts"]
 }
