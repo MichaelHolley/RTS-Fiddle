@@ -135,24 +135,24 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
 
   [UnitTypeId.Outrider]: {
     name: 'Outrider',
-    size: 1,
-    startFiles: 1,
+    size: 2,
+    startFiles: 2,
     speed: 7,
     model: '/models/outrider.glb',
     body: {
       radius: 1,
       centerHeight: 1.9,
-      spacing: { files: 3, ranks: 3.5 },
+      spacing: { files: 4, ranks: 4.5 },
       turnSpeed: 2.5,
       walker: true,
       cycleLength: 4.5,
     },
-    health: 1400,
+    health: 1200,
     melee: { damage: 30, interval: 1.5 },
     ranged: {
       range: 75,
       damage: 60,
-      interval: 4,
+      interval: 3,
       accuracy: 0.75,
       bolt: { speed: 75, length: 3.5, width: 5, thickness: 0.28 },
       muzzles: [
@@ -194,7 +194,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
   },
 }
 
-/** The starting army both factions field: 500 soldiers on foot, an Outrider on either end of the ranged line and a Colossus in its middle. */
+/** The starting army both factions field: 500 soldiers on foot, a pair of Outriders on either end of the ranged line and a Colossus in its middle. */
 export const ARMY: readonly UnitTypeId[] = [
   ...Array<UnitTypeId>(5).fill(UnitTypeId.Vanguard),
   UnitTypeId.Outrider,

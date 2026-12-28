@@ -40,6 +40,14 @@ const UNITS = [Unit]
 const SOLDIERS = [Soldier]
 const MOVERS = [Soldier, MoveTarget]
 
+/** The walkers of a marching unit: how many there are, how many are at their goal, and the sum of the centers they imply. */
+interface WalkerGroup {
+  count: number
+  arrived: number
+  x: number
+  z: number
+}
+
 export const UnitScratch: Resource<{
   sizes: Map<number, number>
   stragglers: Map<number, number>
@@ -47,6 +55,7 @@ export const UnitScratch: Resource<{
   wading: Map<number, number>
   wadingPace: Map<number, number>
   marching: Map<number, number>
+  walkers: Map<number, WalkerGroup>
 
   center: Point
   offset: SlotOffset
@@ -58,6 +67,7 @@ export const UnitScratch: Resource<{
     wading: new Map(),
     wadingPace: new Map(),
     marching: new Map(),
+    walkers: new Map(),
 
     center: { x: 0, z: 0 },
     offset: { x: 0, z: 0 },
@@ -99,7 +109,7 @@ function typeSpeed(world: World, unit: number): number {
   return UNIT_TYPES[world.storage(Unit).type.get(unit) as UnitTypeId].speed
 }
 
-/** Soldiers walk a little faster than their unit, to stay in their slots. A walker is its unit. */
+/** Soldiers walk a little faster than their unit, to stay in their slots. Walkers lead theirs. */
 const usualPace = (walker = false): number => (walker ? 1 : SOLDIER_CATCH_UP)
 
 /** Metres per second a unit marches at, on its own or with others. */
@@ -148,27 +158,52 @@ function unitPace(world: World, unit: number): number {
 }
 
 /**
- * A walker is a unit of its own with no formation to hold, so its unit's center goes where it goes, and it heads straight
- * for the destination. Following a center that waits for it, it would get caught behind every fence.
+ * Walkers don't follow their unit's center: waiting for them, it would get them caught behind every fence. Each heads
+ * straight for its own slot at the destination instead, and `centerOnWalkers` moves the center along with them.
  */
 function leadWalker(world: World, eid: number, unit: number): void {
-  const { marching, slot: goal } = world.resource(UnitScratch)
-  const { center, destination } = world.storage(Unit)
+  const { sizes, marching, walkers, center: end, offset, slot: goal } = world.resource(UnitScratch)
+  const { destination, facing } = world.storage(Unit)
+  const soldiers = world.storage(Soldier)
   const { translation } = world.storage(Transform)
   const x = translation.x.get(eid)
   const z = translation.z.get(eid)
 
-  goal.x = destination.x.get(unit)
-  goal.z = destination.z.get(unit)
+  end.x = destination.x.get(unit)
+  end.z = destination.z.get(unit)
+  offset.x = soldiers.slotX.get(eid)
+  offset.z = soldiers.slotZ.get(eid)
+  slotToWorld(end, facing.get(unit), offset, goal)
+
+  let group = walkers.get(unit)
+  if (!group) walkers.set(unit, (group = { count: 0, arrived: 0, x: 0, z: 0 }))
+  group.count++
+  group.x += x - (goal.x - end.x)
+  group.z += z - (goal.z - end.z)
+
   pushOutOfObstacles(world.resource(Obstacles), goal, SOLDIER_RADIUS)
 
-  const arrived = Math.hypot(goal.x - x, goal.z - z) <= ARRIVE_DISTANCE
-  center.x.set(unit, arrived ? destination.x.get(unit) : x)
-  center.z.set(unit, arrived ? destination.z.get(unit) : z)
+  // Several walkers can be sent to the same spot at an obstacle's edge, where they keep each other from arriving.
+  const left = Math.hypot(goal.x - x, goal.z - z)
+  if (left <= (sizes.get(unit) === 1 ? ARRIVE_DISTANCE : UNIT_REFORM_DISTANCE)) group.arrived++
 
-  const heading = arrived ? world.storage(Unit).facing.get(unit) : Math.atan2(goal.x - x, goal.z - z)
+  const arrived = left <= ARRIVE_DISTANCE
+  const heading = arrived ? facing.get(unit) : Math.atan2(goal.x - x, goal.z - z)
   if (!arrived) marching.set(unit, heading)
   setMoveTarget(world, eid, goal, heading)
+}
+
+/** Puts the center of each marching walker unit in the middle of its walkers, or at the destination once all are there. */
+function centerOnWalkers(world: World): void {
+  const { marching, walkers } = world.resource(UnitScratch)
+  const { center, destination } = world.storage(Unit)
+
+  for (const [unit, { count, arrived, x, z }] of walkers) {
+    const halted = arrived === count
+    if (halted) marching.delete(unit)
+    center.x.set(unit, halted ? destination.x.get(unit) : x / count)
+    center.z.set(unit, halted ? destination.z.get(unit) : z / count)
+  }
 }
 
 /**
@@ -181,7 +216,7 @@ function leadWalker(world: World, eid: number, unit: number): void {
 function updateUnits(world: World): void {
   const obstacles = world.resource(Obstacles)
   const layout = world.resource(Layout)
-  const { sizes, stragglers, wading, wadingPace, marching } = world.resource(UnitScratch)
+  const { sizes, stragglers, wading, wadingPace, marching, walkers } = world.resource(UnitScratch)
   const units = world.storage(Unit)
   const soldiers = world.storage(Soldier)
   const { translation } = world.storage(Transform)
@@ -191,6 +226,7 @@ function updateUnits(world: World): void {
   wading.clear()
   wadingPace.clear()
   marching.clear()
+  walkers.clear()
 
   for (const eid of world.query(SOLDIERS)) {
     const unit = soldiers.unit.get(eid)
@@ -249,6 +285,8 @@ function updateUnits(world: World): void {
     if (!world.has(eid, MoveTarget) && drift <= UNIT_DRIFT_DISTANCE) continue
     setMoveTarget(world, eid, slot, units.facing.get(unit))
   }
+
+  centerOnWalkers(world)
 }
 
 /** The part of an obstacle in a soldier's way: how far off it is and how far to the side it lies. */

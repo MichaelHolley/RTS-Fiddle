@@ -161,8 +161,8 @@ test(
 
     // Askew by the angles at which the panel beside a soldier blocks its way round the next one.
     const angles = [0.24, 0.26, 0.28, 0.3, 0.32]
-    // A lone, slow machine as well as a block of soldiers.
-    const marches = [UnitTypeId.Trooper, UnitTypeId.Colossus].flatMap((type) =>
+    // Machines in a pair and a lone, slow one as well as a block of soldiers.
+    const marches = [UnitTypeId.Trooper, UnitTypeId.Outrider, UnitTypeId.Colossus].flatMap((type) =>
       angles.map((askew) => ({ type, askew })),
     )
     for (const { type, askew } of marches) {
