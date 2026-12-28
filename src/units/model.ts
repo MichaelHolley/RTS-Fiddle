@@ -2,7 +2,7 @@ import { ImageFilterMode, Meshes, registerImage, Transform } from '@dylanebert/s
 import type { MeshHandle, Resource, World } from '@dylanebert/shallot'
 import type { Image } from '@dylanebert/shallot/rendering'
 import type { MaterialHandle } from '@dylanebert/shallot/standard/rendering'
-import { FACTIONS, SOLDIER_FAR_DISTANCE, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
+import { FACTIONS, FORMATIONS, SOLDIER_FAR_DISTANCE, SOLDIER_LOD_DISTANCE, UNIT_TYPES, UnitTypeId } from '../config'
 import type { Body, UnitType } from '../config'
 import { celMaterial } from '../scene/celMaterial'
 import { loadGlb } from '../scene/gltf'
@@ -18,11 +18,16 @@ export interface SoldierFrames {
   run: MeshHandle[]
 }
 
+export interface SoldierPoses extends SoldierFrames {
+  /** With the shield raised overhead, for unit types with a formation that has a `roof`. */
+  cover?: SoldierFrames
+}
+
 /** One unit type's soldier meshes. */
 export interface SoldierModel {
-  detail: SoldierFrames
-  lod: SoldierFrames
-  far: SoldierFrames
+  detail: SoldierPoses
+  lod: SoldierPoses
+  far: SoldierPoses
 
   /** The palette as exported, with the team marker unpainted. */
   palette: number
@@ -88,12 +93,17 @@ async function loadSoldierModel(world: World, type: UnitType): Promise<SoldierMo
     return registry.add({ name: `${type.name} ${name}`, ...geometry })
   }
 
-  const frames = (prefix: string): SoldierFrames => ({
-    idle: add(`${prefix}idle`),
-    run: [...meshes.keys()]
+  const cycle = (prefix: string): MeshHandle[] =>
+    [...meshes.keys()]
       .filter((name) => name.startsWith(`${prefix}run_`))
       .sort()
-      .map(add),
+      .map(add)
+
+  const roofed = type.formations?.some((formation) => FORMATIONS[formation].roof)
+  const frames = (prefix: string): SoldierPoses => ({
+    idle: add(`${prefix}idle`),
+    run: cycle(prefix),
+    cover: roofed ? { idle: add(`${prefix}cover`), run: cycle(`${prefix}cover_`) } : undefined,
   })
 
   const nearest = ImageFilterMode.Nearest

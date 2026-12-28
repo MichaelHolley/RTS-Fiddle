@@ -10,6 +10,7 @@ import { bodyReach } from '../units/bodyLine'
 import { AttackOrder, Selected, Soldier, Unit } from '../units/components'
 import { footprint, slotToWorld } from '../units/formation'
 import type { Point, SlotOffset } from '../units/formation'
+import { spacingOf } from '../units/heldFormation'
 import { bodyOf } from '../units/movement'
 
 const LIFT = 0.15
@@ -126,7 +127,7 @@ function drawDestinations(world: World): void {
     destination.z = units.destination.z.get(unit)
     if (destination.x === units.center.x.get(unit) && destination.z === units.center.z.get(unit)) continue
 
-    const { spacing } = bodyOf(world, unit)
+    const spacing = spacingOf(world, unit)
     drawFootprint(world, destination, units.facing.get(unit), units.files.get(unit), units.ranks.get(unit), spacing)
   }
 }
@@ -150,7 +151,7 @@ function drawAttackTargets(world: World): void {
       units.facing.get(target),
       units.files.get(target),
       units.ranks.get(target),
-      bodyOf(world, target).spacing,
+      spacingOf(world, target),
       ATTACK_COLOR,
     )
   }
@@ -161,7 +162,7 @@ function drawPreview(world: World): void {
   if (!preview) return
 
   for (const { unit, layout, center, facing } of preview) {
-    drawFootprint(world, center, facing, layout.rows[0].length, layout.rows.length, bodyOf(world, unit).spacing)
+    drawFootprint(world, center, facing, layout.rows[0].length, layout.rows.length, spacingOf(world, unit))
   }
 }
 

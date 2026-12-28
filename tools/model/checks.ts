@@ -1,3 +1,4 @@
+import { FORMATIONS } from '../../src/config'
 import type { UnitType } from '../../src/config'
 import type { GlbAsset, Geometry } from '../../src/scene/gltf'
 import { TEAM_MARKER } from '../../src/units/teamMarker'
@@ -21,14 +22,16 @@ const SMEAR_LIMIT = 0.03
 const STRIDE = 8
 
 /** Rules every soldier GLB must keep for the game to draw it properly. Returns what is wrong with this one. */
-export function checkModel({ meshes, images }: GlbAsset, { body }: UnitType): string[] {
+export function checkModel({ meshes, images }: GlbAsset, { body, formations }: UnitType): string[] {
   const problems: string[] = []
   if (images.length !== 1) problems.push(`has ${images.length} images instead of one palette`)
 
   const runFrames = [...meshes.keys()].filter((name) => name.startsWith('run_')).length
   if (runFrames < MIN_RUN_FRAMES) problems.push(`has ${runFrames} run frames, fewer than ${MIN_RUN_FRAMES}`)
 
-  const poses = ['idle', ...Array.from({ length: runFrames }, (_, i) => `run_${String(i).padStart(2, '0')}`)]
+  const cycle = Array.from({ length: runFrames }, (_, i) => `run_${String(i).padStart(2, '0')}`)
+  const roofed = formations?.some((formation) => FORMATIONS[formation].roof)
+  const poses = ['idle', ...cycle, ...(roofed ? ['cover', ...cycle.map((pose) => `cover_${pose}`)] : [])]
   const expected = new Set(Object.keys(TRIANGLE_LIMITS).flatMap((prefix) => poses.map((pose) => prefix + pose)))
   for (const name of meshes.keys()) if (!expected.has(name)) problems.push(`has an unexpected mesh "${name}"`)
 

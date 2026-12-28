@@ -6,7 +6,7 @@ import bpy
 from mathutils import Vector
 
 glb, output = sys.argv[sys.argv.index("--") + 1 :]
-COLUMNS = ("idle", "run_00", "run_02", "run_04", "run_06", "run_08", "run_10")
+COLUMNS = ("idle", "run_00", "run_02", "run_04", "run_06", "run_08", "run_10", "cover", "cover_run_00", "cover_run_04")
 ROWS = ("", "lod_", "far_")
 SPACING_X, SPACING_Z = 1.5, 2.3
 # From the front right and above, as the player sees soldiers.
@@ -21,6 +21,7 @@ right, up = rotation @ Vector((1, 0, 0)), rotation @ Vector((0, 1, 0))
 meshes = {item.name: item for item in scene.objects if item.type == "MESH"}
 for item in meshes.values():
     item.hide_render = True
+COLUMNS = [name for name in COLUMNS if name in meshes]
 
 # The spacing suits a soldier; bigger models push the rows and columns apart.
 size = max(1, max(max(meshes["idle"].dimensions) / 2, meshes["idle"].dimensions.z / 1.9))

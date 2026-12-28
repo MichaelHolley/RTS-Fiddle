@@ -257,6 +257,11 @@ def pose(rig, action_name, frame):
     scene.frame_set(frame)
 
 
+def covers():
+    """Whether the soldier can raise its shield overhead, for units with a formation that has a `roof`."""
+    return "Cover" in bpy.data.actions
+
+
 def bake(rig, sources):
     run_frames = rig.get("run_frames", RUN_FRAMES)
     frames = []
@@ -264,7 +269,10 @@ def bake(rig, sources):
         source.hide_set(False)
 
         run = []
-        for name, action, frame in [("idle", "Idle", 0)] + [(f"run_{i:02}", "Run", i) for i in range(run_frames)]:
+        poses = [("idle", "Idle", 0)] + [(f"run_{i:02}", "Run", i) for i in range(run_frames)]
+        if covers():
+            poses += [("cover", "Cover", 0)] + [(f"cover_run_{i:02}", "Cover_Run", i) for i in range(run_frames)]
+        for name, action, frame in poses:
             pose(rig, action, frame)
             mesh = evaluated_mesh(source)
             mesh.name = prefix + name
@@ -292,7 +300,7 @@ def export(frames):
 
 
 rig, sources = sources_from_pieces()
-missing = [name for name in ("Idle", "Run") if name not in bpy.data.actions]
+missing = [name for name in ("Idle", "Run", *(["Cover_Run"] if covers() else [])) if name not in bpy.data.actions]
 if missing:
     stop(f"missing action: {', '.join(missing)}")
 

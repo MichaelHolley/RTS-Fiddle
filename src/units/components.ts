@@ -16,6 +16,8 @@ export const Selected = component('Selected', {})
 export const AttackOrder = component('AttackOrder', { target: entity })
 /** On a unit ordered together with slower units: the metres per second it marches at until its next order. */
 export const MarchSpeed = component('MarchSpeed', { speed: f32 })
+/** On a unit holding a formation; `type` is a `FormationId`. */
+export const HeldFormation = component('HeldFormation', { type: u32 })
 
 export const Soldier = component('Soldier', { unit: entity, slotX: f32, slotZ: f32 })
 /** `turn` counts down the ticks a soldier sticks to the side it is passing an obstacle on, its sign being that side. */

@@ -34,4 +34,6 @@ Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sid
 - A halted melee unit with no attack order and no fight around it attacks the unit of the nearest enemy soldier within `MELEE_ENGAGE_RANGE` of its center, as if ordered to (see [controls](controls.md#attack)). So once it destroys the unit it faced, it moves straight on to the next enemy close by instead of standing idle. Any order the player gives takes over.
 - Halted ranged units hold their slots and keep firing; only soldiers already in contact fight back.
 
-There are no attack, defence or charge stats yet; every blow lands.
+Units in a [formation](formations.md) hold their slots instead of brawling, and don't attack on their own.
+
+There are no attack, defence or charge stats yet; every blow lands, though the shields of a formation can soften it.

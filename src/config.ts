@@ -68,6 +68,52 @@ export interface Spacing {
   ranks: number
 }
 
+/** A drill a unit holds until told otherwise. It trades speed and hitting power for cover behind its shields. */
+export interface FormationType {
+  name: string
+  /** Metres between neighbouring files and ranks; two bodies need `SOLDIER_RADIUS * 2`. */
+  spacing: Spacing
+  /** Share of its speed the unit keeps. */
+  pace: number
+  /** Share of their melee damage its soldiers still deal. */
+  strike: number
+
+  shields: {
+    /** Radians either side of the unit's front they cover; `Math.PI` is all round. */
+    arc: number
+    /** Share of the damage they take away, from 0 to 1. Nothing stops an explosion. */
+    melee: number
+    bolts: number
+  }
+  /**
+   * Soldiers inside the block raise their shields overhead, and those on its edges turn theirs outward while it stands.
+   * The models of units drilled in it need the `cover` poses, see `docs/pipeline/soldier-model.md`.
+   */
+  roof?: boolean
+}
+
+export const FormationId = { ShieldWall: 0, Turtle: 1 } as const
+export type FormationId = (typeof FormationId)[keyof typeof FormationId]
+
+export const FORMATIONS: Record<FormationId, FormationType> = {
+  [FormationId.ShieldWall]: {
+    name: 'Shield wall',
+    spacing: { files: 1.1, ranks: 1.2 },
+    pace: 0.6,
+    strike: 0.9,
+    shields: { arc: Math.PI / 3, melee: 0.6, bolts: 0.5 },
+  },
+
+  [FormationId.Turtle]: {
+    name: 'Turtle',
+    spacing: { files: 1.1, ranks: 1.1 },
+    pace: 0.5,
+    strike: 0.4,
+    shields: { arc: Math.PI, melee: 0, bolts: 0.75 },
+    roof: true,
+  },
+}
+
 export interface UnitType {
   name: string
   /** Soldiers in a full-strength unit. */
@@ -85,6 +131,8 @@ export interface UnitType {
   melee: MeleeStats
   /** Present on unit types that fire lasers. */
   ranged?: RangedStats
+  /** The formations it is drilled in. */
+  formations?: readonly FormationId[]
 }
 
 /** Radius of a soldier on foot, and of what every body keeps clear of obstacles. */
@@ -131,6 +179,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     body: SOLDIER_BODY,
     health: 60,
     melee: { damage: 12, interval: 1.2 },
+    formations: [FormationId.ShieldWall, FormationId.Turtle],
   },
 
   [UnitTypeId.Outrider]: {
@@ -1522,6 +1571,8 @@ export const KEYS = {
   selectAll: ['KeyA'],
   split: ['KeyX'],
   join: ['KeyC'],
+  shieldWall: ['KeyV'],
+  turtle: ['KeyB'],
   lodDebug: ['KeyL'],
 
   pause: ['Space', 'KeyP', 'Pause'],

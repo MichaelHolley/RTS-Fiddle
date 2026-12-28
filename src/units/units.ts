@@ -5,7 +5,17 @@ import { FactionId, SOLDIER_OUTLINE } from '../config'
 import { CelMaterialPlugin } from '../scene/celMaterial'
 import { WorldPlugin } from '../scene/world'
 import { AnimationSystem } from './animation'
-import { AttackOrder, Combatant, MarchSpeed, MoveTarget, Selected, Soldier, SoldierAnimation, Unit } from './components'
+import {
+  AttackOrder,
+  Combatant,
+  HeldFormation,
+  MarchSpeed,
+  MoveTarget,
+  Selected,
+  Soldier,
+  SoldierAnimation,
+  Unit,
+} from './components'
 import { LodDebugSystem } from './lodDebug'
 import { loadSoldierModels, SoldierModels } from './model'
 import { MoveSystem, UnitSystem } from './movement'
@@ -39,7 +49,17 @@ export const UnitsPlugin: Plugin = {
   name: 'RtsUnits',
   dependencies: [WorldPlugin, CelMaterialPlugin, OutlinePlugin],
   recovery: 'stateless',
-  components: [Unit, Selected, AttackOrder, MarchSpeed, Soldier, MoveTarget, SoldierAnimation, Combatant],
+  components: [
+    Unit,
+    Selected,
+    AttackOrder,
+    MarchSpeed,
+    HeldFormation,
+    Soldier,
+    MoveTarget,
+    SoldierAnimation,
+    Combatant,
+  ],
   systems: [UnitSystem, MoveSystem, SeparationSystem, TerrainContactSystem, AnimationSystem, LodDebugSystem],
   async initialize(world) {
     await loadSoldierModels(world)

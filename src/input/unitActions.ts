@@ -1,9 +1,10 @@
 import { Devices, InputPlugin } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { isFollowing, toggleFollowing } from '../camera/follow'
-import { KEYS, UNIT_SPLIT_MIN_SOLDIERS } from '../config'
+import { FormationId, FORMATIONS, KEYS, UNIT_SPLIT_MIN_SOLDIERS, UNIT_TYPES } from '../config'
 import { ICONS } from '../ui/pixelArt'
 import { CommandPlugin, CommandSystem } from './commands'
+import { canForm, isFormed, toggleFormation } from './formations'
 import { anyKey } from './keys'
 import { canJoin, canSplit, joinSelected, splitSelected } from './reorganize'
 import { selectedCount } from './selection'
@@ -18,6 +19,20 @@ export interface UnitAction {
   run(world: World): void
   /** For an action that stays on until picked again: whether it is on, which lights up its button. */
   active?(world: World): boolean
+}
+
+function formationAction(formation: FormationId, icon: string, keys: readonly string[]): UnitAction {
+  const drilled = Object.values(UNIT_TYPES).filter(({ formations }) => formations?.includes(formation))
+
+  return {
+    label: FORMATIONS[formation].name,
+    icon,
+    keys,
+    available: (world) => canForm(world, formation),
+    requirement: `Needs a ${drilled.map(({ name }) => name).join(' or ')} unit`,
+    run: (world) => toggleFormation(world, formation),
+    active: (world) => isFormed(world, formation),
+  }
 }
 
 /** What selected units can be told to do. An entry here gets both its hotkey and its button in the action panel. */
@@ -38,6 +53,8 @@ export const UNIT_ACTIONS = {
     requirement: 'Needs two units of the same type and faction',
     run: joinSelected,
   },
+  shieldWall: formationAction(FormationId.ShieldWall, ICONS.shieldWall, KEYS.shieldWall),
+  turtle: formationAction(FormationId.Turtle, ICONS.turtle, KEYS.turtle),
   follow: {
     label: 'Follow',
     icon: ICONS.camera,

@@ -4,7 +4,19 @@ import { createChecks } from '../sim/checks'
 import { BattleSetup, startingSoldiers } from './battleSetup'
 import { hurtAround } from './combat/blast'
 import { CombatPlugin } from './combat/combat'
-import { FactionId, FIELD, OBSTACLE_GAP, PROP_TYPES, PropId, UNIT_TYPES, UnitTypeId } from './config'
+import { pastShields } from './combat/shields'
+import {
+  FactionId,
+  FIELD,
+  FormationId,
+  FORMATIONS,
+  OBSTACLE_GAP,
+  PROP_TYPES,
+  PropId,
+  UNIT_TYPES,
+  UnitTypeId,
+} from './config'
+import { setFormation } from './input/formations'
 import { createObstacleField, obstacleAt, placeObstacle } from './terrain/collision'
 import { alongCourse, coursePoint } from './terrain/course'
 import { crossingDistance, crossingPoint, isOnCrossing } from './terrain/crossings'
@@ -34,6 +46,8 @@ const MAX_SECONDS = 300
 /** Enough to march through a field, and for the check on soldiers that never reach their slot. */
 const MARCH_SECONDS = 70
 const TICKS_PER_SECOND = 60
+/** Enough for a unit to change its spacing. */
+const FORM_UP_SECONDS = 20
 /** Maps with water, ice and lava rivers; most of them have a bridge as well. */
 const RIVER_SEEDS = [2, 3, 5, 6, 7]
 /** Metres a unit marches over the river, enough to form up on either side. */
@@ -152,6 +166,47 @@ test('a blast hurts enemies less the further away they stand, and spares its own
   expect(byDistance.every(({ left }, i) => i === 0 || left >= byDistance[i - 1].left)).toBe(true)
   expect(byDistance.every(({ left, distance }) => left < health === distance < radius)).toBe(true)
 })
+
+test.each(Object.values(FormationId))(
+  'formation %d keeps everyone in place and only covers where it says',
+  (formation) => {
+    const world = startBattle(1, [UnitTypeId.Vanguard])
+    const [unit] = world.query(UNITS)
+    const units = world.storage(Unit)
+    const { slotX, slotZ, unit: owner } = world.storage(Soldier)
+    const { translation } = world.storage(Transform)
+    const members = Array.from(world.query(SOLDIERS)).filter((eid) => owner.get(eid) === unit)
+    const slots = (): number[][] => members.map((eid) => [slotX.get(eid), slotZ.get(eid)])
+    const open = slots()
+
+    setFormation(world, unit, formation)
+    const problems: string[] = []
+    const check = createChecks(world, (rule, detail) => problems.push(`${rule}: ${detail}`))
+    for (let second = 1; second <= FORM_UP_SECONDS; second++) {
+      runTicks(world, TICKS_PER_SECOND)
+      check(second)
+    }
+    expect(problems).toEqual([])
+
+    const { spacing, shields } = FORMATIONS[formation]
+    expect(Math.max(...slots().map(([x]) => x))).toBeCloseTo(((units.files.get(unit) - 1) / 2) * spacing.files)
+
+    for (const attack of ['melee', 'bolts'] as const) {
+      for (const angle of [0, Math.PI / 2, Math.PI]) {
+        const from = localToWorld({ x: 0, z: 0 }, units.facing.get(unit) + angle - Math.PI / 2, 10, 0)
+        const [x, z] = [translation.x.get(members[0]) + from.x, translation.z.get(members[0]) + from.z]
+        const left = angle <= shields.arc ? 1 - shields[attack] : 1
+        expect(pastShields(world, members[0], x, z, attack, 1)).toBeCloseTo(left)
+      }
+    }
+
+    setFormation(world, unit, null)
+    slots().forEach(([x, z], i) => {
+      expect(x).toBeCloseTo(open[i][0])
+      expect(z).toBeCloseTo(open[i][1])
+    })
+  },
+)
 
 test(
   'a unit marches along rows of solar panels without leaving anyone behind',

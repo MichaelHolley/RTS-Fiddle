@@ -9,7 +9,9 @@ import type { CellGrid } from '../units/cellGrid'
 import { Combatant, MoveTarget, Soldier, Unit } from '../units/components'
 import { slotToWorld } from '../units/formation'
 import type { Point } from '../units/formation'
+import { formationOf } from '../units/heldFormation'
 import { bodyOf, headingOf, MoveSystem, UnitScratch, UnitSystem } from '../units/movement'
+import { pastShields } from './shields'
 
 const SOLDIERS = [Soldier, Combatant]
 
@@ -136,6 +138,7 @@ function collect(world: World, grids: FactionGrid[]): void {
  * Soldiers within `MELEE_REACH` of an enemy trade blows, whether their unit is marching or not. Soldiers of a halted
  * melee unit leave their slot to close with enemies within `MELEE_SEEK_RADIUS` of it, so two blocks that meet dissolve
  * into a brawl as in Total War; the leash to the slot stops them chasing a fleeing enemy across the map.
+ * Soldiers in formation keep their slots and only fight who comes within reach.
  * A marching unit halts the moment it first makes contact; ordered away afterwards, it disengages.
  */
 function engage(world: World): void {
@@ -165,7 +168,8 @@ function engage(world: World): void {
       const unit = soldiers.unit.get(eid)
       const type = UNIT_TYPES[units.type.get(unit) as UnitTypeId]
       const halted = !marching.has(unit)
-      const seeks = halted && !type.ranged
+      const formation = formationOf(world, unit)
+      const seeks = halted && !type.ranged && !formation
       // Metres to the middle of a soldier on foot whose body touches this one's.
       const bodies = type.body.radius + SOLDIER_RADIUS
 
@@ -212,7 +216,9 @@ function engage(world: World): void {
         const cooldown = walker ? combatants.stomp : combatants.cooldown
         if (cooldown.get(eid) <= 0) {
           const target = foe.eids[foeIndex]
-          combatants.health.set(target, combatants.health.get(target) - type.melee.damage)
+          const damage = type.melee.damage * (formation?.strike ?? 1)
+          const dealt = pastShields(world, target, x, z, 'melee', damage)
+          combatants.health.set(target, combatants.health.get(target) - dealt)
           cooldown.set(eid, cooldownAfter(world, type.melee.interval))
         }
 

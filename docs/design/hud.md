@@ -22,9 +22,9 @@ The top-right buttons pause and pick a speed from `GAME_SPEEDS`, the same as the
 
 ## Unit actions
 
-While units are selected, a panel at the bottom left shows what they can be told to do, one button per entry of `UNIT_ACTIONS`, with its icon, name and hotkey: [Split](controls.md#split), [Join](controls.md#join) and [Follow](controls.md#follow). The buttons are bare plastic, because the selection can mix factions, and do the same as the keys, also while paused.
+While units are selected, a panel at the bottom left shows what they can be told to do, one button per entry of `UNIT_ACTIONS`, with its icon, name and hotkey: [Split](controls.md#split), [Join](controls.md#join), the [formations](formations.md) Shield wall and Turtle, and [Follow](controls.md#follow). The buttons are bare plastic, because the selection can mix factions, and do the same as the keys, also while paused.
 
-Follow stays on until it is ended, so its button is yellow and pressed in while the camera follows, like the chosen game speed.
+Follow stays on until it is ended, so its button is yellow and pressed in while the camera follows, like the chosen game speed. A formation's button is lit the same way while every selected unit that knows the formation holds it.
 
 An action the selection can't take is greyed out instead of hidden, so buttons keep their places; hovering it says what it needs. The unit cards wrap rather than run into the panel, and in a narrow window it stands above them.
 
@@ -48,7 +48,7 @@ Each card is a movement tray, the base that carries a block of tabletop miniatur
 - the unit's control group keys, bottom right;
 - a mark ahead of the front rank: an arrow while moving, three spearheads on an attack order, a jagged battle line in melee.
 
-Selected units' cards turn white. Click a card to select its unit, Shift+click to add or remove it, and double-click to select every unit of its type and faction, mirroring the battlefield controls. Hovering a card shows its type and numbers above the tray.
+Selected units' cards turn white. Click a card to select its unit, Shift+click to add or remove it, and double-click to select every unit of its type and faction, mirroring the battlefield controls. Hovering a card shows its type, numbers and formation above the tray.
 
 In a narrow window the cards shrink and wrap, and the balance bar moves left to make room for the speed buttons.
 

@@ -551,7 +551,7 @@ body {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 880px) {
   /* The actions move above the cards. */
   #bottom {
     grid-template-columns: 1fr;

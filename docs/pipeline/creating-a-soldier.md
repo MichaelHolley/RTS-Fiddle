@@ -26,6 +26,7 @@ To change an existing soldier, open its `.blend`, edit the pieces concerned and 
 | `Rig`                | The skeleton. Joints may move to fit the body; bone names and parents may not change                                                       |
 | `Pieces`             | Collection with one mesh object per part: `Helmet`, `Chest`, `Shin_L`…                                                                     |
 | `Idle`, `Run`        | Actions. `Idle` uses frame 0, `Run` frames 0 to 11 (see `RUN_FRAMES` in `tools/model/export.py`). The base's are the Trooper's rifle poses |
+| `Cover`, `Cover_Run` | Optional actions with the shield overhead, frame for frame like `Idle` and `Run`. Only the Vanguard has them, for its turtle               |
 | `Soldier`, `palette` | The only material and its image. The game draws a soldier with one material                                                                |
 
 The soldier is in metres, faces -Y and stands on Z = 0. Apply each piece's scale.

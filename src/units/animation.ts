@@ -2,6 +2,7 @@ import { MeshInstance, Transform } from '@dylanebert/shallot'
 import type { System, World } from '@dylanebert/shallot'
 import { RUN_MIN_SPEED } from '../config'
 import { Soldier, SoldierAnimation, Unit } from './components'
+import { holdsRoof } from './heldFormation'
 import { cameraPosition, soldierDetail, SoldierModels } from './model'
 import { bodyOf, headingOf, headingOffset } from './movement'
 import { TerrainContactSystem } from './terrainContact'
@@ -37,7 +38,8 @@ function animateSoldiers(world: World): void {
     animation.lastZ.set(eid, z)
 
     const model = models[unitType.get(unit)]
-    const { idle, run } = model[soldierDetail(camera, body, x, y, z)]
+    const poses = model[soldierDetail(camera, body, x, y, z)]
+    const { idle, run } = poses.cover && holdsRoof(world, eid, unit) ? poses.cover : poses
 
     let wanted = idle
     if (step > minStep) {

@@ -1,6 +1,6 @@
 import type { World } from '@dylanebert/shallot'
 import { UNIT_SPLIT_MIN_SOLDIERS } from '../config'
-import { MoveTarget, Soldier, Unit } from '../units/components'
+import { HeldFormation, MoveTarget, Soldier, Unit } from '../units/components'
 import { planJoin, planSplit, slotToWorld } from '../units/formation'
 import type { UnitPlan } from '../units/formation'
 import { issueOrders, selectedPoses, soldiersByUnit, unitPose } from './commands'
@@ -74,6 +74,9 @@ export function splitSelected(world: World): void {
     const [left, right] = planSplit(unitPose(world, unit, members.length))
     const half = world.create()
     world.add(half, Unit, { type: type.get(unit), faction: faction.get(unit) })
+    if (world.has(unit, HeldFormation)) {
+      world.add(half, HeldFormation, { type: world.storage(HeldFormation).type.get(unit) })
+    }
 
     const leftCount = left.layout.rows.reduce((sum, row) => sum + row.length, 0)
     members.sort((a, b) => soldiers.slotX.get(a.eid) - soldiers.slotX.get(b.eid))

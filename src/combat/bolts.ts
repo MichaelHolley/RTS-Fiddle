@@ -8,6 +8,7 @@ import { Combatant } from '../units/components'
 import { MoveSystem } from '../units/movement'
 import { hurtAround, showBlast } from './blast'
 import { EngagementSystem } from './engagement'
+import { pastShields } from './shields'
 
 export type Vec3 = [number, number, number]
 
@@ -73,7 +74,10 @@ function advanceBolts(world: World): void {
     if (bolt.travelled < bolt.distance) continue
 
     const target = bolt.target === 0 ? 0 : world.resolve(bolt.target)
-    if (target !== 0 && world.has(target, Combatant)) health.set(target, health.get(target) - bolt.damage)
+    if (target !== 0 && world.has(target, Combatant)) {
+      const damage = pastShields(world, target, bolt.from[0], bolt.from[2], 'bolts', bolt.damage)
+      health.set(target, health.get(target) - damage)
+    }
     if (bolt.blast) burst(world, bolt, bolt.blast)
 
     bolts[i] = bolts[bolts.length - 1]

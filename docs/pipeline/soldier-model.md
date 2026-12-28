@@ -16,6 +16,7 @@ They are built from pieces, as described in `docs/pipeline/creating-a-soldier.md
 ## GLB layout
 
 - Static meshes `idle` (the Trooper aims in it, the Vanguard braces behind its shield) and `run_00`…`run_NN`: Y up, facing +Z, feet at the origin.
+- For unit types with a formation that has a `roof`: `cover` and `cover_run_00`…, the same poses with the shield held overhead. They double the download, so no other model has them.
 - The same set prefixed `lod_`, with fewer triangles, and prefixed `far_`, with a few hundred.
 - All meshes share one embedded palette PNG that their UVs point into.
 - Team-colored parts use a pure magenta palette cell. The game replaces exactly that color with each faction's `color` when it loads the model, and refuses a model without it. Use magenta for nothing else.

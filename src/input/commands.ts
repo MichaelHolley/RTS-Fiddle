@@ -5,6 +5,8 @@ import type { UnitTypeId } from '../config'
 import { AttackOrder, MarchSpeed, Soldier, Unit } from '../units/components'
 import { assignSlots, gridLayout, planFrontage, planMove } from '../units/formation'
 import type { Placed, Point, UnitPlan, UnitPose } from '../units/formation'
+import { spacingOf } from '../units/heldFormation'
+import { ownSpeed } from '../units/movement'
 import { UnitsPlugin } from '../units/units'
 import { pickGround } from './ground'
 import { pickUnit, selectedCount, selectedUnits, SelectionPlugin } from './selection'
@@ -37,7 +39,7 @@ export function soldiersByUnit(world: World, units: readonly number[]): Map<numb
 
 export function unitPose(world: World, unit: number, count: number): UnitPose {
   const { center, facing, files, type } = world.storage(Unit)
-  const { body, ranged } = UNIT_TYPES[type.get(unit) as UnitTypeId]
+  const { ranged } = UNIT_TYPES[type.get(unit) as UnitTypeId]
 
   return {
     unit,
@@ -46,7 +48,7 @@ export function unitPose(world: World, unit: number, count: number): UnitPose {
     facing: facing.get(unit),
     count,
     files: files.get(unit),
-    spacing: body.spacing,
+    spacing: spacingOf(world, unit),
     ranged: ranged !== undefined,
   }
 }
@@ -116,11 +118,8 @@ export function issueOrders(world: World, plans: readonly UnitPlan[]): void {
 function issueGroupOrders(world: World, plans: readonly UnitPlan[]): void {
   issueOrders(world, plans)
 
-  const { type } = world.storage(Unit)
-  const speedOf = (unit: number): number => UNIT_TYPES[type.get(unit) as UnitTypeId].speed
-
-  const speed = Math.min(...plans.map((plan) => speedOf(plan.unit)))
-  for (const { unit } of plans) if (speedOf(unit) > speed) world.add(unit, MarchSpeed, { speed })
+  const speed = Math.min(...plans.map((plan) => ownSpeed(world, plan.unit)))
+  for (const { unit } of plans) if (ownSpeed(world, unit) > speed) world.add(unit, MarchSpeed, { speed })
 }
 
 /**

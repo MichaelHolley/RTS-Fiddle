@@ -4,6 +4,7 @@ import type { FactionId, UnitTypeId } from '../config'
 import { Melee } from '../combat/engagement'
 import { ControlGroups, selectedUnits, SelectionRequest, unitsLike } from '../input/selection'
 import { AttackOrder, Selected, Unit } from '../units/components'
+import { formationOf } from '../units/heldFormation'
 import { cssColor, hudButton, part, setLabel, setText } from './dom'
 import { formationGlyph } from './formationGlyph'
 import { addPath, icon, ICONS, pixelSvg, STATE_MARK_SIZE, STATE_MARKS } from './pixelArt'
@@ -143,8 +144,10 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
         card.health.style.width = width
       }
 
+      const formation = formationOf(world, unit)
+      const held = formation ? `, ${formation.name.toLowerCase()}` : ''
       const status = state ? `, ${STATE_TEXT[state]}` : ''
-      const summary = `${stats.name}, ${soldiers === 1 ? '1 soldier' : `${soldiers} soldiers`}, ${Math.round(fraction * 100)}% health${status}`
+      const summary = `${stats.name}, ${soldiers === 1 ? '1 soldier' : `${soldiers} soldiers`}, ${Math.round(fraction * 100)}% health${held}${status}`
       setLabel(card.root, summary)
       if (card.root.matches(':hover')) captions[faction] = summary
     }

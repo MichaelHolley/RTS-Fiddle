@@ -2,7 +2,7 @@ import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
 import { MELEE_ENGAGE_RANGE, UNIT_TYPES } from '../config'
 import type { UnitTypeId } from '../config'
-import { AttackOrder, MarchSpeed, Soldier, Unit } from '../units/components'
+import { AttackOrder, HeldFormation, MarchSpeed, Soldier, Unit } from '../units/components'
 import { AttackSystem } from './attack'
 import { Melee } from './engagement'
 
@@ -53,6 +53,7 @@ function measureUnits(world: World, bounds: Map<number, UnitBounds>): void {
 /**
  * Total War with guard mode off: a halted melee unit with no attack order and no fight attacks the unit of the
  * nearest enemy soldier within `MELEE_ENGAGE_RANGE` of its center, so it moves on to the next enemy after a kill.
+ * A unit in formation stays where it was put.
  * Reads last tick's melee state, so a unit is only idle once the fight around it has ended.
  */
 function autoEngage(world: World): void {
@@ -62,7 +63,7 @@ function autoEngage(world: World): void {
   const idle: number[] = []
   for (const unit of world.query(UNITS)) {
     if (world.has(unit, AttackOrder) || engaged.has(unit) || closing.has(unit)) continue
-    if (UNIT_TYPES[units.type.get(unit) as UnitTypeId].ranged) continue
+    if (UNIT_TYPES[units.type.get(unit) as UnitTypeId].ranged || world.has(unit, HeldFormation)) continue
 
     const x = units.center.x.get(unit)
     const z = units.center.z.get(unit)

@@ -18,6 +18,7 @@ import { Obstacles } from '../terrain/obstacles'
 import { MarchSpeed, MoveTarget, Soldier, Unit } from './components'
 import { slotToWorld } from './formation'
 import type { Point, SlotOffset } from './formation'
+import { formationOf, slotHeading } from './heldFormation'
 
 const ARRIVE_DISTANCE = 0.1
 
@@ -112,9 +113,15 @@ function typeSpeed(world: World, unit: number): number {
 /** Soldiers walk a little faster than their unit, to stay in their slots. Walkers lead theirs. */
 const usualPace = (walker = false): number => (walker ? 1 : SOLDIER_CATCH_UP)
 
+/** Metres per second a unit marches at on its own, in the formation it holds. */
+export function ownSpeed(world: World, unit: number): number {
+  return typeSpeed(world, unit) * (formationOf(world, unit)?.pace ?? 1)
+}
+
 /** Metres per second a unit marches at, on its own or with others. */
 export function unitSpeed(world: World, unit: number): number {
-  return world.has(unit, MarchSpeed) ? world.storage(MarchSpeed).speed.get(unit) : typeSpeed(world, unit)
+  const own = ownSpeed(world, unit)
+  return world.has(unit, MarchSpeed) ? Math.min(world.storage(MarchSpeed).speed.get(unit), own) : own
 }
 
 function isIdle(world: World, unit: number): boolean {
@@ -283,7 +290,7 @@ function updateUnits(world: World): void {
     pushOutOfObstacles(obstacles, slot, SOLDIER_RADIUS)
     const drift = Math.hypot(slot.x - translation.x.get(eid), slot.z - translation.z.get(eid))
     if (!world.has(eid, MoveTarget) && drift <= UNIT_DRIFT_DISTANCE) continue
-    setMoveTarget(world, eid, slot, units.facing.get(unit))
+    setMoveTarget(world, eid, slot, slotHeading(world, eid, unit))
   }
 
   centerOnWalkers(world)

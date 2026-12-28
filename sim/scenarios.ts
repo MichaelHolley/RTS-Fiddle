@@ -1,5 +1,5 @@
 import { Transform } from '@dylanebert/shallot'
-import { FactionId, KEYS, SiteId, UnitTypeId } from '../src/config'
+import { FactionId, FormationId, FORMATIONS, KEYS, SiteId, UnitTypeId } from '../src/config'
 import type { BattleSetup } from '../src/battleSetup'
 import { findObstacles } from '../src/terrain/collision'
 import { coursePoint } from '../src/terrain/course'
@@ -10,6 +10,7 @@ import { Terrain } from '../src/terrain/heightmap'
 import { Layout } from '../src/terrain/layout'
 import { Obstacles } from '../src/terrain/obstacles'
 import type { Point } from '../src/units/formation'
+import { formationOf } from '../src/units/heldFormation'
 import type { Battle } from './battle'
 
 export interface Scenario {
@@ -177,6 +178,52 @@ export const SCENARIOS: Record<string, Scenario> = {
       if (ford) await marchAcross(battle, units[1], ford, 'ford')
       const bridge = crossings.find(({ bridge: bridged }) => bridged)
       if (bridge) await marchAcross(battle, units[1], bridge, 'bridge')
+    },
+  },
+
+  formations: {
+    description: 'Shield wall and turtle by key and by button, on the march, through a split and join, and in a fight',
+    armies: { [Blue]: [Vanguard], [Red]: [Trooper] },
+    async play(battle) {
+      const [unit] = battle.units(Blue)
+      const [shieldWall] = KEYS.shieldWall
+      const blue = battle.strength()[Blue]
+      const formations = (): (string | undefined)[] =>
+        battle.units(Blue).map((own) => formationOf(battle.world, own)?.name)
+      const expectAll = (what: string, name?: string): void =>
+        battle.expect(
+          what,
+          formations().every((held) => held === name),
+          formations().join(', '),
+        )
+
+      battle.select([unit])
+      battle.key(shieldWall)
+      expectAll('the key forms a shield wall', FORMATIONS[FormationId.ShieldWall].name)
+      await battle.run(20)
+      await battle.shot('shield-wall', { at: battle.center(unit), distance: 22 })
+
+      battle.clickAction('turtle')
+      expectAll('the button forms a turtle', FORMATIONS[FormationId.Turtle].name)
+      await battle.run(20)
+      await battle.shot('turtle', { at: battle.center(unit), distance: 22 })
+
+      battle.clickAction('split')
+      expectAll('both halves stay in formation', FORMATIONS[FormationId.Turtle].name)
+      battle.select(battle.units(Blue))
+      battle.clickAction('join')
+      expectAll('the joined unit stays in formation', FORMATIONS[FormationId.Turtle].name)
+      battle.expect('no soldier is lost reorganizing', battle.strength()[Blue] === blue)
+
+      const { x, z } = battle.center(unit)
+      await marchTo(battle, battle.units(Blue), { x: x + 40, z }, 60)
+      await battle.run(20)
+      await battle.shot('marched', { at: battle.center(battle.units(Blue)[0]), distance: 22 })
+
+      battle.clickAction('turtle')
+      expectAll('the button ends the turtle')
+      battle.clickAction('shieldWall')
+      await battle.fight(300)
     },
   },
 
