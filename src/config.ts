@@ -1501,8 +1501,10 @@ export const LIGHTING = {
 
   /** Metres from the camera that receive shadows, enough to cover the view at `CAMERA.maxDistance`. */
   shadowDistance: 350,
-  /** Metres covered by the sharpest shadow cascade. */
-  firstShadowCascade: 30,
+  /** Shadow maps (cascades), the first one sharp and the rest coarser; each draws the soldiers again. */
+  shadowCascades: 2,
+  /** Metres the sharp shadows reach: at least `min`, and `perZoom` times the camera's distance. */
+  sharpShadows: { min: 60, perZoom: 1.4 },
 
   /** Metres around a point that ambient occlusion searches for nearby geometry. */
   occlusionRadius: 1.5,

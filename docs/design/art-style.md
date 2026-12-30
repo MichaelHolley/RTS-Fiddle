@@ -4,7 +4,7 @@ The battlefield should look like a painted tabletop miniature: bright, warm and 
 
 ## Light
 
-- A warm, fairly low sun (`LIGHTING`) casts long shadows from soldiers, trees and rocks, so height and position read clearly.
+- A warm, fairly low sun (`LIGHTING`) casts long shadows from soldiers, trees and rocks, so height and position read clearly. Shadows are sharp as far as the camera looks (`LIGHTING.sharpShadows`) and coarse beyond, where small ones fade out.
 - A blue sky light fills the shadows, so they look cool rather than grey.
 - Ambient occlusion darkens the places where objects meet the ground or each other: under canopies, around rocks, at soldiers' feet. It is what makes the scene look solid instead of floating.
 - Light falls off in `CEL_SHADING` flat bands instead of a smooth gradient, on the ground, props and soldiers alike. This is the painted, pixel-art shading of the reference, while each surface keeps its own colour.

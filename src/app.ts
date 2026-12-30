@@ -9,6 +9,7 @@ import { SelectionPlugin } from './input/selection'
 import { SwitchSidePlugin } from './input/switchSide'
 import { PropsPlugin } from './props/props'
 import { UnitActionPlugin } from './input/unitActions'
+import { SunShadowsPlugin } from './scene/sunShadows'
 import { TiltShiftPlugin } from './scene/tiltShift'
 import { WorldPlugin } from './scene/world'
 import { TerrainPlugin } from './terrain/terrain'
@@ -21,6 +22,7 @@ export const RtsPlugin: Plugin = {
   dependencies: [
     WorldPlugin,
     TiltShiftPlugin,
+    SunShadowsPlugin,
     TerrainPlugin,
     PropsPlugin,
     RtsCameraPlugin,

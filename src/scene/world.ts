@@ -36,7 +36,7 @@ function createLights(world: World): void {
     illuminance: LIGHTING.sunIlluminance * sunlight,
     shadowMapsEnabled: 1,
     maximumDistance: LIGHTING.shadowDistance,
-    firstCascadeFarBound: LIGHTING.firstShadowCascade,
+    numCascades: LIGHTING.shadowCascades,
   })
   world.add(sun, SunDisk)
 }
