@@ -1,9 +1,10 @@
 import type { System, World } from '@dylanebert/shallot'
 import { ATTACK_APPROACH, UNIT_TYPES } from '../config'
-import type { UnitTypeId } from '../config'
+import type { FactionId, UnitTypeId } from '../config'
 import { AttackOrder, Unit } from '../units/components'
 import { UnitSystem } from '../units/movement'
 import { Melee } from './engagement'
+import { canSee } from './sight'
 
 const ATTACKERS = [Unit, AttackOrder]
 
@@ -23,7 +24,8 @@ function halt(world: World, unit: number): void {
 /**
  * Total War attack order: melee units march at the target, following it until their soldiers make contact, and chase
  * again once the fight around them ends. Ranged units close to `ATTACK_APPROACH` of their range and hold there.
- * Units already fighting hold where they are, whoever they fight. The order ends when the target is destroyed.
+ * Units already fighting hold where they are, whoever they fight. Out of sight, the target is hunted where it was last
+ * seen. The order ends there if it doesn't show up again, or when it is destroyed.
  */
 function pursue(world: World): void {
   const units = world.storage(Unit)
@@ -44,6 +46,12 @@ function pursue(world: World): void {
 
     const x = units.center.x.get(unit)
     const z = units.center.z.get(unit)
+    const halted = x === units.destination.x.get(unit) && z === units.destination.z.get(unit)
+    if (!canSee(world, units.faction.get(unit) as FactionId, target)) {
+      if (halted) ended.push(unit)
+      continue
+    }
+
     const dx = units.center.x.get(target) - x
     const dz = units.center.z.get(target) - z
     const distance = Math.hypot(dx, dz)
@@ -56,7 +64,6 @@ function pursue(world: World): void {
       continue
     }
 
-    const halted = x === units.destination.x.get(unit) && z === units.destination.z.get(unit)
     if (halted && distance <= ranged.range) continue
     const advance = Math.max(distance - ranged.range * ATTACK_APPROACH, 0) / distance
     marchTo(world, unit, x + dx * advance, z + dz * advance, facing)

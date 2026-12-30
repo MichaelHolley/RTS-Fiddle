@@ -10,6 +10,7 @@ import { BURST_HEIGHT, showBlast } from './blast'
 import { BoltSystem, launchBolt } from './bolts'
 import type { Vec3 } from './bolts'
 import { cooldownAfter, Melee } from './engagement'
+import { canSee, giveAway } from './sight'
 
 const UNITS = [Unit]
 const SOLDIERS = [Soldier, Combatant]
@@ -55,6 +56,7 @@ const canReach = ({ range, minRange = 0 }: RangedStats, distance: number): boole
   distance <= range && distance >= minRange
 
 // Total War infantry only fire standing still: at their attack order's target, otherwise the nearest enemy unit in range.
+// Any friend who sees the enemy will do.
 function pickTargets(world: World, targets: Map<number, number>): void {
   targets.clear()
   const { marching } = world.resource(UnitScratch)
@@ -69,9 +71,11 @@ function pickTargets(world: World, targets: Map<number, number>): void {
   for (const unit of all) {
     const ranged = rangedStats(world, unit)
     if (!ranged || marching.has(unit)) continue
+    const side = faction.get(unit) as FactionId
     const ordered = world.has(unit, AttackOrder) ? orders.target.get(unit) : 0
     if (ordered !== 0) {
-      const inRange = world.has(ordered, Unit) && canReach(ranged, distanceBetween(unit, ordered))
+      const inSight = world.has(ordered, Unit) && canSee(world, side, ordered)
+      const inRange = inSight && canReach(ranged, distanceBetween(unit, ordered))
       if (inRange) targets.set(unit, ordered)
       // A walker held up on its way fires at whoever is near instead.
       if (inRange || !(bodyOf(world, unit).walker && engaged.has(unit))) continue
@@ -79,7 +83,7 @@ function pickTargets(world: World, targets: Map<number, number>): void {
 
     let nearest = ranged.range
     for (const other of all) {
-      if (faction.get(other) === faction.get(unit)) continue
+      if (faction.get(other) === side || !canSee(world, side, other)) continue
       const distance = distanceBetween(unit, other)
       if (distance > nearest || !canReach(ranged, distance)) continue
       nearest = distance
@@ -176,6 +180,8 @@ function fire(world: World): void {
     const { walker } = bodyOf(world, unit)
     const victims = members.get(enemy)
     if (!victims) continue
+
+    let gaveFire = false
     for (const eid of members.get(unit) ?? []) {
       if (fighting.has(eid) && !walker) continue
       if (ranged.arc !== undefined && !bringToBear(world, eid, enemy, ranged.arc)) continue
@@ -186,8 +192,13 @@ function fire(world: World): void {
         const victim = victims[Math.floor(roll() * victims.length)]
         if (shoot(world, eid, from, victim, ranged, faction.get(unit) as FactionId)) fired = true
       }
-      if (fired) cooldown.set(eid, cooldownAfter(world, ranged.interval))
+      if (!fired) continue
+      gaveFire = true
+      cooldown.set(eid, cooldownAfter(world, ranged.interval))
     }
+
+    // Bolts never come out of nowhere.
+    if (gaveFire) giveAway(world, unit)
   }
 }
 

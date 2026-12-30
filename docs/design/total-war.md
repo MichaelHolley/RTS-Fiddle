@@ -15,7 +15,10 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). N
 - **Switching sides** ([controls](controls.md#sides)): a debug aid; Total War gives the enemy to the AI, which doesn't exist here yet.
 - **Enemies can't be selected** ([controls](controls.md#select)): Total War shows an enemy unit's details on a click. Here there are none to show beyond its card and health bar.
 - **Artillery strike spares friends** ([artillery](artillery.md)): the bombardments of Total War: Warhammer hurt everyone they hit. Here the strike follows the rule for all fire, that only enemies are hurt.
-- **No friendly fire or line of sight** ([combat](combat.md#ranged-fire)): bolts only damage their target and pass through hills, friends and obstacles.
+- **No friendly fire or line of fire** ([combat](combat.md#ranged-fire)): bolts only damage their target and pass through hills, friends and obstacles. A unit can shoot at anything its side has spotted.
+- **Fogged ground is darker** ([fog of war](fog-of-war.md)): Total War hides unseen enemies but leaves the ground evenly lit. Here the ground shows what is in sight, so new players see why an enemy vanished and where one may hide.
+- **Forests hide nobody** ([fog of war](fog-of-war.md#seeing)): in Total War most units can hide among trees until the enemy is close. Here only hills and distance hide them.
+- **Cards of spotted enemies** ([HUD](hud.md#unit-cards)): Total War shows cards for the player's own units only. Here every enemy unit found so far has one too.
 - **Shells spare friends and fly straight** ([combat](combat.md#explosions)): Total War artillery lobs its shots in an arc and hurts friends caught in the explosion. Here a shell is a heavy laser bolt that flies straight over everyone's heads, because there is no friendly fire.
 - **No morale** ([combat](combat.md#health-and-casualties)): Total War units waver and rout; here they fight to the last soldier.
 - **Gaps stay open under fire** ([combat](combat.md#health-and-casualties)): in Total War rear ranks step up to replace soldiers lost to missiles. Here units hold their places until the shooting ends, as in melee, as requested.

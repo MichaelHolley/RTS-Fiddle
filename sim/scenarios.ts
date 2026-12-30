@@ -3,6 +3,7 @@ import { Artillery } from '../src/combat/artillery'
 import { ARTILLERY, FactionId, FormationId, FORMATIONS, KEYS, SiteId, UnitTypeId } from '../src/config'
 import type { BattleSetup } from '../src/battleSetup'
 import { findObstacles } from '../src/terrain/collision'
+import { isInSight } from '../src/input/commander'
 import { selectedUnits } from '../src/input/selection'
 import { coursePoint } from '../src/terrain/course'
 import { crossingPoint, isOnCrossing } from '../src/terrain/crossings'
@@ -11,6 +12,7 @@ import { deckHeight } from '../src/terrain/deck'
 import { Terrain } from '../src/terrain/heightmap'
 import { Layout } from '../src/terrain/layout'
 import { Obstacles } from '../src/terrain/obstacles'
+import { AttackOrder } from '../src/units/components'
 import type { Point } from '../src/units/formation'
 import { formationOf } from '../src/units/heldFormation'
 import type { Battle } from './battle'
@@ -289,7 +291,7 @@ export const SCENARIOS: Record<string, Scenario> = {
 
   orders: {
     description:
-      'Click selection, split and join by key and by button, a frontage drag, an attack order and the follow camera',
+      'Click selection, split and join by key and by button, a frontage drag, an attack out of the fog of war and the follow camera',
     armies: { [Blue]: [Trooper, Trooper], [Red]: [Vanguard] },
     async play(battle) {
       const [unit] = battle.units(Blue)
@@ -326,7 +328,15 @@ export const SCENARIOS: Record<string, Scenario> = {
       await battle.run(20)
       await battle.shot('join')
 
+      const attacking = (): boolean => battle.units(Blue).some((own) => battle.world.has(own, AttackOrder))
+      battle.expect('the far enemy is hidden', !isInSight(battle.world, enemy))
       battle.attack(enemy)
+      battle.expect('a click on a hidden enemy is a move', !attacking() && !battle.halted(battle.units(Blue)[0]))
+
+      await battle.runUntil('the enemy comes in sight', 120, () => isInSight(battle.world, enemy))
+      await battle.shot('spotted')
+      battle.attack(enemy)
+      battle.expect('a click on an enemy in sight is an attack', attacking())
 
       battle.key(follow)
       await battle.run(5)

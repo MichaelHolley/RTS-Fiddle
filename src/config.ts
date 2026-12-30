@@ -120,6 +120,8 @@ export interface UnitType {
   size: number
   startFiles: number
 
+  /** Metres its soldiers see, unless a hill is in the way; further than any of them shoots. */
+  sight: number
   /** Metres per second the unit marches as a block. */
   speed: number
   /** GLB of the soldier's baked frames, see `docs/pipeline/soldier-model.md`. */
@@ -155,6 +157,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     name: 'Trooper',
     size: 50,
     startFiles: 10,
+    sight: 140,
     speed: 5,
     model: '/models/trooper_v2.glb',
     body: SOLDIER_BODY,
@@ -174,6 +177,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     name: 'Vanguard',
     size: 40,
     startFiles: 10,
+    sight: 120,
     speed: 4,
     model: '/models/vanguard_v2.glb',
     body: SOLDIER_BODY,
@@ -186,6 +190,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     name: 'Outrider',
     size: 2,
     startFiles: 2,
+    sight: 200,
     speed: 7,
     model: '/models/outrider.glb',
     body: {
@@ -216,6 +221,7 @@ export const UNIT_TYPES: Record<UnitTypeId, UnitType> = {
     name: 'Colossus',
     size: 1,
     startFiles: 1,
+    sight: 140,
     speed: 3,
     model: '/models/colossus.glb',
     body: {
@@ -281,6 +287,22 @@ export const ARTILLERY = {
   bolt: { speed: 80, length: 14, width: 9, thickness: 1.4 } satisfies BoltType,
   /** Metres from its target to where the shell appears, along x, up and along z. With the bolt's speed it sets the time to get away. */
   from: [40, 230, 60] as const,
+}
+
+/** How both sides look for each other; how far a soldier sees is its unit type's `sight`. */
+export const SIGHT = {
+  /** Metres across the squares of ground that are in sight or not as a whole. */
+  cellSize: 8,
+  /** Metres within which hills hide nothing, so nobody is surprised by enemies at their feet. */
+  near: 30,
+  /** Metres above the ground that has to be in view for someone there to be seen: about the height of a soldier. */
+  targetHeight: 1.8,
+  /** Metres between the soldiers who look out for a unit; the rest of it would see the same. */
+  lookoutSpacing: 20,
+  /** Seconds between looks. */
+  interval: 0.25,
+  /** Seconds a unit stays in sight after it was last seen or fired, so it doesn't flicker along the crest of a hill. */
+  linger: 3,
 }
 
 /** Metres between the two armies' centers at deployment. */
@@ -1499,6 +1521,21 @@ export const ATMOSPHERE = {
   cloudSpeed: 5,
   /** Share of the light a cloud takes away. */
   cloudShade: 0.24,
+}
+
+/** Ground the commanded side doesn't see, see `SIGHT`. */
+export const FOG_OF_WAR = {
+  /** Share of its light it keeps, and of its color it loses. */
+  light: 0.5,
+  fade: 0.55,
+  /** Share of the planet's haze that veils it, so dark ground doesn't turn black. */
+  veil: 0.06,
+  /** Flat steps from clear to fogged. */
+  steps: 3,
+  /** Metres beyond the map edge over which it clears up. */
+  fadeOut: 200,
+  /** Per second, how quickly it moves to what is seen now; lower rolls in and out more softly. */
+  rate: 5,
 }
 
 /** Metres from the map center to the moons in the sky, beyond every mountain. */

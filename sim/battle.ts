@@ -14,6 +14,7 @@ import { SelectionRequest } from '../src/input/selection'
 import { UnitActionRequest } from '../src/input/unitActions'
 import type { UnitActionId } from '../src/input/unitActions'
 import { RtsView } from '../src/scene/world'
+import { FogOfWar } from '../src/ui/fogOfWar'
 import { surfaceHeight, Terrain, terrainHeight } from '../src/terrain/heightmap'
 import { AttackOrder, Combatant, Soldier, Unit } from '../src/units/components'
 import type { Point } from '../src/units/formation'
@@ -338,6 +339,7 @@ export class Battle {
 
     // Jump there instead of gliding.
     orbit.shown = null
+    this.world.resource(FogOfWar).shown = null
 
     // Away from the edges, where the pointer would pan the camera.
     pointerMove(this.world, { x: VIEW.width / 2, y: VIEW.height / 2, hover: true })

@@ -4,6 +4,7 @@ import { drawLine, LinesPlugin } from '@dylanebert/shallot/extras'
 import { Artillery } from '../combat/artillery'
 import { ARTILLERY, FACTIONS, SELECTION_RING, SOLDIER_OUTLINE, UNIT_TYPES } from '../config'
 import type { FactionId, Spacing, UnitTypeId } from '../config'
+import { isInSight } from '../input/commander'
 import { Commands, CommandPlugin } from '../input/commands'
 import { pickGround } from '../input/ground'
 import { surfaceHeight, Terrain } from '../terrain/heightmap'
@@ -127,9 +128,11 @@ function drawFootprint(
 
 function drawDestinations(world: World): void {
   const units = world.storage(Unit)
+  const { target } = world.storage(AttackOrder)
 
   for (const unit of world.query(SELECTED_UNITS)) {
-    if (world.has(unit, AttackOrder)) continue
+    // Attackers show where they are headed only while they hunt a target they lost sight of.
+    if (world.has(unit, AttackOrder) && isInSight(world, target.get(unit))) continue
 
     destination.x = units.destination.x.get(unit)
     destination.z = units.destination.z.get(unit)
@@ -148,7 +151,7 @@ function drawAttackTargets(world: World): void {
   for (const unit of world.query(SELECTED_ATTACKERS)) targets.add(orders.target.get(unit))
 
   for (const target of targets) {
-    if (!world.has(target, Unit)) continue
+    if (!world.has(target, Unit) || !isInSight(world, target)) continue
 
     destination.x = units.center.x.get(target)
     destination.z = units.center.z.get(target)

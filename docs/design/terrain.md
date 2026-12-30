@@ -5,7 +5,7 @@
 - The battlefield is a square `MAP_SIZE` metres across. The two armies deploy on opposite sides of the center (see [combat](combat.md)).
 - Every load rolls a new map. The seed shows in the HUD beside the planet's name; open the page with `?seed=<number>` to replay a map. The seed also decides every random roll in the battle, so the same orders at the same moments play out the same way.
 - Rolling hills (`TERRAIN`) alternate with flatter stretches, so a map has both high ground and open fields. The ground is levelled where the armies deploy and where buildings stand.
-- Soldiers stand on the ground, or on a bridge, and march over hills at their normal speed. Slopes have no gameplay effect yet.
+- Soldiers stand on the ground, or on a bridge, and march over hills at their normal speed. Slopes don't slow or tire anyone, but hills block the view (see [fog of war](fog-of-war.md)).
 - The camera pans to the map edge, zooms out to `CAMERA.maxDistance`, and rises and falls with the ground under it. Clicks and drags land on the terrain surface under the pointer.
 
 ## Planets

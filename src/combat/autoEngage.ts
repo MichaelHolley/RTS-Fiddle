@@ -1,10 +1,11 @@
 import { Transform } from '@dylanebert/shallot'
 import type { Resource, System, World } from '@dylanebert/shallot'
 import { MELEE_ENGAGE_RANGE, UNIT_TYPES } from '../config'
-import type { UnitTypeId } from '../config'
+import type { FactionId, UnitTypeId } from '../config'
 import { AttackOrder, HeldFormation, MarchSpeed, Soldier, Unit } from '../units/components'
 import { AttackSystem } from './attack'
 import { Melee } from './engagement'
+import { canSee, SightSystem } from './sight'
 
 const UNITS = [Unit]
 const SOLDIERS = [Soldier]
@@ -52,7 +53,7 @@ function measureUnits(world: World, bounds: Map<number, UnitBounds>): void {
 
 /**
  * Total War with guard mode off: a halted melee unit with no attack order and no fight attacks the unit of the
- * nearest enemy soldier within `MELEE_ENGAGE_RANGE` of its center, so it moves on to the next enemy after a kill.
+ * nearest enemy soldier in sight within `MELEE_ENGAGE_RANGE` of its center, so it moves on to the next enemy after a kill.
  * A unit in formation stays where it was put.
  * Reads last tick's melee state, so a unit is only idle once the fight around it has ended.
  */
@@ -79,12 +80,12 @@ function autoEngage(world: World): void {
   for (const unit of idle) {
     const cx = units.center.x.get(unit)
     const cz = units.center.z.get(unit)
-    const faction = units.faction.get(unit)
+    const faction = units.faction.get(unit) as FactionId
 
     let nearest = MELEE_ENGAGE_RANGE
     let target = -1
     for (const [enemy, box] of bounds) {
-      if (units.faction.get(enemy) === faction) continue
+      if (units.faction.get(enemy) === faction || !canSee(world, faction, enemy)) continue
 
       // Only units whose box comes within range are worth checking soldier by soldier.
       const gapX = Math.max(box.minX - cx, cx - box.maxX, 0)
@@ -108,6 +109,7 @@ function autoEngage(world: World): void {
 export const AutoEngageSystem: System = {
   name: 'autoEngage',
   group: 'fixed',
+  after: [SightSystem],
   before: [AttackSystem],
   update: autoEngage,
 }

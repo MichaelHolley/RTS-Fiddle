@@ -2,7 +2,8 @@ import type { World } from '@dylanebert/shallot'
 import { FACTIONS, UNIT_TYPES } from '../config'
 import type { FactionId, UnitTypeId } from '../config'
 import { Melee } from '../combat/engagement'
-import { Commander, isCommanded } from '../input/commander'
+import { Sight } from '../combat/sight'
+import { Commander, isCommanded, isInSight } from '../input/commander'
 import { ControlGroups, selectedUnits, SelectionRequest, unitsLike } from '../input/selection'
 import { AttackOrder, Selected, Unit } from '../units/components'
 import { formationOf } from '../units/heldFormation'
@@ -17,6 +18,8 @@ const NO_STRENGTH: Strength = { soldiers: 0, health: 0 }
 
 interface Card {
   root: HTMLButtonElement
+  /** What its caption says. */
+  summary: string
   count: HTMLElement
   groups: HTMLElement
   mark: SVGPathElement
@@ -60,7 +63,7 @@ function createCard(world: World, row: HTMLElement, unit: number, type: UnitType
       world.resource(SelectionRequest).units = unitsLike(world, unit)
   })
 
-  return { root, count, groups, mark, formation, health, state: '', width: '' }
+  return { root, summary: '', count, groups, mark, formation, health, state: '', width: '' }
 }
 
 function unitState(world: World, unit: number): string {
@@ -96,6 +99,7 @@ function createRow(tray: HTMLElement, role: 'melee' | 'ranged'): HTMLElement {
 
 /**
  * Total War style unit cards: one tray per faction, its melee units in a row ahead of its ranged units, as they deploy.
+ * An enemy unit gets its card once it is first spotted; out of sight, the card stays as it was last seen.
  * Clicking selects, Shift+click toggles, double-click selects every unit of that type and faction.
  */
 export function mountUnitCards(container: HTMLElement, world: World): (tally: Tally) => void {
@@ -116,6 +120,7 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
     const groups = groupKeys(world.resource(ControlGroups))
     const captions = trays.map(() => '')
     const commanded = world.resource(Commander).faction
+    const { found } = world.resource(Sight)
     trays.forEach(({ side }, faction) => side.classList.toggle('commanded', faction === commanded))
 
     for (const unit of world.query(UNITS)) {
@@ -127,6 +132,16 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
       if (!card) {
         card = createCard(world, trays[faction][stats.ranged ? 'ranged' : 'melee'], unit, type)
         cards.set(unit, card)
+      }
+
+      const inSight = isInSight(world, unit)
+      card.root.hidden = !inSight && !found.has(unit)
+      card.root.classList.toggle('unseen', !inSight)
+      if (!inSight) {
+        const lastSeen = `${card.summary || stats.name}, out of sight`
+        setLabel(card.root, lastSeen)
+        if (card.root.matches(':hover')) captions[faction] = lastSeen
+        continue
       }
 
       const strength = tally.units.get(unit) ?? NO_STRENGTH
@@ -153,9 +168,9 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
       const formation = formationOf(world, unit)
       const held = formation ? `, ${formation.name.toLowerCase()}` : ''
       const status = state ? `, ${STATE_TEXT[state]}` : ''
-      const summary = `${stats.name}, ${soldiers === 1 ? '1 soldier' : `${soldiers} soldiers`}, ${Math.round(fraction * 100)}% health${held}${status}`
-      setLabel(card.root, summary)
-      if (card.root.matches(':hover')) captions[faction] = summary
+      card.summary = `${stats.name}, ${soldiers === 1 ? '1 soldier' : `${soldiers} soldiers`}, ${Math.round(fraction * 100)}% health${held}${status}`
+      setLabel(card.root, card.summary)
+      if (card.root.matches(':hover')) captions[faction] = card.summary
     }
 
     for (const [unit, card] of cards) {

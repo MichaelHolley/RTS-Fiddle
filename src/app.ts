@@ -12,6 +12,7 @@ import { UnitActionPlugin } from './input/unitActions'
 import { TiltShiftPlugin } from './scene/tiltShift'
 import { WorldPlugin } from './scene/world'
 import { TerrainPlugin } from './terrain/terrain'
+import { FogOfWarPlugin } from './ui/fogOfWar'
 import { MarkersPlugin } from './ui/markers'
 import { UnitsPlugin } from './units/units'
 
@@ -31,6 +32,7 @@ export const RtsPlugin: Plugin = {
     AimArtilleryPlugin,
     SwitchSidePlugin,
     GameSpeedPlugin,
+    FogOfWarPlugin,
     MarkersPlugin,
     DiagnosticsOverlayPlugin,
   ],

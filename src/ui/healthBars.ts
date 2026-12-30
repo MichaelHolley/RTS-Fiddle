@@ -2,6 +2,7 @@ import type { System, World } from '@dylanebert/shallot'
 import { worldToViewport } from '@dylanebert/shallot/rendering'
 import { FACTIONS, HEALTH_BAR_LIFT } from '../config'
 import type { FactionId } from '../config'
+import { isInSight } from '../input/commander'
 import { RtsView } from '../scene/world'
 import { Selected, Unit } from '../units/components'
 import { bodyOf } from '../units/movement'
@@ -30,7 +31,7 @@ function barPosition(world: World, unit: number, { soldiers, x, y, z }: UnitStre
 }
 
 /**
- * Total War style health bars floating over every unit. They are HTML rather than `drawLine`, so the tilt-shift blur
+ * Total War style health bars floating over every unit in sight. They are HTML rather than `drawLine`, so the tilt-shift blur
  * and the grading leave them crisp. A system moves them instead of the HUD's own loop, which runs before the game's
  * frame and would make them trail behind the camera.
  */
@@ -54,7 +55,7 @@ export function mountHealthBars(container: HTMLElement, world: World, tally: Tal
           bars.set(unit, bar)
         }
 
-        const at = barPosition(world, unit, strength)
+        const at = isInSight(world, unit) ? barPosition(world, unit, strength) : null
         bar.root.hidden = at === null
         if (!at) continue
 

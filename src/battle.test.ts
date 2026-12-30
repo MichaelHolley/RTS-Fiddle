@@ -5,6 +5,7 @@ import { BattleSetup, startingSoldiers } from './battleSetup'
 import { hurtAround } from './combat/blast'
 import { CombatPlugin } from './combat/combat'
 import { pastShields } from './combat/shields'
+import { canSee, refreshSight, Sight } from './combat/sight'
 import {
   FactionId,
   FIELD,
@@ -13,9 +14,12 @@ import {
   OBSTACLE_GAP,
   PROP_TYPES,
   PropId,
+  SIGHT,
+  TERRAIN,
   UNIT_TYPES,
   UnitTypeId,
 } from './config'
+import { orderAttack } from './input/commands'
 import { setFormation } from './input/formations'
 import { createObstacleField, obstacleAt, placeObstacle } from './terrain/collision'
 import { alongCourse, coursePoint } from './terrain/course'
@@ -76,8 +80,8 @@ function chargeEachOther(world: World): void {
   const red = units.filter((unit) => faction.get(unit) === FactionId.Red)
 
   blue.forEach((unit, i) => {
-    world.add(unit, AttackOrder, { target: red[i] })
-    world.add(red[i], AttackOrder, { target: unit })
+    orderAttack(world, [unit], red[i])
+    orderAttack(world, [red[i]], unit)
   })
 }
 
@@ -146,6 +150,76 @@ test(
   },
   TIMEOUT_MS,
 )
+
+/** Puts a halted unit and all its soldiers somewhere else. */
+function moveUnit(world: World, unit: number, x: number, z: number): void {
+  const { center, destination } = world.storage(Unit)
+  const { unit: owner } = world.storage(Soldier)
+  const { translation } = world.storage(Transform)
+  const [dx, dz] = [x - center.x.get(unit), z - center.z.get(unit)]
+
+  for (const { x: xs, z: zs } of [center, destination]) {
+    xs.set(unit, x)
+    zs.set(unit, z)
+  }
+  for (const eid of world.query(SOLDIERS)) {
+    if (owner.get(eid) !== unit) continue
+    translation.x.set(eid, translation.x.get(eid) + dx)
+    translation.y.set(eid, 0)
+    translation.z.set(eid, translation.z.get(eid) + dz)
+  }
+}
+
+test('hills and distance hide a unit, which is neither shot at nor chased past where it was last seen', () => {
+  const { sight, ranged, health } = UNIT_TYPES[UnitTypeId.Trooper]
+  const { range } = ranged!
+
+  const startFlat = (distance: number, ridge: number) => {
+    const world = startBattle(1, [UnitTypeId.Trooper])
+    Object.assign(world.resource(Obstacles), createObstacleField())
+    const { faction } = world.storage(Unit)
+    const units = Array.from(world.query(UNITS))
+    const [blue, red] = Object.values(FactionId).map((id) => units.find((unit) => faction.get(unit) === id)!)
+
+    const map = world.resource(Terrain)
+    const middle = (map.columns - 1) / 2
+    map.decks.length = 0
+    map.heights.fill(0)
+    const halfWidth = Math.ceil(SIGHT.cellSize / TERRAIN.cellSize)
+    map.heights.fill(ridge, (middle - halfWidth) * map.columns, (middle + halfWidth + 1) * map.columns)
+
+    moveUnit(world, blue, 0, -distance / 2)
+    moveUnit(world, red, 0, distance / 2)
+    refreshSight(world)
+    return { world, blue, red }
+  }
+  const spots = (distance: number, ridge: number): boolean => {
+    const { world, blue, red } = startFlat(distance, ridge)
+    const seen = canSee(world, FactionId.Blue, red)
+    expect(canSee(world, FactionId.Red, blue)).toBe(seen)
+    return seen
+  }
+
+  expect(spots(range - 5, 0)).toBe(true)
+  expect(spots(range - 5, 20)).toBe(false)
+  expect(spots(sight * 1.5, 0)).toBe(false)
+  expect(spots(SIGHT.near / 2, 20)).toBe(true)
+
+  const hidden = startFlat(range - 5, 20)
+  runTicks(hidden.world, 5 * TICKS_PER_SECOND)
+  expect(battleState(hidden.world).every(([, , , , , left]) => left === health)).toBe(true)
+
+  // Spotted and attacked, then gone before the attacker gets there.
+  const { world, blue, red } = startFlat(sight - 10, 0)
+  const { center } = world.storage(Unit)
+  orderAttack(world, [blue], red)
+  runTicks(world, 1)
+  moveUnit(world, red, 0, 390)
+  world.resource(Sight).spotted.clear()
+  runTicks(world, (sight / UNIT_TYPES[UnitTypeId.Trooper].speed) * TICKS_PER_SECOND)
+  expect(world.has(blue, AttackOrder)).toBe(false)
+  expect(center.z.get(blue)).toBeLessThan((sight - 10) / 2)
+})
 
 test('a blast hurts enemies less the further away they stand, and spares its own side', () => {
   const { radius, damage } = UNIT_TYPES[UnitTypeId.Colossus].ranged!.blast!

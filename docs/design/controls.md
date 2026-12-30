@@ -22,7 +22,7 @@ Every key's browser default is cancelled except reload (F5, Ctrl+R), fullscreen 
 
 ## Sides
 
-The player commands one side at a time, Blue at the start: only its units can be selected, ordered and recalled from control groups, and only its [artillery](artillery.md) can be fired. T, or the button under the speed buttons, switches to the other side. It is a debug aid until an AI plays the enemy. Switching clears the selection and drops a half-given order, while orders already given are carried out, so both armies can be set in motion. Units nobody commands still defend themselves (see [combat](combat.md)).
+The player commands one side at a time, Blue at the start: only its units can be selected, ordered and recalled from control groups, and only its [artillery](artillery.md) can be fired. T, or the button under the speed buttons, switches to the other side. It is a debug aid until an AI plays the enemy. The view switches to [what that side sees](fog-of-war.md). Switching clears the selection and drops a half-given order, while orders already given are carried out, so both armies can be set in motion. Units nobody commands still defend themselves (see [combat](combat.md)).
 
 ## Select
 
@@ -50,7 +50,7 @@ Right-click an enemy unit (picked like a left-click select) to order every selec
 - **Melee units** march straight at it and follow it as it moves, until their soldiers make contact; then they brawl (see [combat](combat.md#melee)). If the fight around them ends and the target is still alive, they chase it again.
 - **Ranged units** march until the target is within `ATTACK_APPROACH` of their `range`, then halt and fire only at the target. If it moves out of range they follow it.
 
-A unit fighting in melee holds where it is, whoever it fights. The order ends when the target is destroyed, and the attacker halts. Any move, frontage, split or join order cancels it. Selected attackers outline their target in red instead of showing a destination footprint. Right-dragging from an enemy unit gives a frontage order, not an attack.
+A unit fighting in melee holds where it is, whoever it fights. The order ends when the target is destroyed, and the attacker halts. Only enemies in sight can be attacked; one that slips into the [fog of war](fog-of-war.md#in-battle) is hunted where it was last seen, and the attacker shows its destination footprint meanwhile. Any move, frontage, split or join order cancels it. Selected attackers outline their target in red instead of showing a destination footprint. Right-dragging from an enemy unit gives a frontage order, not an attack.
 
 ## Frontage
 

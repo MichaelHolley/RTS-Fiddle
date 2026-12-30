@@ -442,7 +442,7 @@ body {
   display: flex;
 }
 
-.card-row:not(:has(.unit-card)) {
+.card-row:not(:has(.unit-card:not([hidden]))) {
   display: none;
 }
 
@@ -492,6 +492,20 @@ body {
   background: var(--base);
   color: #fff;
   font: inherit;
+}
+
+/* Enemies nobody has spotted yet. */
+.unit-card[hidden] {
+  display: none;
+}
+
+/* Enemies lost in the fog of war, as they were last seen. */
+.unit-card.unseen {
+  background: color-mix(in oklab, var(--base), #4a4f50 65%);
+}
+
+.unit-card.unseen > * {
+  opacity: 0.55;
 }
 
 /* Only the commanded side's units take a click. */

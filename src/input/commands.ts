@@ -9,6 +9,7 @@ import type { Placed, Point, UnitPlan, UnitPose } from '../units/formation'
 import { spacingOf } from '../units/heldFormation'
 import { ownSpeed } from '../units/movement'
 import { UnitsPlugin } from '../units/units'
+import { isInSight } from './commander'
 import { pickGround } from './ground'
 import { pickUnit, selectedCount, selectedUnits, SelectionPlugin } from './selection'
 
@@ -163,9 +164,10 @@ function updateCommands(world: World): void {
       updatePreview(world, state, event.x, event.y)
       const { anchor } = state.drag
 
+      const target = pickUnit(world, event.x, event.y, (unit) => isInSight(world, unit))
       if (state.preview) {
         issueGroupOrders(world, state.preview)
-      } else if (!orderAttack(world, selectedUnits(world), pickUnit(world, event.x, event.y))) {
+      } else if (!orderAttack(world, selectedUnits(world), target)) {
         issueGroupOrders(world, planMove(anchor, movePoses(world)))
         state.ping = anchor
       }

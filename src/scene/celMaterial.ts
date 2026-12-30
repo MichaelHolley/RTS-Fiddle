@@ -3,6 +3,7 @@ import type { World } from '@dylanebert/shallot'
 import {
   applyPbrLighting,
   extendedMaterial,
+  extensionLayout,
   MaterialPlugin,
   pbrInputFromStandardMaterial,
 } from '@dylanebert/shallot/standard/rendering'
@@ -14,6 +15,7 @@ import { CEL_SHADING, GLOW } from '../config'
 import { MapPlanet } from '../terrain/planet'
 import { cloudLight, hazed } from './atmosphere'
 import { linearColor } from './color'
+import { FOG_BINDINGS, fogBindings, fogged, fogUv } from './fogShade'
 
 /**
  * Snaps the light on a surface to flat brightness bands, keeping the surface's own color. The band is picked from the
@@ -31,14 +33,16 @@ export const celBanded = tgpu.fn(
 })
 
 const CelParameters = d.struct({ steps: d.u32, haze: d.vec3f })
+const layout = extensionLayout(Materials, CelParameters, FOG_BINDINGS)
 
 /**
- * Standard lighting in flat bands, under drifting cloud shadows and fading into the planet's haze far away. Surfaces are
- * always solid, so a texture's alpha is free to say how much a pixel glows by itself (see `glowAlpha`).
+ * Standard lighting in flat bands, under drifting cloud shadows and the fog of war, and fading into the planet's haze far
+ * away. Surfaces are always solid, so a texture's alpha is free to say how much a pixel glows by itself (see `glowAlpha`).
  */
 export const CelMaterial = extendedMaterial(Materials, {
   name: 'Cel',
-  parameters: CelParameters,
+  layout,
+  bindings: fogBindings,
   defaults: { steps: CEL_SHADING.steps, haze: d.vec3f(1) },
   fragment: (ctx, extension) => {
     'use gpu'
@@ -48,7 +52,10 @@ export const CelMaterial = extendedMaterial(Materials, {
     const banded = celBanded(color.xyz, input.baseColor.xyz, d.f32(extension.steps))
     const shaded = std.mul(banded, cloudLight(ctx.world))
     const glow = std.mul(input.baseColor.xyz, (1 - input.baseColor.w) * GLOW.brightness)
-    return d.vec4f(hazed(std.add(shaded, glow), extension.haze, ctx.world), 1)
+
+    const seen = std.textureSampleLevel(layout.$.fog, layout.$.fogSampler, fogUv(ctx.world), 0).x
+    const visible = fogged(std.add(shaded, glow), extension.haze, ctx.world, seen)
+    return d.vec4f(hazed(visible, extension.haze, ctx.world), 1)
   },
 })
 

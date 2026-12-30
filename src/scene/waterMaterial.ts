@@ -5,6 +5,7 @@ import {
   applyPbrLighting,
   engineLayout,
   extendedMaterial,
+  extensionLayout,
   MaterialPlugin,
   pbrInputFromStandardMaterial,
 } from '@dylanebert/shallot/standard/rendering'
@@ -16,6 +17,7 @@ import { MapPlanet } from '../terrain/planet'
 import { blobs, cloudLight, hazed } from './atmosphere'
 import { celBanded } from './celMaterial'
 import { linearColor } from './color'
+import { FOG_BINDINGS, fogBindings, fogged, fogUv } from './fogShade'
 
 /** Metres per side of a water pixel, matching the ground's pixel art. */
 const PIXEL = 0.4
@@ -40,6 +42,7 @@ const WaterParameters = d.struct({
   bed: d.vec3f,
   bedShows: d.f32,
 })
+const layout = extensionLayout(Materials, WaterParameters, FOG_BINDINGS)
 
 /**
  * Pixel-art rivers: flat color with a foam line along the banks and, on water, light streaks drifting downstream or, on
@@ -49,7 +52,8 @@ const WaterParameters = d.struct({
  */
 export const WaterMaterial = extendedMaterial(Materials, {
   name: 'Water',
-  parameters: WaterParameters,
+  layout,
+  bindings: fogBindings,
   defaults: {
     steps: CEL_SHADING.steps,
     haze: d.vec3f(1),
@@ -88,7 +92,9 @@ export const WaterMaterial = extendedMaterial(Materials, {
     const banded = celBanded(color.xyz, input.baseColor.xyz, d.f32(extension.steps))
     const shaded = std.mul(banded, cloudLight(ctx.world))
     const lit = std.add(shaded, std.mul(extension.foam, foamy * extension.glow))
-    return d.vec4f(hazed(lit, extension.haze, ctx.world), color.a)
+
+    const seen = std.textureSampleLevel(layout.$.fog, layout.$.fogSampler, fogUv(ctx.world), 0).x
+    return d.vec4f(hazed(fogged(lit, extension.haze, ctx.world, seen), extension.haze, ctx.world), color.a)
   },
 })
 

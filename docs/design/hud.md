@@ -14,7 +14,7 @@ The HUD belongs to the same painted tabletop as the battlefield (see [art style]
 
 ## Balance of power
 
-A bar at the top center splits between the factions by their share of the summed soldier health on the field, so a tough Vanguard weighs more than a Trooper, as Total War weighs units by strength rather than headcount. Where the armies meet, their colors break up in the ground's checkered dither. At each end the faction shows its soldiers and units left.
+A bar at the top center splits between the factions by their share of the summed soldier health on the field, so a tough Vanguard weighs more than a Trooper, as Total War weighs units by strength rather than headcount. Where the armies meet, their colors break up in the ground's checkered dither. At each end the faction shows its soldiers and units left. As in Total War, it counts everyone, also enemies in the [fog of war](fog-of-war.md).
 
 ## Game speed
 
@@ -22,7 +22,7 @@ The top-right buttons pause and pick a speed from `GAME_SPEEDS`, the same as the
 
 ## Commanded side
 
-A button under the speed buttons names the side the player commands, in its color, and switches to the other one (see [controls](controls.md#sides)). Only the commanded side's cards can be clicked; the enemy's still show how its units are doing.
+A button under the speed buttons names the side the player commands, in its color, and switches to the other one (see [controls](controls.md#sides)). Only the commanded side's cards can be clicked; the enemy's show what is known of its units.
 
 ## Artillery
 
@@ -43,7 +43,7 @@ An action the selection can't take is greyed out instead of hidden, so buttons k
 
 ## Health bars
 
-As in Total War, a health bar floats over every unit of both factions, in its faction's color, so the state of a fight reads without looking away to the cards. It shows the same share as the [unit card](#unit-cards)'s bar: the unit's summed soldier health against a full-strength unit's. It hovers `HEALTH_BAR_LIFT` above the middle of the living soldiers and stays the same size at every zoom, as units shrink but their state matters just as much.
+As in Total War, a health bar floats over every unit in sight, in its faction's color, so the state of a fight reads without looking away to the cards. It shows the same share as the [unit card](#unit-cards)'s bar: the unit's summed soldier health against a full-strength unit's. It hovers `HEALTH_BAR_LIFT` above the middle of the living soldiers and stays the same size at every zoom, as units shrink but their state matters just as much.
 
 Bars are subtle: small, thin and slightly see-through, so the soldiers stay the main thing to look at. A selected unit's bar is solid with a thin white frame. It backs up the rings under the soldiers, which are only a few pixels across from far away.
 
@@ -60,6 +60,8 @@ Each card is a movement tray, the base that carries a block of tabletop miniatur
 - a health bar along the bottom edge: the unit's summed soldier health against a full-strength unit's, so wounded soldiers count;
 - the unit's control group keys, bottom right;
 - a mark ahead of the front rank: an arrow while moving, three spearheads on an attack order, a jagged battle line in melee.
+
+An enemy unit has no card until it is first [spotted](fog-of-war.md). Once it is out of sight again its card turns grey and keeps showing the unit as it was last seen.
 
 Selected units' cards turn white. Click a card to select its unit, Shift+click to add or remove it, and double-click to select every unit of its type and faction, mirroring the battlefield controls. Hovering a card shows its type, numbers and formation above the tray.
 

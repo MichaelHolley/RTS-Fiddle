@@ -10,13 +10,15 @@ import { BoltDrawSystem, BoltSystem } from './bolts'
 import { DeathSystem } from './death'
 import { EngagementSystem } from './engagement'
 import { RangedSystem } from './ranged'
+import { refreshSight, SightSystem } from './sight'
 
-/** Attack orders, melee, laser fire and casualties, run each fixed tick between unit planning and soldier movement. */
+/** Sight, attack orders, melee, laser fire and casualties, run each fixed tick between unit planning and soldier movement. */
 export const CombatPlugin: Plugin = {
   name: 'RtsCombat',
   dependencies: [UnitsPlugin, LinesPlugin],
   recovery: 'stateless',
   systems: [
+    SightSystem,
     AutoEngageSystem,
     AttackSystem,
     EngagementSystem,
@@ -28,5 +30,9 @@ export const CombatPlugin: Plugin = {
     BoltDrawSystem,
     BlastEffectSystem,
   ],
-  initialize: createBlastEffect,
+  initialize(world) {
+    createBlastEffect(world)
+    // The first frame may be drawn before the first tick.
+    refreshSight(world)
+  },
 }
