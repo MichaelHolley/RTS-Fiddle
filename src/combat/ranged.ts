@@ -6,7 +6,7 @@ import { BattleRandom } from '../random'
 import { surfaceHeight, Terrain } from '../terrain/heightmap'
 import { AttackOrder, Combatant, MoveTarget, Soldier, Unit } from '../units/components'
 import { bodyOf, headingOf, headingOffset, MoveSystem, unitSpeed, UnitScratch } from '../units/movement'
-import { showBlast } from './blast'
+import { BURST_HEIGHT, showBlast } from './blast'
 import { BoltSystem, launchBolt } from './bolts'
 import type { Vec3 } from './bolts'
 import { cooldownAfter, Melee } from './engagement'
@@ -26,8 +26,6 @@ export const Ranged: Resource<RangedState> = {
 
 /** Metres across the flash at the muzzle of a gun that fires shells, as a share of their blast. */
 const MUZZLE_FLASH = 0.35
-/** Metres above the ground a shell bursts, so it doesn't vanish into a slope. */
-const BURST_HEIGHT = 0.3
 
 /** Radians off its target a soldier with a firing arc doesn't bother to turn for. */
 const AIM_TOLERANCE = 0.01

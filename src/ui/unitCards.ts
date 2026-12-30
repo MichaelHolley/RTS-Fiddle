@@ -2,6 +2,7 @@ import type { World } from '@dylanebert/shallot'
 import { FACTIONS, UNIT_TYPES } from '../config'
 import type { FactionId, UnitTypeId } from '../config'
 import { Melee } from '../combat/engagement'
+import { Commander, isCommanded } from '../input/commander'
 import { ControlGroups, selectedUnits, SelectionRequest, unitsLike } from '../input/selection'
 import { AttackOrder, Selected, Unit } from '../units/components'
 import { formationOf } from '../units/heldFormation'
@@ -42,6 +43,8 @@ function createCard(world: World, row: HTMLElement, unit: number, type: UnitType
   const health = part(part(root, 'card-health'), 'card-health-fill')
 
   root.addEventListener('click', (event) => {
+    if (!world.has(unit, Unit) || !isCommanded(world, unit)) return
+
     const selected = selectedUnits(world)
     const units = !event.shiftKey
       ? [unit]
@@ -53,7 +56,8 @@ function createCard(world: World, row: HTMLElement, unit: number, type: UnitType
   })
 
   root.addEventListener('dblclick', () => {
-    if (world.has(unit, Unit)) world.resource(SelectionRequest).units = unitsLike(world, unit)
+    if (world.has(unit, Unit) && isCommanded(world, unit))
+      world.resource(SelectionRequest).units = unitsLike(world, unit)
   })
 
   return { root, count, groups, mark, formation, health, state: '', width: '' }
@@ -102,7 +106,7 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
     side.style.setProperty('--faction', cssColor(faction.color))
     const caption = part(side, 'tray-caption', 'div')
     const tray = part(side, 'tray paint', 'div')
-    return { caption, melee: createRow(tray, 'melee'), ranged: createRow(tray, 'ranged') }
+    return { side, caption, melee: createRow(tray, 'melee'), ranged: createRow(tray, 'ranged') }
   })
 
   const cards = new Map<number, Card>()
@@ -111,6 +115,8 @@ export function mountUnitCards(container: HTMLElement, world: World): (tally: Ta
     const units = world.storage(Unit)
     const groups = groupKeys(world.resource(ControlGroups))
     const captions = trays.map(() => '')
+    const commanded = world.resource(Commander).faction
+    trays.forEach(({ side }, faction) => side.classList.toggle('commanded', faction === commanded))
 
     for (const unit of world.query(UNITS)) {
       const type = units.type.get(unit) as UnitTypeId

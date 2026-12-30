@@ -12,7 +12,9 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). N
 - **Rivers passable everywhere** ([terrain](terrain.md#river-and-roads)): Total War makes deep rivers passable only at fords and bridges, and tires units in the water. Here soldiers wade through anywhere, even over ice and crusted lava, only slower than at a ford or on a bridge. Without pathfinding, a river that blocks units would leave them stuck on its bank, and there is no fatigue yet.
 - **Wide bridges** ([terrain](terrain.md#river-and-roads)): Total War units squeeze over narrow bridges in a column, which makes a bridge a choke point. Here the deck is much wider than its road and fits a whole unit, because units don't change formation by themselves.
 - **Random maps** ([terrain](terrain.md#map)): Total War battle maps come from the campaign location. Here each load generates a new seeded map.
-- **Player controls both sides** ([combat](combat.md)): a demo convenience; Total War gives the enemy to the AI.
+- **Switching sides** ([controls](controls.md#sides)): a debug aid; Total War gives the enemy to the AI, which doesn't exist here yet.
+- **Enemies can't be selected** ([controls](controls.md#select)): Total War shows an enemy unit's details on a click. Here there are none to show beyond its card and health bar.
+- **Artillery strike spares friends** ([artillery](artillery.md)): the bombardments of Total War: Warhammer hurt everyone they hit. Here the strike follows the rule for all fire, that only enemies are hurt.
 - **No friendly fire or line of sight** ([combat](combat.md#ranged-fire)): bolts only damage their target and pass through hills, friends and obstacles.
 - **Shells spare friends and fly straight** ([combat](combat.md#explosions)): Total War artillery lobs its shots in an arc and hurts friends caught in the explosion. Here a shell is a heavy laser bolt that flies straight over everyone's heads, because there is no friendly fire.
 - **No morale** ([combat](combat.md#health-and-casualties)): Total War units waver and rout; here they fight to the last soldier.

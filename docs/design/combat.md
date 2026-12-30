@@ -1,6 +1,6 @@
 # Combat
 
-Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sides of the map center, front lines facing each other. Each army deploys melee units in front and ranged units behind, as in Total War; a role with more than `DEPLOY_LINE_UNITS` units deploys in several even lines, so a large army stands as a deep block rather than one line across the map. Blue starts in front of the camera. In the demo the player commands both sides. Soldiers wear their faction's [team color](units.md#team-color) so the sides read apart.
+Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sides of the map center, front lines facing each other. Each army deploys melee units in front and ranged units behind, as in Total War; a role with more than `DEPLOY_LINE_UNITS` units deploys in several even lines, so a large army stands as a deep block rather than one line across the map. Blue starts in front of the camera. The player commands one side at a time (see [controls](controls.md#sides)). Soldiers wear their faction's [team color](units.md#team-color) so the sides read apart.
 
 ## Health and casualties
 
@@ -23,7 +23,10 @@ Two factions, listed in `FACTIONS`, deploy `ARMY_DISTANCE` apart on opposite sid
 - The shells of unit types with a `blast` explode where they land, hit or miss. Every enemy within the blast's `radius` takes damage, the full amount in the middle and less towards the edge. Whoever the shell hits directly takes the shot's `damage` on top, which makes it dangerous to walkers too.
 - Friends are never hurt, like with every other shot.
 - The gunner aims ahead of a marching unit, so walking straight on is no protection, but changing direction while the shell is in the air is.
+- The bigger an explosion, the slower it plays out, which makes it look heavy rather than merely scaled up.
 - An explosion shows whose it is: a white flash and fire in the [team color](units.md#team-color), then smoke and dirt in the colors of the planet's ground. The gun's muzzle flashes the same way.
+
+The largest explosion is that of the [artillery strike](artillery.md), which no unit fires.
 
 ## Melee
 

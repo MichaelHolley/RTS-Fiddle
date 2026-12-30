@@ -1,6 +1,7 @@
 import type { Plugin } from '@dylanebert/shallot'
 import { LinesPlugin } from '@dylanebert/shallot/extras'
 import { UnitsPlugin } from '../units/units'
+import { ArtillerySystem } from './artillery'
 import { AttackSystem } from './attack'
 import { AutoEngageSystem } from './autoEngage'
 import { BlastSystem } from './blast'
@@ -20,6 +21,7 @@ export const CombatPlugin: Plugin = {
     AttackSystem,
     EngagementSystem,
     BlastSystem,
+    ArtillerySystem,
     BoltSystem,
     RangedSystem,
     DeathSystem,

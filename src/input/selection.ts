@@ -2,6 +2,7 @@ import { Devices, InputPlugin, Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { drawLine, Gizmo, GizmoAsset, LinesPlugin, registerGizmo } from '@dylanebert/shallot/extras'
 import { worldToViewport } from '@dylanebert/shallot/rendering'
+import { Artillery } from '../combat/artillery'
 import {
   CLICK_SELECT_RADIUS_PX,
   DOUBLE_CLICK_MS,
@@ -15,6 +16,7 @@ import { Selected, Soldier, Unit } from '../units/components'
 import { bodyReach } from '../units/bodyLine'
 import { bodyOf } from '../units/movement'
 import { UnitsPlugin } from '../units/units'
+import { isCommanded } from './commander'
 import { anyKey } from './keys'
 
 const UNITS = [Unit]
@@ -102,12 +104,13 @@ function syncRings(world: World): void {
   }
 }
 
+/** Selects those of `units` the player commands; the other side's are left out. */
 export function setSelection(world: World, units: Iterable<number>, additive: boolean): void {
   const next = new Set(units)
 
   for (const unit of world.query(UNITS)) {
     const wasSelected = world.has(unit, Selected)
-    const isSelected = next.has(unit) || (additive && wasSelected)
+    const isSelected = isCommanded(world, unit) && (next.has(unit) || (additive && wasSelected))
     if (isSelected === wasSelected) continue
 
     if (isSelected) world.add(unit, Selected)
@@ -165,10 +168,11 @@ function selectRect(world: World, drag: DragState, additive: boolean): void {
 }
 
 /** The unit of the soldier nearest to viewport point `(x, y)` within `CLICK_SELECT_RADIUS_PX` or on its body, or -1. */
-export function pickUnit(world: World, x: number, y: number): number {
+export function pickUnit(world: World, x: number, y: number, wanted: (unit: number) => boolean = () => true): number {
   let nearest = -1
   let nearestDistance = CLICK_SELECT_RADIUS_PX
   forEachSoldierOnScreen(world, (unit, sx, sy, reach) => {
+    if (!wanted(unit)) return
     const distance = Math.max(Math.hypot(sx - x, sy - y) - Math.max(reach - CLICK_SELECT_RADIUS_PX, 0), 0)
     if (distance > nearestDistance) return
 
@@ -180,7 +184,7 @@ export function pickUnit(world: World, x: number, y: number): number {
 }
 
 function selectClick(world: World, drag: DragState, additive: boolean): void {
-  const nearest = pickUnit(world, drag.currentX, drag.currentY)
+  const nearest = pickUnit(world, drag.currentX, drag.currentY, (unit) => isCommanded(world, unit))
   const last = world.resource(LastClick)
   const now = world.time.realElapsed * 1000
 
@@ -216,11 +220,13 @@ function endDrag(drag: DragState): void {
 function updateDrag(world: World): void {
   const { pointer, keys } = world.resource(Devices)
   const drag = world.resource(SelectionDrag)
+  // The next click calls the strike.
+  const { aiming } = world.resource(Artillery)
 
   for (const event of pointer.buttonEvents) {
     if (event.button !== 'left') continue
     if (event.pressed) {
-      if (drag.active || pointer.middle) continue
+      if (drag.active || pointer.middle || aiming) continue
 
       drag.startX = drag.currentX = event.x
       drag.startY = drag.currentY = event.y
@@ -267,13 +273,15 @@ function updateGroups(world: World): void {
     const key = DIGIT_CODE.exec(code)?.[1]
     if (key === undefined) continue
 
+    // Both sides keep their own units under the same key.
+    const group = groups.get(key) ?? []
     if (assign) {
-      const units = selectedUnits(world)
+      const units = [...group.filter((unit) => !isCommanded(world, unit)), ...selectedUnits(world)]
       if (units.length > 0) groups.set(key, units)
       else groups.delete(key)
     } else {
-      const units = groups.get(key)
-      if (units) setSelection(world, units, additive)
+      const units = group.filter((unit) => isCommanded(world, unit))
+      if (units.length > 0) setSelection(world, units, additive)
     }
   }
 }
@@ -291,7 +299,7 @@ function applyRequest(world: World): void {
   request.units = null
 }
 
-const SelectionSystem: System = {
+export const SelectionSystem: System = {
   name: 'selection',
   group: 'setup',
   update(world) {

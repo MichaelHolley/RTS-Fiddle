@@ -8,7 +8,7 @@ import { openGpuApp } from '@dylanebert/shallot/testing/gpu'
 import { RtsPlugin } from '../src/app'
 import { BattleSetup } from '../src/battleSetup'
 import { CameraOrbit } from '../src/camera/rtsCamera'
-import { CAMERA, FactionId } from '../src/config'
+import { CAMERA, FactionId, KEYS } from '../src/config'
 import { orderAttack } from '../src/input/commands'
 import { SelectionRequest } from '../src/input/selection'
 import { UnitActionRequest } from '../src/input/unitActions'
@@ -275,6 +275,14 @@ export class Battle {
     this.press('right', () => this.pointAt(to))
   }
 
+  /** Aims the commanded side's artillery and left-clicks the ground: the shell is on its way. */
+  strike(at: Point): void {
+    this.look(at, CAMERA.maxDistance)
+    this.key(KEYS.artillery[0])
+    this.pointAt(at)
+    this.press('left')
+  }
+
   /** Presses a key by `KeyboardEvent.code`, optionally with others held. */
   key(code: string, ...held: readonly string[]): void {
     for (const other of held) pressKey(this.world, other)
@@ -332,7 +340,7 @@ export class Battle {
     orbit.shown = null
 
     // Away from the edges, where the pointer would pan the camera.
-    pointerMove(this.world, VIEW.width / 2, VIEW.height / 2)
+    pointerMove(this.world, { x: VIEW.width / 2, y: VIEW.height / 2, hover: true })
     this.frame()
   }
 

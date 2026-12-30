@@ -20,9 +20,17 @@ A bar at the top center splits between the factions by their share of the summed
 
 The top-right buttons pause and pick a speed from `GAME_SPEEDS`, the same as the speed keys (see [controls](controls.md#pause-and-game-speed)). Picking a speed while paused resumes the battle, as in Total War. While paused, the pause button turns into a yellow resume button, the chosen speed stays marked in grey, and "Paused" stands under the balance bar.
 
+## Commanded side
+
+A button under the speed buttons names the side the player commands, in its color, and switches to the other one (see [controls](controls.md#sides)). Only the commanded side's cards can be clicked; the enemy's still show how its units are doing.
+
+## Artillery
+
+The button at the bottom right aims the commanded side's [artillery strike](artillery.md). It stands apart from the unit actions because it needs no selection. It is yellow while aiming, with a hint above it on how to fire and cancel, and counts down the seconds while the strike is on cooldown.
+
 ## Unit actions
 
-While units are selected, a panel at the bottom left shows what they can be told to do, one button per entry of `UNIT_ACTIONS`, with its icon, name and hotkey: [Split](controls.md#split), [Join](controls.md#join), the [formations](formations.md) Shield wall and Turtle, and [Follow](controls.md#follow). The buttons are bare plastic, because the selection can mix factions, and do the same as the keys, also while paused.
+While units are selected, a panel at the bottom left shows what they can be told to do, one button per entry of `UNIT_ACTIONS`, with its icon, name and hotkey: [Split](controls.md#split), [Join](controls.md#join), the [formations](formations.md) Shield wall and Turtle, and [Follow](controls.md#follow). The buttons are bare plastic, because they belong to no faction, and do the same as the keys, also while paused.
 
 Follow stays on until it is ended, so its button is yellow and pressed in while the camera follows, like the chosen game speed. A formation's button is lit the same way while every selected unit that knows the formation holds it.
 
@@ -54,4 +62,4 @@ In a narrow window the cards shrink and wrap, and the balance bar moves left to 
 
 ## Debug
 
-F3 shows engine diagnostics (FPS, frame timings) at the top left. The planet and map seed stand under the speed buttons; while L tints the LOD soldiers, their counts show there too.
+F3 shows engine diagnostics (FPS, frame timings) at the top left. The planet and map seed stand under the commanded side; while L tints the LOD soldiers, their counts show there too.

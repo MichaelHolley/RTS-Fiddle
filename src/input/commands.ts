@@ -1,5 +1,6 @@
 import { Devices, InputPlugin, Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
+import { Artillery } from '../combat/artillery'
 import { FRONTAGE_DRAG_THRESHOLD_PX, UNIT_TYPES } from '../config'
 import type { UnitTypeId } from '../config'
 import { AttackOrder, MarchSpeed, Soldier, Unit } from '../units/components'
@@ -84,7 +85,7 @@ function updatePreview(world: World, state: CommandState, x: number, y: number):
   if (end) state.preview = planFrontage(drag.anchor, end, selectedPoses(world))
 }
 
-function cancelDrag(state: CommandState): void {
+export function cancelDrag(state: CommandState): void {
   state.drag = null
   state.preview = null
 }
@@ -148,11 +149,13 @@ export function orderAttack(world: World, units: readonly number[], target: numb
 function updateCommands(world: World): void {
   const { pointer } = world.resource(Devices)
   const state = world.resource(Commands)
+  // The next right-click calls the strike off.
+  const { aiming } = world.resource(Artillery)
 
   for (const event of pointer.buttonEvents) {
     if (event.button !== 'right') continue
     if (event.pressed) {
-      if (state.drag || pointer.middle || selectedCount(world) === 0) continue
+      if (state.drag || pointer.middle || aiming || selectedCount(world) === 0) continue
 
       const anchor = pickGround(world, event.x, event.y)
       if (anchor) state.drag = { startX: event.x, startY: event.y, anchor }

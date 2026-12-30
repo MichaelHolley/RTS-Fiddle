@@ -2,9 +2,11 @@ import type { Plugin } from '@dylanebert/shallot'
 import { DiagnosticsOverlayPlugin } from '@dylanebert/shallot/extras'
 import { RtsCameraPlugin } from './camera/rtsCamera'
 import { CombatPlugin } from './combat/combat'
+import { AimArtilleryPlugin } from './input/aimArtillery'
 import { CommandPlugin } from './input/commands'
 import { GameSpeedPlugin } from './input/gameSpeed'
 import { SelectionPlugin } from './input/selection'
+import { SwitchSidePlugin } from './input/switchSide'
 import { PropsPlugin } from './props/props'
 import { UnitActionPlugin } from './input/unitActions'
 import { TiltShiftPlugin } from './scene/tiltShift'
@@ -26,6 +28,8 @@ export const RtsPlugin: Plugin = {
     SelectionPlugin,
     CommandPlugin,
     UnitActionPlugin,
+    AimArtilleryPlugin,
+    SwitchSidePlugin,
     GameSpeedPlugin,
     MarkersPlugin,
     DiagnosticsOverlayPlugin,

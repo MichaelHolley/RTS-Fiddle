@@ -8,7 +8,7 @@ import { random } from '../random'
 import { celMaterial } from '../scene/celMaterial'
 import { linearColor } from '../scene/color'
 import { MapPlanet } from '../terrain/planet'
-import { Blasts } from './blast'
+import { Blasts, blastSlowness } from './blast'
 import type { Blast } from './blast'
 import type { Vec3 } from './bolts'
 
@@ -100,7 +100,8 @@ const settle = (t: number): number => 1 - (1 - Math.min(t, 1)) ** 3
 /** Size over a life from 0 to 1: grows at once, then shrinks away instead of fading, as solid paint can't fade. */
 const swell = (t: number): number => (t >= 1 ? 0 : Math.min(t * 8, 1) * (1 - t ** 3))
 
-function poseLump({ kind, rise, size }: Lump, { radius, age, flash }: Blast): void {
+function poseLump({ kind, rise, size }: Lump, { radius, age: realAge, flash }: Blast): void {
+  const age = realAge / blastSlowness(radius)
   pose.out = pose.up = pose.size = 0
   if (flash && kind !== 'core' && kind !== 'fire') return
 
@@ -121,7 +122,7 @@ function poseLump({ kind, rise, size }: Lump, { radius, age, flash }: Blast): vo
     pose.size = swell((age - 0.1) / (0.9 + rise * 0.8)) * radius * 0.17 * size
   } else {
     pose.out = age * radius * (1.4 - rise * 0.7)
-    pose.up = age * radius * (1 + rise) - (GRAVITY * age * age) / 2
+    pose.up = age * radius * (1 + rise) - (GRAVITY * realAge * realAge) / 2
     pose.size = pose.up < 0 ? 0 : radius * 0.035 * size
   }
   pose.size = Math.max(pose.size, 0)
@@ -131,8 +132,8 @@ const sparkFrom: Vec3 = [0, 0, 0]
 const sparkTo: Vec3 = [0, 0, 0]
 
 function drawSparks(world: World, { x, y, z, radius, faction, age }: Blast): void {
-  if (age >= SPARK_SECONDS) return
-  const t = age / SPARK_SECONDS
+  const t = age / (SPARK_SECONDS * blastSlowness(radius))
+  if (t >= 1) return
 
   for (let i = 0; i < SPARKS; i++) {
     // The golden angle spreads any number of directions evenly.

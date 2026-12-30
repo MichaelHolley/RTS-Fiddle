@@ -267,10 +267,20 @@ export interface Faction {
 export const FactionId = { Blue: 0, Red: 1 } as const
 export type FactionId = (typeof FactionId)[keyof typeof FactionId]
 
-/** The two sides; both are player-controlled in the demo. Blue deploys in front of the starting camera. */
+/** The two sides; the player commands one at a time, see `Commander`. Blue deploys in front of the starting camera. */
 export const FACTIONS: Record<FactionId, Faction> = {
   [FactionId.Blue]: { name: 'Blue', army: ARMY, color: 0x4da6ff },
   [FactionId.Red]: { name: 'Red', army: ARMY, color: 0xff3b30 },
+}
+
+/** The strike each side can call down anywhere on the map. It comes from no unit, so it has no range and can't be destroyed. */
+export const ARTILLERY = {
+  /** Seconds from one call to the next. */
+  cooldown: 60,
+  blast: { radius: 12, damage: 120 } satisfies BlastStats,
+  bolt: { speed: 80, length: 14, width: 9, thickness: 1.4 } satisfies BoltType,
+  /** Metres from its target to where the shell appears, along x, up and along z. With the bolt's speed it sets the time to get away. */
+  from: [40, 230, 60] as const,
 }
 
 /** Metres between the two armies' centers at deployment. */
@@ -1573,6 +1583,10 @@ export const KEYS = {
   join: ['KeyC'],
   shieldWall: ['KeyV'],
   turtle: ['KeyB'],
+  artillery: ['KeyG'],
+  cancel: ['Escape'],
+
+  switchSide: ['KeyT'],
   lodDebug: ['KeyL'],
 
   pause: ['Space', 'KeyP', 'Pause'],

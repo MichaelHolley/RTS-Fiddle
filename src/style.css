@@ -34,6 +34,7 @@ body {
 
 #balance,
 #speed,
+#side,
 #paused,
 #debug,
 #bottom {
@@ -247,8 +248,25 @@ body {
   display: none;
 }
 
+/* Which side the player commands, in its color. */
+#side {
+  top: 56px;
+  right: 12px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  box-shadow: var(--outline);
+  font-size: 20px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#side:hover {
+  background: color-mix(in oklab, var(--base), #fff 18%);
+}
+
 #debug {
-  top: 54px;
+  top: 98px;
   right: 12px;
   font-size: 16px;
   pointer-events: none;
@@ -308,6 +326,39 @@ body {
   bottom: calc(100% + 8px);
   left: 0;
   white-space: nowrap;
+}
+
+#artillery {
+  position: relative;
+  justify-self: end;
+}
+
+#artillery .action-caption {
+  right: 0;
+  left: auto;
+  text-align: right;
+  white-space: pre;
+}
+
+/* The seconds left take the icon's place. */
+.action-count {
+  display: none;
+  height: 18px;
+  color: var(--ink);
+  font-size: 28px;
+  line-height: 18px;
+}
+
+.cooling .action-count {
+  display: block;
+}
+
+.cooling .icon {
+  display: none;
+}
+
+.aiming #game {
+  cursor: crosshair;
 }
 
 .action-buttons {
@@ -433,10 +484,14 @@ body {
   background: var(--base);
   color: #fff;
   font: inherit;
+}
+
+/* Only the commanded side's units take a click. */
+.commanded .unit-card {
   cursor: pointer;
 }
 
-.unit-card:hover {
+.commanded .unit-card:hover {
   background: color-mix(in oklab, var(--base), #fff 18%);
 }
 
@@ -552,9 +607,17 @@ body {
 }
 
 @media (max-width: 880px) {
-  /* The actions move above the cards. */
+  /* The actions and the artillery move above the cards. */
   #bottom {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr auto;
+  }
+
+  #artillery {
+    grid-area: 1 / 2;
+  }
+
+  #unit-cards {
+    grid-area: 2 / 1 / auto / span 2;
   }
 
   .balance-units {
@@ -569,13 +632,19 @@ body {
     right: auto;
   }
 
+  #side {
+    top: 100px;
+    right: auto;
+    left: 12px;
+  }
+
   #debug {
-    top: 98px;
+    top: 142px;
     right: auto;
     left: 12px;
   }
 
   #paused {
-    top: 130px;
+    top: 174px;
   }
 }

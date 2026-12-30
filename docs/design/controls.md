@@ -20,12 +20,16 @@ While paused, the camera, selection and every order still work: units take their
 
 Every key's browser default is cancelled except reload (F5, Ctrl+R), fullscreen (F11), dev tools (F12, Ctrl+Shift+I/J/C) and Cmd combos. No page can block Ctrl+W/T/N/Tab, so they are never bound.
 
+## Sides
+
+The player commands one side at a time, Blue at the start: only its units can be selected, ordered and recalled from control groups, and only its [artillery](artillery.md) can be fired. T, or the button under the speed buttons, switches to the other side. It is a debug aid until an AI plays the enemy. Switching clears the selection and drops a half-given order, while orders already given are carried out, so both armies can be set in motion. Units nobody commands still defend themselves (see [combat](combat.md)).
+
 ## Select
 
 - Left-click picks the unit of the nearest soldier on screen within `CLICK_SELECT_RADIUS_PX`. Clicking empty ground deselects.
 - Left-drag box-selects every unit with any soldier inside the box.
 - Double-clicking a unit (within `DOUBLE_CLICK_MS`) selects every unit of its type and faction.
-- Both factions are selectable and can be selected together in the demo.
+- Only units of the [commanded side](#sides) can be selected. A click on an enemy counts as a click on empty ground.
 - The HUD's unit cards select by mouse too (see [HUD](hud.md#unit-cards)).
 - Shift adds to the selection. Ctrl+A selects all.
 - Selected units show a thick white, dark-edged ring under each soldier, a white frame around their [health bar](hud.md#health-bars) and their destination footprint until they arrive, or a red outline around the unit they are attacking.
@@ -33,7 +37,7 @@ Every key's browser default is cancelled except reload (F5, Ctrl+R), fullscreen 
 
 ## Control groups
 
-Ctrl+digit stores the selection (an empty selection clears the group). The digit recalls it, Shift+digit adds it. Each unit's card shows the keys of the groups it is in. Destroyed units drop out of their groups.
+Ctrl+digit stores the selection (an empty selection clears the group). Each side has its own groups. The digit recalls it, Shift+digit adds it. Each unit's card shows the keys of the groups it is in. Destroyed units drop out of their groups.
 
 ## Move
 
@@ -41,7 +45,7 @@ Right-click: the selection slides to the click without turning. Each unit keeps 
 
 ## Attack
 
-Right-click an enemy unit (picked like a left-click select) to order every selected unit of another faction to attack it. Selected units of the target's own faction ignore the order. Each attacker turns to face the target and:
+Right-click an enemy unit (picked like a left-click select) to order every selected unit to attack it. Each attacker turns to face the target and:
 
 - **Melee units** march straight at it and follow it as it moves, until their soldiers make contact; then they brawl (see [combat](combat.md#melee)). If the fight around them ends and the target is still alive, they chase it again.
 - **Ranged units** march until the target is within `ATTACK_APPROACH` of their `range`, then halt and fire only at the target. If it moves out of range they follow it.
@@ -51,6 +55,10 @@ A unit fighting in melee holds where it is, whoever it fights. The order ends wh
 ## Frontage
 
 Right-drag past `FRONTAGE_DRAG_THRESHOLD_PX`: the drag line becomes the front rank. As in Total War, melee units take the front lines and ranged units the lines behind them, `UNIT_LINE_GAP` apart, so the melee screens the ranged. A line holds as many units as fit the drag at `UNIT_WRAP_FILES` files each; the rest stack into further lines behind, so a short drag gives a deep block of units and a long drag a single wide line. Lines of one role hold equally many units, give or take one, and the units already furthest forward take the front lines. In each line, units are placed in their current left-to-right order along the drag, each getting width in proportion to its soldier count, with `UNIT_GAP` between units and at least `UNIT_MIN_FILES` files. The drag direction is the units' right, so dragging left-to-right on screen faces away from the camera. Footprint outlines with a facing arrow preview the result while dragging; dragging back within the threshold cancels the frontage, so the release is a plain move or attack. The threshold is larger than the box-select one so a click with a slightly shaky mouse never turns units.
+
+## Artillery
+
+G, or the HUD's Artillery button, starts aiming the [artillery strike](artillery.md). While aiming, a left-click on the ground fires, and a right-click, Escape or G again cancels. Neither click selects or orders units, and the selection stays as it is.
 
 ## Unit actions
 

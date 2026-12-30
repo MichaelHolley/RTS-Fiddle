@@ -1,9 +1,11 @@
-import { Transform } from '@dylanebert/shallot'
+import { Devices, Transform } from '@dylanebert/shallot'
 import type { Plugin, Resource, System, World } from '@dylanebert/shallot'
 import { drawLine, LinesPlugin } from '@dylanebert/shallot/extras'
-import { SELECTION_RING, SOLDIER_OUTLINE, UNIT_TYPES } from '../config'
-import type { Spacing, UnitTypeId } from '../config'
+import { Artillery } from '../combat/artillery'
+import { ARTILLERY, FACTIONS, SELECTION_RING, SOLDIER_OUTLINE, UNIT_TYPES } from '../config'
+import type { FactionId, Spacing, UnitTypeId } from '../config'
 import { Commands, CommandPlugin } from '../input/commands'
+import { pickGround } from '../input/ground'
 import { surfaceHeight, Terrain } from '../terrain/heightmap'
 import type { Heightmap } from '../terrain/heightmap'
 import { bodyReach } from '../units/bodyLine'
@@ -36,6 +38,12 @@ const LINE = { width: LINE_WIDTH }
 const RANGE_FADE = 0.6
 const RANGE_LINE = { width: 1 }
 const SELECTION_LINE = { width: SELECTION_RING.width }
+/** Metres from one dark edge of the crosshair's lines to the other, which keep it visible on any ground. */
+const CROSSHAIR_EDGE = 0.25
+const CROSSHAIR_LINE = { width: 4 }
+/** Where each hair starts and ends, and how wide the inner circle is, as shares of the blast's radius. */
+const HAIR = [0.12, 1.2] as const
+const INNER_CIRCLE = 0.45
 
 interface Ring {
   point: Point
@@ -76,7 +84,7 @@ function groundPoint(map: Heightmap, x: number, z: number, out: [number, number,
   out[2] = z
 }
 
-function drawGroundLine(world: World, from: Point, to: Point, color: number): void {
+function drawGroundLine(world: World, from: Point, to: Point, color: number, line = LINE): void {
   const map = world.resource(Terrain)
   const pieces = Math.max(Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / SEGMENT_LENGTH), 1)
 
@@ -88,7 +96,7 @@ function drawGroundLine(world: World, from: Point, to: Point, color: number): vo
 
     const t = i / pieces
     groundPoint(map, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, segmentEnd)
-    drawLine(world, segmentStart, segmentEnd, color, LINE)
+    drawLine(world, segmentStart, segmentEnd, color, line)
   }
 }
 
@@ -246,6 +254,49 @@ function drawWalkerRings(world: World): void {
   }
 }
 
+/** A crosshair lying on the ground, its outer circle as wide as the explosion. */
+function drawCrosshair(world: World, at: Point, color: number): void {
+  const { radius } = ARTILLERY.blast
+  const segments = Math.ceil((Math.PI * 2 * radius) / (SEGMENT_LENGTH / 2))
+  const ink = SOLDIER_OUTLINE.color
+
+  for (const r of [radius, radius * INNER_CIRCLE]) {
+    drawGroundCircle(world, at, r - CROSSHAIR_EDGE, segments, ink, CROSSHAIR_LINE)
+    drawGroundCircle(world, at, r + CROSSHAIR_EDGE, segments, ink, CROSSHAIR_LINE)
+    drawGroundCircle(world, at, r, segments, color, CROSSHAIR_LINE)
+  }
+
+  const [near, far] = [HAIR[0] * radius, HAIR[1] * radius]
+  for (const [dx, dz] of [
+    [1, 0],
+    [0, 1],
+    [-1, 0],
+    [0, -1],
+  ]) {
+    const hair = (side: number, hairColor: number): void => {
+      const from = { x: at.x + dx * near - dz * side, z: at.z + dz * near + dx * side }
+      const to = { x: at.x + dx * far - dz * side, z: at.z + dz * far + dx * side }
+      drawGroundLine(world, from, to, hairColor, CROSSHAIR_LINE)
+    }
+
+    hair(-CROSSHAIR_EDGE, ink)
+    hair(CROSSHAIR_EDGE, ink)
+    hair(0, color)
+  }
+}
+
+/** Yellow under the cursor while aiming; in the color of the side that called it until the shell lands. */
+function drawArtillery(world: World): void {
+  const { aiming, batteries } = world.resource(Artillery)
+  batteries.forEach(({ target }, faction) => {
+    if (target) drawCrosshair(world, target, FACTIONS[faction as FactionId].color)
+  })
+
+  const { pointer } = world.resource(Devices)
+  const at = aiming && pointer.hover ? pickGround(world, pointer.x, pointer.y) : null
+  if (at) drawCrosshair(world, at, MARKER_COLOR)
+}
+
 function drawMoveRing(world: World): void {
   const commands = world.resource(Commands)
   const state = world.resource(MoveRing)
@@ -276,6 +327,7 @@ const MarkersSystem: System = {
     drawRanges(world)
     drawWalkerRings(world)
     drawPreview(world)
+    drawArtillery(world)
     drawMoveRing(world)
   },
 }

@@ -1,7 +1,9 @@
 import { Transform } from '@dylanebert/shallot'
-import { FactionId, FormationId, FORMATIONS, KEYS, SiteId, UnitTypeId } from '../src/config'
+import { Artillery } from '../src/combat/artillery'
+import { ARTILLERY, FactionId, FormationId, FORMATIONS, KEYS, SiteId, UnitTypeId } from '../src/config'
 import type { BattleSetup } from '../src/battleSetup'
 import { findObstacles } from '../src/terrain/collision'
+import { selectedUnits } from '../src/input/selection'
 import { coursePoint } from '../src/terrain/course'
 import { crossingPoint, isOnCrossing } from '../src/terrain/crossings'
 import type { Crossing } from '../src/terrain/crossings'
@@ -224,6 +226,64 @@ export const SCENARIOS: Record<string, Scenario> = {
       expectAll('the button ends the turtle')
       battle.clickAction('shieldWall')
       await battle.fight(300)
+    },
+  },
+
+  artillery: {
+    description: 'Each side in turn is selected, aims its artillery and calls a strike on the other',
+    armies: { [Blue]: [Trooper], [Red]: [Trooper, Vanguard] },
+    async play(battle) {
+      const { world } = battle
+      const [artillery] = KEYS.artillery
+      const [cancel] = KEYS.cancel
+      const [switchSide] = KEYS.switchSide
+      const [blue] = battle.units(Blue)
+      const [red] = battle.units(Red)
+      const state = world.resource(Artillery)
+      const selected = (): string => selectedUnits(world).join(',')
+
+      battle.clickUnit(red)
+      battle.expect('the other side cannot be selected', selected() === '')
+      battle.clickUnit(blue)
+      battle.expect('the commanded side can be selected', selected() === String(blue))
+
+      // Looks there first: the crosshair needs a frame to catch up with a camera that jumps.
+      battle.look(battle.center(red), 60)
+      battle.key(artillery)
+      battle.expect('the key starts aiming', state.aiming)
+      await battle.shot('aim', { at: battle.center(red), distance: 60 })
+      battle.move(battle.center(red))
+      battle.expect('a right-click only stops aiming', !state.aiming && battle.halted(blue))
+      battle.key(artillery)
+      battle.key(cancel)
+      battle.expect('the cancel key stops aiming', !state.aiming)
+
+      const before = battle.strength()
+      battle.strike(battle.center(red))
+      battle.expect('the strike is called', state.batteries[Blue].target !== null && !state.aiming)
+      battle.expect('the click that calls it keeps the selection', selected() === String(blue))
+      battle.key(artillery)
+      battle.expect('it cannot be aimed again at once', !state.aiming)
+
+      await battle.run(2.9)
+      await battle.shot('falling', { at: battle.center(red), distance: 60 })
+      await battle.runUntil('the shell lands', 5, () => state.batteries[Blue].target === null)
+      await battle.shot('landed', { at: battle.center(red), distance: 60 })
+      const after = battle.strength()
+      battle.expect('it kills enemies only', after[Red] < before[Red] && after[Blue] === before[Blue])
+
+      battle.key(switchSide)
+      battle.expect('switching sides clears the selection', selected() === '')
+      battle.clickUnit(blue)
+      battle.expect('the side left behind cannot be selected', selected() === '')
+      battle.strike(battle.center(blue))
+      battle.expect('each side has a cooldown of its own', state.batteries[Red].target !== null)
+      await battle.run(6)
+      battle.expect('it hits the other side', battle.strength()[Blue] < before[Blue])
+
+      await battle.run(ARTILLERY.cooldown)
+      battle.key(artillery)
+      battle.expect('it is ready again after its cooldown', state.aiming)
     },
   },
 

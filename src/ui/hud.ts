@@ -5,9 +5,11 @@ import { SelectionDrag } from '../input/selection'
 import { MapPlanet } from '../terrain/planet'
 import { SoldierLod } from '../units/lodDebug'
 import { mountActionPanel } from './actionPanel'
+import { mountArtillery } from './artillery'
 import { mountBalance } from './balance'
 import { part, setText } from './dom'
 import { mountHealthBars } from './healthBars'
+import { mountSide } from './side'
 import { mountSpeedControls } from './speedControls'
 import { countArmies } from './tally'
 import { mountUnitCards } from './unitCards'
@@ -44,11 +46,13 @@ export function mountUi(container: HTMLElement, world: World): () => void {
 
   const updateBalance = mountBalance(container)
   const updateSpeed = mountSpeedControls(container, world)
+  const updateSide = mountSide(container, world)
 
   const bottom = part(container, '', 'div')
   bottom.id = 'bottom'
   const updateActions = mountActionPanel(bottom, world)
   const updateCards = mountUnitCards(bottom, world)
+  const updateArtillery = mountArtillery(bottom, world)
 
   let lastDebug = 0
   const updateDebug = (now: number): void => {
@@ -67,7 +71,9 @@ export function mountUi(container: HTMLElement, world: World): () => void {
     updateBalance(tally)
     updateCards(tally)
     updateActions()
+    updateArtillery()
     updateSpeed()
+    updateSide()
     updateDebug(now)
     positionBox(box, world)
 

@@ -22,8 +22,16 @@ export interface Blast {
   age: number
 }
 
-/** Seconds until the last smoke of a blast is gone. */
-export const BLAST_SECONDS = 1.8
+/** Metres above the ground a shell bursts, so it doesn't vanish into a slope. */
+export const BURST_HEIGHT = 0.3
+
+/** Seconds until the last smoke of a blast is gone, for blasts up to `FULL_SPEED_RADIUS`. */
+const BLAST_SECONDS = 1.8
+/** Metres. Things twice as big take √2 times as long to fall, so slowing wider blasts down by that makes them look huge. */
+const FULL_SPEED_RADIUS = 5
+
+/** How many times slower than a small blast this one plays out. */
+export const blastSlowness = (radius: number): number => Math.sqrt(Math.max(radius / FULL_SPEED_RADIUS, 1))
 
 /** Blasts still to be seen, oldest first; `blastEffect.ts` draws them. */
 export const Blasts: Resource<Blast[]> = { create: () => [] }
@@ -71,7 +79,11 @@ export const BlastSystem: System = {
   before: [MoveSystem],
   update(world) {
     const blasts = world.resource(Blasts)
-    for (const blast of blasts) blast.age += world.time.deltaTime
-    while (blasts.length > 0 && blasts[0].age >= BLAST_SECONDS) blasts.shift()
+
+    for (let i = blasts.length - 1; i >= 0; i--) {
+      const blast = blasts[i]
+      blast.age += world.time.deltaTime
+      if (blast.age >= BLAST_SECONDS * blastSlowness(blast.radius)) blasts.splice(i, 1)
+    }
   },
 }
