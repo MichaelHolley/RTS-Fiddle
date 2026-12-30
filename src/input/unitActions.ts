@@ -10,6 +10,8 @@ import { canJoin, canSplit, joinSelected, splitSelected } from './reorganize'
 import { selectedCount } from './selection'
 
 export interface UnitAction {
+  /** Actions of a kind share a row in the action panel. */
+  kind: 'Unit' | 'Formation'
   label: string
   icon: string
   keys: readonly string[]
@@ -25,6 +27,7 @@ function formationAction(formation: FormationId, icon: string, keys: readonly st
   const drilled = Object.values(UNIT_TYPES).filter(({ formations }) => formations?.includes(formation))
 
   return {
+    kind: 'Formation',
     label: FORMATIONS[formation].name,
     icon,
     keys,
@@ -38,6 +41,7 @@ function formationAction(formation: FormationId, icon: string, keys: readonly st
 /** What selected units can be told to do. An entry here gets both its hotkey and its button in the action panel. */
 export const UNIT_ACTIONS = {
   split: {
+    kind: 'Unit',
     label: 'Split',
     icon: ICONS.split,
     keys: KEYS.split,
@@ -46,6 +50,7 @@ export const UNIT_ACTIONS = {
     run: splitSelected,
   },
   join: {
+    kind: 'Unit',
     label: 'Join',
     icon: ICONS.join,
     keys: KEYS.join,
@@ -56,6 +61,7 @@ export const UNIT_ACTIONS = {
   shieldWall: formationAction(FormationId.ShieldWall, ICONS.shieldWall, KEYS.shieldWall),
   turtle: formationAction(FormationId.Turtle, ICONS.turtle, KEYS.turtle),
   follow: {
+    kind: 'Unit',
     label: 'Follow',
     icon: ICONS.camera,
     keys: KEYS.follow,

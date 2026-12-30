@@ -312,6 +312,9 @@ body {
 #actions {
   position: relative;
   justify-self: start;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
   visibility: hidden;
 }
 
@@ -381,7 +384,7 @@ body {
   background: var(--plastic);
 }
 
-.action-buttons .action:hover:not(.active) {
+.action-buttons .action:hover:not(.active, [aria-disabled='true']) {
   background: var(--plastic-light);
 }
 
@@ -396,6 +399,11 @@ body {
   right: 5px;
   font-size: 16px;
   line-height: 12px;
+}
+
+/* Tight enough for a name of two lines to fit the square. */
+.action-name {
+  line-height: 14px;
 }
 
 /* Greyed out: flat, without the lit edge of a button that can be pressed. */

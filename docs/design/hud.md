@@ -30,7 +30,12 @@ The button at the bottom right aims the commanded side's [artillery strike](arti
 
 ## Unit actions
 
-While units are selected, a panel at the bottom left shows what they can be told to do, one button per entry of `UNIT_ACTIONS`, with its icon, name and hotkey: [Split](controls.md#split), [Join](controls.md#join), the [formations](formations.md) Shield wall and Turtle, and [Follow](controls.md#follow). The buttons are bare plastic, because they belong to no faction, and do the same as the keys, also while paused.
+While units are selected, a panel at the bottom left shows what they can be told to do, one button per entry of `UNIT_ACTIONS`, with its icon, name and hotkey. Each kind of action has its own row of square buttons, without a heading, because the buttons already say what they do:
+
+- **Unit**: [Split](controls.md#split), [Join](controls.md#join) and [Follow](controls.md#follow).
+- **Formation**: the [formations](formations.md) Shield wall and Turtle.
+
+The buttons are bare plastic, because they belong to no faction, and do the same as the keys, also while paused.
 
 Follow stays on until it is ended, so its button is yellow and pressed in while the camera follows, like the chosen game speed. A formation's button is lit the same way while every selected unit that knows the formation holds it.
 

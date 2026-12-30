@@ -6,25 +6,40 @@ import type { UnitAction, UnitActionId } from '../input/unitActions'
 import { hudButton, part, setLabel, setText } from './dom'
 import { icon } from './pixelArt'
 
-/** A button per unit action, shown while units are selected. Hovering an unavailable one says what it needs. */
+function actionButton(world: World, row: HTMLElement, id: UnitActionId, action: UnitAction) {
+  const key = keyLabel(action.keys[0])
+  const button = hudButton(row, 'action')
+
+  button.append(icon(action.icon))
+  part(button, 'action-key').textContent = key
+  part(button, 'action-name').textContent = action.label
+
+  button.addEventListener('click', () => {
+    world.resource(UnitActionRequest).action = id
+  })
+  return { action, button, name: `${action.label} (${key})` }
+}
+
+/**
+ * A button per unit action, in a row per kind, shown while units are selected. Hovering an unavailable one says what it
+ * needs.
+ */
 export function mountActionPanel(container: HTMLElement, world: World): () => void {
   const panel = part(container, '', 'div')
   panel.id = 'actions'
   const caption = part(panel, 'action-caption', 'div')
-  const grid = part(panel, 'action-buttons plastic', 'div')
 
-  const buttons = (Object.entries(UNIT_ACTIONS) as [UnitActionId, UnitAction][]).map(([id, action]) => {
-    const key = keyLabel(action.keys[0])
-    const button = hudButton(grid, 'action')
+  const actions = Object.entries(UNIT_ACTIONS) as [UnitActionId, UnitAction][]
+  const kinds = [...new Set(actions.map(([, { kind }]) => kind))]
 
-    button.append(icon(action.icon))
-    part(button, 'action-key').textContent = key
-    part(button, 'action-name').textContent = action.label
+  const buttons = kinds.flatMap((kind) => {
+    const row = part(panel, 'action-buttons plastic', 'div')
+    row.role = 'group'
+    row.ariaLabel = kind
 
-    button.addEventListener('click', () => {
-      world.resource(UnitActionRequest).action = id
-    })
-    return { action, button, name: `${action.label} (${key})` }
+    return actions
+      .filter(([, action]) => action.kind === kind)
+      .map(([id, action]) => actionButton(world, row, id, action))
   })
 
   return () => {

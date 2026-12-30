@@ -64,7 +64,7 @@ Controls, terms and mechanics copy Total War (Warhammer / Three Kingdoms era). W
 
 ## Action panel
 
-- A command or toggle for the selected units that isn't aimed with the mouse gets an action panel button: add an entry to `UNIT_ACTIONS` in `src/input/unitActions.ts`, which makes both its hotkey and its button. Give toggles an `active`, so the button lights up while they are on.
+- A command or toggle for the selected units that isn't aimed with the mouse gets an action panel button: add an entry to `UNIT_ACTIONS` in `src/input/unitActions.ts`, which makes both its hotkey and its button. Its `kind` picks the row; a new kind makes a new row. Give toggles an `active`, so the button lights up while they are on.
 - Orders aimed at the battlefield (move, attack, frontage) stay on the mouse alone. Controls that work without a selection (game speed, camera pan, debug) belong elsewhere in the HUD or on a key alone.
 - List a new button in `docs/design/hud.md`.
 
