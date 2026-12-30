@@ -23,12 +23,15 @@ export const Soldier = component('Soldier', { unit: entity, slotX: f32, slotZ: f
 /** `turn` counts down the ticks a soldier sticks to the side it is passing an obstacle on, its sign being that side. */
 export const MoveTarget = component('MoveTarget', { x: f32, z: f32, heading: f32, turn: i32 })
 
+/** `running` and `covering` (shield overhead) are 0 or 1 and, with `phase`, make up the pose as of the last tick. */
 export const SoldierAnimation = component('SoldierAnimation', {
   phase: f32,
   cycleLength: f32,
   lastX: f32,
   lastZ: f32,
   lastHeading: f32,
+  running: u32,
+  covering: u32,
 })
 
 /**

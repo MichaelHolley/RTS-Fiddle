@@ -20,6 +20,7 @@ import { LodDebugSystem } from './lodDebug'
 import { loadSoldierModels, SoldierModels } from './model'
 import { MoveSystem, UnitSystem } from './movement'
 import { SeparationSystem } from './separation'
+import { SoldierMeshSystem } from './soldierMesh'
 import { spawnArmy } from './spawn'
 import { TerrainContactSystem } from './terrainContact'
 
@@ -60,7 +61,15 @@ export const UnitsPlugin: Plugin = {
     SoldierAnimation,
     Combatant,
   ],
-  systems: [UnitSystem, MoveSystem, SeparationSystem, TerrainContactSystem, AnimationSystem, LodDebugSystem],
+  systems: [
+    UnitSystem,
+    MoveSystem,
+    SeparationSystem,
+    TerrainContactSystem,
+    AnimationSystem,
+    SoldierMeshSystem,
+    LodDebugSystem,
+  ],
   async initialize(world) {
     await loadSoldierModels(world)
     for (const faction of Object.values(FactionId)) spawnArmy(world, faction)

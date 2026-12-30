@@ -30,7 +30,6 @@ import { Terrain } from './terrain/heightmap'
 import { Layout, localToWorld } from './terrain/layout'
 import { Obstacles } from './terrain/obstacles'
 import { pointsOnMap } from './terrain/routes'
-import { AnimationSystem } from './units/animation'
 import { AttackOrder, Combatant, Soldier, Unit } from './units/components'
 import { slotToWorld } from './units/formation'
 import { spawnArmy } from './units/spawn'
@@ -59,13 +58,13 @@ const CROSSING_DISTANCE = 80
 /** Bun's default 5 seconds is tight for whole battles on a slow machine. */
 const TIMEOUT_MS = 30_000
 
-/** Runs the game's own fixed systems without a GPU; animation is left out because it needs loaded models. */
+/** Runs the game's own fixed systems without a GPU. */
 function startBattle(seed: number, army: readonly UnitTypeId[]): World {
   const world = new World()
   Object.assign(world.resource(BattleSetup), { seed, armies: { [FactionId.Blue]: army, [FactionId.Red]: army } })
 
   for (const system of [...(UnitsPlugin.systems ?? []), ...(CombatPlugin.systems ?? [])]) {
-    if (system.group === 'fixed' && system !== AnimationSystem) world.addSystem(system)
+    if (system.group === 'fixed') world.addSystem(system)
   }
 
   for (const faction of Object.values(FactionId)) spawnArmy(world, faction)
